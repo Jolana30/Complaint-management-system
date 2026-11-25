@@ -91,13 +91,13 @@
         <h2 class="sr-only">Committee Escalation Protocol Form</h2>
         <form id="escalateForm">
           <div class="form-group">
-            <label for="escalationAuthority">Target Disciplinary Body <span class="required">*</span></label>
+            <label for="escalationAuthority">Target Statutory Body <span class="required">*</span></label>
             <select id="escalationAuthority" name="escalationAuthority" required>
-              <option value="University Disciplinary Committee" selected>University Disciplinary Committee (UDC - Institutional Ethics)</option>
-              <option value="College Academic Commission">College Academic Commission (CAC - Academic Integrity)</option>
-              <option value="Student Ombudsperson Directorate">Office of the Student Ombudsperson (Confidential Inquiry)</option>
+              <option value="joint_asdc_council" selected>Joint Referral: Disciplinary Committee (ASDC) &amp; University Council (Severe Misconduct)</option>
+              <option value="academic_affairs">Academic Affairs (VPAA) &amp; Academic Commission (Grade Deadlock / Exam Impasse)</option>
+              <option value="gender_directorate">Gender Directorate (Safe Harbor Intake &amp; Anti-Retaliation)</option>
             </select>
-            <span class="form-hint">Department mediation will pause; the case is transferred to committee docket.</span>
+            <span class="form-hint">Department mediation will pause; the case is transferred to the designated institutional docket.</span>
           </div>
 
           <div class="form-group">
@@ -157,8 +157,17 @@
         const reason = document.getElementById('escalationReason').value.trim();
         const authority = document.getElementById('escalationAuthority').value;
 
-        window.AmboCMS.escalateComplaint(complaint.id, `${authority}: ${reason}`);
-        window.AmboCMS.showToast(`Complaint ${complaint.id} successfully escalated to ${authority}!`, 'success');
+        if (authority === 'academic_affairs') {
+          window.AmboCMS.escalateToAcademicAffairs(complaint.id, reason);
+          window.AmboCMS.showToast(`Complaint ${complaint.id} escalated to Academic Affairs (VPAA)!`, 'success');
+        } else if (authority === 'gender_directorate') {
+          window.AmboCMS.issueAntiRetaliationOrder(complaint.id, reason);
+          window.AmboCMS.showToast(`Complaint ${complaint.id} routed to Gender Directorate Safe Harbor!`, 'success');
+        } else {
+          window.AmboCMS.jointReferralToASDCandCouncil(complaint.id, reason);
+          window.AmboCMS.showToast(`Complaint ${complaint.id} jointly referred to ASDC & University Council!`, 'success');
+        }
+
         setTimeout(() => {
           window.location.href = 'admin_all_complaints.html';
         }, 500);

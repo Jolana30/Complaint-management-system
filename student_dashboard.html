@@ -882,12 +882,18 @@
           const statusLabel = cms.getStatusLabel(c.status, 'student');
           const isPending = c.status === 'pending';
 
+          const isSealedTag = (c.isIdentitySealed || c.isAnonymous)
+            ? '<span class="badge-sealed" style="font-size:0.66rem; margin-left:4px;">🔒 Sealed</span>'
+            : '';
+          const canAppeal = c.status === 'resolved' || c.status === 'declined';
+
           return `
             <tr>
               <td><strong style="color: var(--primary); font-family: monospace;">${c.id}</strong></td>
               <td>
                 <div style="font-weight: 700; color: var(--text-main); margin-bottom: 2px;">
                   <a href="complaint_details.html?id=${c.id}" style="color: inherit; text-decoration: none;">${c.title}</a>
+                  ${isSealedTag}
                 </div>
                 <div style="font-size: 0.78rem; color: var(--text-muted);">${c.category || 'Academic Evaluation'}</div>
               </td>
@@ -899,6 +905,7 @@
                 <div class="table-actions" style="justify-content: flex-end;">
                   <a href="complaint_details.html?id=${c.id}" class="action-btn-sm primary">View Dossier &rarr;</a>
                   ${isPending ? `<a href="submit_complaint.html?edit=${c.id}" class="action-btn-sm secondary">Edit</a>` : ''}
+                  ${canAppeal ? `<a href="complaint_details.html?id=${c.id}" class="action-btn-sm secondary" style="color:var(--purple); border-color:var(--purple);" title="7-Day Right of Appeal">Appeal</a>` : ''}
                 </div>
               </td>
             </tr>

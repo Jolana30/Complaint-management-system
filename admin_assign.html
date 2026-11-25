@@ -110,13 +110,23 @@
               <option value="Mr. Eyuel">Mr. Eyuel (SAD & IP Course Lecturer)</option>
               <option value="Mr. Bekele">Mr. Bekele (OS & System Software Lecturer)</option>
               <option value="Mrs. Hana">Mrs. Hana (DSA & Algorithms Lecturer)</option>
-              <option value="Dr. Tadesse">Dr. Tadesse (Department Head / Senior Advisor)</option>
+              <option value="Dr. Worku">Dr. Worku (Mathematics Lecturer)</option>
             </select>
           </div>
 
+          <div class="form-group" id="blindReviewWrap" style="background: var(--surface-alt); padding: 12px 16px; border-radius: 8px; border: 1px dashed var(--border-color); margin-bottom: 16px;">
+            <label class="checkbox-label" style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0; font-weight: 600;">
+              <input type="checkbox" id="checkBlindReview" style="accent-color: var(--primary); width: 18px; height: 18px;">
+              <span>Enforce Blind Review Protocol (Redact student name &amp; ID from exam script/dossier)</span>
+            </label>
+            <span style="font-size: 0.78rem; color: var(--text-muted); display: block; margin-top: 4px; padding-left: 28px;">
+              Recommended whenever student identity is sealed to prevent conscious or unconscious grading retaliation.
+            </span>
+          </div>
+
           <div class="form-group">
-            <label for="adminRemark">Administrative Instructions / Remarks for Teacher</label>
-            <textarea id="adminRemark" name="adminRemark" rows="4" placeholder="e.g. Please check student exam script for question 4 and report score discrepancy back to admin..."></textarea>
+            <label for="adminRemark">Department Head Instructions / Rubric Guidelines for Teacher</label>
+            <textarea id="adminRemark" name="adminRemark" rows="4" placeholder="e.g. Please re-check midterm question 4 against official rubric and report discrepancy back to HoD..."></textarea>
           </div>
 
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 24px; flex-wrap: wrap;">
@@ -178,7 +188,10 @@
       }
 
       document.getElementById('complaintHeader').textContent = `${complaint.id}: ${complaint.title}`;
-      document.getElementById('valStudent').textContent = complaint.isAnonymous ? '[Anonymous Whistleblower]' : complaint.studentName;
+      const isSealed = complaint.isIdentitySealed || complaint.isAnonymous;
+      document.getElementById('valStudent').innerHTML = isSealed
+        ? `${complaint.studentName} <span class="badge-sealed" style="margin-left:6px; font-size:0.72rem;">🔒 Sealed to Faculty</span>`
+        : complaint.studentName;
       document.getElementById('valCourse').textContent = complaint.course;
       document.getElementById('valDepartment').textContent = complaint.department;
       document.getElementById('valMessage').textContent = complaint.message;
@@ -254,6 +267,11 @@
         });
       }
 
+      if (complaint.isIdentitySealed || complaint.isAnonymous) {
+        const blindCheck = document.getElementById('checkBlindReview');
+        if (blindCheck) blindCheck.checked = true;
+      }
+
       const form = document.getElementById('assignForm');
       form.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -269,18 +287,11 @@
 
         const teacher = document.getElementById('teacherSelect').value;
         const remark = document.getElementById('adminRemark').value.trim();
+        const isBlind = document.getElementById('checkBlindReview') ? document.getElementById('checkBlindReview').checked : false;
 
-        window.AmboCMS.updateComplaintStatus(complaint.id, {
-          status: 'in_progress',
-          assignedTeacher: teacher,
-          adminRemark: remark || 'Assigned to course teacher for investigation.',
-          timelineEvent: {
-            title: 'Assigned to Teacher',
-            text: `Admin assigned case to ${teacher}. Note: "${remark || 'Please review and respond.'}"`
-          }
-        });
+        window.AmboCMS.assignTeacher(complaint.id, teacher, isBlind, remark);
 
-        window.AmboCMS.showToast(`Complaint ${complaint.id} successfully assigned to ${teacher}!`, 'success');
+        window.AmboCMS.showToast(`Complaint ${complaint.id} successfully assigned to ${teacher}${isBlind ? ' (Blind Review)' : ''}!`, 'success');
         setTimeout(() => {
           window.location.href = 'admin_all_complaints.html';
         }, 500);

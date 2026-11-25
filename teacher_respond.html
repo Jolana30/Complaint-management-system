@@ -96,11 +96,14 @@
           </div>
 
           <div class="form-group">
-            <label for="actionType">Resolution Action</label>
+            <label for="actionType">Faculty Finding &amp; Next Action <span class="required">*</span></label>
             <select id="actionType" name="actionType" required>
-              <option value="needs_confirmation" selected>Submit to Admin for Final Confirmation (Resolution Ready)</option>
-              <option value="in_progress">Keep In Progress (Under Continued Investigation)</option>
+              <option value="needs_confirmation" selected>Propose Score Amendment (Submit to HoD for Registrar Endorsement)</option>
+              <option value="needs_confirmation">Maintain Original Assessment (Rubric &amp; Answer Key Verified Correct)</option>
+              <option value="remark_panel">Request Neutral 3-Member Remark Panel (Impasse / Ambiguous Grading Rubric)</option>
+              <option value="in_progress">Keep In Progress (Under Continued Paperwork Audit)</option>
             </select>
+            <span class="form-hint">Note: Course instructors propose mark changes; official grade updates are signed by the Department Head to the Registrar.</span>
           </div>
 
           <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
@@ -132,10 +135,10 @@
       }
 
       document.getElementById('complaintHeader').textContent = `${complaint.id}: ${complaint.title}`;
-      document.getElementById('statusBadge').innerHTML = `<span class="status-badge status-${complaint.status}">${complaint.status.replace('_', ' ')}</span>`;
-      const isSevere = complaint.severity === 'serious';
-      document.getElementById('valStudent').innerHTML = isSevere
-        ? '<span style="color:#b45309; font-style:italic;">[Complainant Identity Protected during Initial Faculty Review]</span>'
+      document.getElementById('statusBadge').innerHTML = `<span class="status-badge status-${complaint.status}">${window.AmboCMS.getStatusLabel(complaint.status, 'teacher')}</span>`;
+      const isSealed = complaint.isIdentitySealed || complaint.isAnonymous || complaint.severity === 'serious';
+      document.getElementById('valStudent').innerHTML = isSealed
+        ? '<span class="badge-sealed">🔒 Sealed Identity</span> Verified Enrolled Student'
         : complaint.studentName;
       document.getElementById('valCourse').textContent = complaint.course;
       document.getElementById('valCategory').textContent = complaint.category;
@@ -159,16 +162,23 @@
         const teacherName = (user && user.name) ? user.name : 'Mr. Eyuel';
 
         const fileInput = document.getElementById('teacherAttachment');
-        const teacherAttachmentName = (fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0].name : (complaint.teacherAttachmentName || null);
+        const teacherAttachmentName = (fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0].name : (complaint.teacherAttachment || null);
+
+        let timelineTitle = 'Teacher Progress Update';
+        if (action === 'needs_confirmation') {
+          timelineTitle = 'Proposed Resolution Submitted to HoD';
+        } else if (action === 'remark_panel') {
+          timelineTitle = 'Neutral Remark Panel Requested';
+        }
 
         window.AmboCMS.updateComplaintStatus(complaint.id, {
           status: action,
           teacherReply: responseText,
-          teacherAttachmentName: teacherAttachmentName,
+          teacherAttachment: teacherAttachmentName,
           assignedTeacher: teacherName,
           timelineEvent: {
-            title: action === 'needs_confirmation' ? 'Resolution Submitted to Admin' : 'Teacher Progress Update',
-            text: `Teacher ${teacherName} submitted response: "${responseText.substring(0, 80)}..."`
+            title: timelineTitle,
+            text: `Teacher ${teacherName} submitted response: "${responseText.substring(0, 80)}${responseText.length > 80 ? '...' : ''}"`
           }
         });
 

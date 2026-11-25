@@ -147,13 +147,14 @@
         c.assignedTeacher === user.name ||
         c.status === 'in_progress' ||
         c.status === 'needs_confirmation' ||
+        c.status === 'remark_panel' ||
         c.status === 'assigned' ||
         c.course === 'SAD' || c.course === 'IP'
       );
 
       const totalAssigned = assigned.length;
       const needsResponse = assigned.filter(c => c.status === 'assigned' || c.status === 'in_progress').length;
-      const pendingAdmin = assigned.filter(c => c.status === 'needs_confirmation').length;
+      const pendingAdmin = assigned.filter(c => c.status === 'needs_confirmation' || c.status === 'remark_panel').length;
       const resolved = assigned.filter(c => c.status === 'resolved').length;
 
       document.getElementById('statAssigned').textContent = totalAssigned;
@@ -168,7 +169,7 @@
       }
 
       tbody.innerHTML = assigned.map(c => {
-        let statusBadge = `<span class="status-badge status-${c.status}">${c.status.replace('_', ' ')}</span>`;
+        let statusBadge = `<span class="status-badge status-${c.status}">${window.AmboCMS.getStatusLabel(c.status, 'teacher')}</span>`;
         let urgencyBadge = `<span class="urgency-badge urgency-${c.urgency}">${c.urgency}</span>`;
 
         let actionBtns = `
@@ -184,7 +185,7 @@
         return `
           <tr>
             <td><strong>${c.id}</strong></td>
-            <td>${c.severity === 'serious' ? '<span style="color:#b45309; font-style:italic; font-size:0.82rem;">[Protected Identity]</span>' : c.studentName}</td>
+            <td>${(c.isIdentitySealed || c.isAnonymous || c.severity === 'serious') ? '<span class="badge-sealed">🔒 Sealed Identity</span>' : c.studentName}</td>
             <td><a href="complaint_details.html?id=${c.id}" class="table-link">${c.title}</a></td>
             <td>${c.course}</td>
             <td>${urgencyBadge}</td>

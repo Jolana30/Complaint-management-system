@@ -49,49 +49,49 @@
   <main class="main-content" style="padding: 24px 0 40px;">
     <div class="container">
       
-      <div class="welcome-header">
-        <h1>Admin Dashboard</h1>
-        <p>Complaint Management System — Department Head & Administration</p>
+      <div class="welcome-header" id="adminHeaderContainer">
+        <h1 id="adminHeaderTitle">Department Head (HoD) Dashboard</h1>
+        <p id="adminHeaderSubtitle">Academic Grievance Triage, Blind Remarking Assignments &amp; Registrar Grade Endorsements</p>
       </div>
 
-      <div class="quick-links">
-        <h3>Quick Actions</h3>
-        <a href="admin_all_complaints.html">All Complaints</a>
-        <a href="admin_all_complaints.html?status=pending">Pending Triage</a>
-        <a href="admin_all_complaints.html?status=needs_confirmation">Awaiting Confirmation</a>
-        <a href="admin_all_complaints.html?status=escalated">Escalated to Committee</a>
+      <div class="quick-links" id="adminQuickActions">
+        <h3>Institutional Navigation</h3>
+        <a href="admin_dashboard.html" id="linkHodView" style="font-weight: 700;">📘 Academic Track (HoD)</a>
+        <a href="admin_dashboard.html?view=gender" id="linkGenderView">⚖️ Gender Safe Harbor</a>
+        <a href="admin_all_complaints.html">All System Complaints</a>
+        <a href="committee_dashboard.html">ASDC Hearing Docket</a>
       </div>
 
       <div class="stats-row">
         <div class="stat-card">
           <h2 id="statTotalAll">0</h2>
-          <p>Total Complaints</p>
+          <p id="statTotalLabel">Total Department Docket</p>
         </div>
         <div class="stat-card">
           <h2 id="statAdminPending" style="color: #b45309;">0</h2>
-          <p>Pending Triage</p>
+          <p id="statPendingLabel">Pending Triage</p>
         </div>
         <div class="stat-card">
           <h2 id="statAdminProgress" style="color: #2563EB;">0</h2>
-          <p>In Progress</p>
+          <p id="statProgressLabel">Faculty / Panel Review</p>
         </div>
         <div class="stat-card">
           <h2 id="statAdminConfirm" style="color: #7c3aed;">0</h2>
-          <p>Needs Confirmation</p>
+          <p id="statConfirmLabel">Awaiting Registrar Sign-Off</p>
         </div>
         <div class="stat-card">
           <h2 id="statAdminEscalated" style="color: #dc2626;">0</h2>
-          <p>Escalated Cases</p>
+          <p id="statEscalatedLabel">Referred to ASDC &amp; Council</p>
         </div>
         <div class="stat-card">
           <h2 id="statAdminResolved" style="color: #059669;">0</h2>
-          <p>Resolved</p>
+          <p id="statResolvedLabel">Formally Resolved</p>
         </div>
       </div>
 
       <div class="card">
         <div class="card-title">
-          <h3>Complaints Requiring Immediate Action</h3>
+          <h3 id="tableCardTitle">Complaints Requiring Immediate Administrative Action</h3>
           <a href="admin_all_complaints.html" class="action-btn-a action-view-a">View All Complaints</a>
         </div>
 
@@ -100,13 +100,13 @@
             <thead>
               <tr>
                 <th>ID</th>
-                <th>Student</th>
-                <th>Title</th>
+                <th>Track &amp; Complainant</th>
+                <th>Complaint Title</th>
                 <th>Department</th>
                 <th>Course</th>
                 <th>Status</th>
                 <th>Urgency</th>
-                <th>Administrative Action</th>
+                <th>Institutional Action</th>
               </tr>
             </thead>
             <tbody id="actionRequiredTableBody">
@@ -125,51 +125,89 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
-  <script>    document.addEventListener('DOMContentLoaded', () => {
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
       const user = window.AmboCMS.getCurrentUser();
       if (!user) {
         window.location.href = 'login.html';
         return;
       }
 
+      const isGenderView = window.location.search.includes('view=gender') || user.role === 'gender';
       const all = window.AmboCMS.getComplaints();
 
-      document.getElementById('statTotalAll').textContent = all.length;
-      document.getElementById('statAdminPending').textContent = all.filter(c => c.status === 'pending').length;
-      document.getElementById('statAdminProgress').textContent = all.filter(c => c.status === 'in_progress' || c.status === 'assigned').length;
-      document.getElementById('statAdminConfirm').textContent = all.filter(c => c.status === 'needs_confirmation').length;
-      document.getElementById('statAdminEscalated').textContent = all.filter(c => c.status === 'escalated' || c.status === 'committee_review').length;
-      document.getElementById('statAdminResolved').textContent = all.filter(c => c.status === 'resolved').length;
+      if (isGenderView) {
+        document.getElementById('adminHeaderTitle').textContent = 'Gender Directorate & Safe Harbor Portal';
+        document.getElementById('adminHeaderSubtitle').textContent = 'Confidential Misconduct Intake, Interim Anti-Retaliation Orders & Joint Council/ASDC Referrals';
+        document.getElementById('linkGenderView').style.fontWeight = '700';
+        document.getElementById('linkHodView').style.fontWeight = '400';
+        document.getElementById('tableCardTitle').textContent = 'Sensitive Misconduct Cases Requiring Safe Harbor Action';
+      }
 
-      const actionable = all.filter(c => c.status === 'pending' || c.status === 'needs_confirmation');
+      const filtered = isGenderView
+        ? all.filter(c => c.track === 'misconduct' || c.category === 'Severe Misconduct / Harassment' || c.severity === 'serious')
+        : all.filter(c => c.track !== 'misconduct');
+
+      document.getElementById('statTotalAll').textContent = filtered.length;
+      document.getElementById('statAdminPending').textContent = filtered.filter(c => c.status === 'pending').length;
+      document.getElementById('statAdminProgress').textContent = filtered.filter(c => c.status === 'in_progress' || c.status === 'assigned' || c.status === 'remark_panel').length;
+      document.getElementById('statAdminConfirm').textContent = filtered.filter(c => c.status === 'needs_confirmation' || c.status === 'gender_triaged').length;
+      document.getElementById('statAdminEscalated').textContent = filtered.filter(c => c.status === 'joint_docket' || c.status === 'asdc_hearing' || c.status === 'sanction_recommended' || c.status === 'escalated').length;
+      document.getElementById('statAdminResolved').textContent = filtered.filter(c => c.status === 'resolved').length;
+
+      const actionable = filtered.filter(c => c.status === 'pending' || c.status === 'needs_confirmation' || c.status === 'gender_triaged' || c.status === 'remark_panel');
       const tbody = document.getElementById('actionRequiredTableBody');
 
       if (actionable.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 28px; color: var(--text-muted);">🎉 All complaints have been triaged and confirmed!</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 28px; color: var(--text-muted);">🎉 All cases in this queue have been triaged and processed!</td></tr>`;
         return;
       }
 
       tbody.innerHTML = actionable.map(c => {
-        let statusBadge = `<span class="status-badge status-${c.status}">${c.status.replace('_', ' ')}</span>`;
+        let statusBadge = `<span class="status-badge status-${c.status}">${window.AmboCMS.getStatusLabel(c.status, user.role)}</span>`;
         let urgencyBadge = `<span class="urgency-badge urgency-${c.urgency}">${c.urgency}</span>`;
+        let trackBadge = c.track === 'misconduct'
+          ? '<span class="badge-track badge-track-misconduct">Misconduct</span>'
+          : '<span class="badge-track badge-track-academic">Academic</span>';
 
-        let actionBtns = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">View</a>`;
+        let studentCol = c.studentName;
+        if (c.isIdentitySealed || c.isAnonymous) {
+          studentCol = `<div>${c.studentName}</div><span class="badge-sealed">🔒 Sealed</span>`;
+        }
 
-        if (c.status === 'pending') {
-          actionBtns += `
-            <a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a">Assign</a>
-            <a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="Escalate to Committee">Escalate</a>
-          `;
-        } else if (c.status === 'needs_confirmation') {
-          actionBtns += `
-            <a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Confirm</a>
-          `;
+        let actionBtns = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">Dossier</a>`;
+
+        if (isGenderView) {
+          if (c.status === 'pending') {
+            actionBtns += `
+              <a href="complaint_details.html?id=${c.id}" class="action-btn-a action-assign-a" title="Issue Anti-Retaliation Order">Protect</a>
+            `;
+          }
+          if (c.status === 'pending' || c.status === 'gender_triaged') {
+            actionBtns += `
+              <a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="Joint Referral to ASDC & Council">Refer</a>
+            `;
+          }
+        } else {
+          if (c.status === 'pending') {
+            actionBtns += `
+              <a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a">${c.isIdentitySealed ? 'Blind Assign' : 'Assign'}</a>
+              <a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="Refer Misconduct to Gender & ASDC">Refer</a>
+            `;
+          } else if (c.status === 'needs_confirmation' || c.status === 'remark_panel') {
+            actionBtns += `
+              <a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Endorse Fix</a>
+            `;
+          }
         }
 
         return `
           <tr>
             <td><strong>${c.id}</strong></td>
-            <td>${c.studentName}</td>
+            <td>
+              <div style="margin-bottom: 4px;">${trackBadge}</div>
+              ${studentCol}
+            </td>
             <td><a href="complaint_details.html?id=${c.id}" class="table-link">${c.title}</a></td>
             <td>${c.department}</td>
             <td>${c.course}</td>

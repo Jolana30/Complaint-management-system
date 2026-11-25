@@ -107,31 +107,34 @@
           </div>
 
           <div class="form-group">
-            <label for="actionRecommended">Sanction & Corrective Action Ordered <span class="required">*</span></label>
+            <label for="actionRecommended">Statutory Sanction Recommended to President <span class="required">*</span></label>
             <select id="actionRecommended" name="actionRecommended" required>
-              <option value="Grade Re-evaluation by Independent Committee Panel" selected>Independent Grade Re-evaluation Panel Convened</option>
-              <option value="Formal Written Warning & Faculty Conduct Reprimand">Formal Written Warning & Faculty Conduct Reprimand</option>
-              <option value="Course Re-assignment for Impacted Cohort">Course Re-assignment for Impacted Cohort</option>
-              <option value="Case Dismissed - No Sanction Required">Case Dismissed - No Sanction Required</option>
+              <option value="Formal Written Warning &amp; Personnel File Reprimand" selected>Formal Written Warning &amp; Personnel File Reprimand</option>
+              <option value="1-Semester Suspension Without Pay">1-Semester Suspension Without Pay</option>
+              <option value="1-Year Suspension &amp; Academic Demotion">1-Year Suspension &amp; Academic Demotion</option>
+              <option value="Statutory Dismissal / Employment Termination">Statutory Dismissal / Employment Termination (Executive Decree)</option>
+              <option value="Grade Re-evaluation by Neutral 3-Member Remark Panel">Grade Re-evaluation by Neutral 3-Member Remark Panel</option>
+              <option value="Case Dismissed - Allegation Unsubstantiated">Case Dismissed - Allegation Unsubstantiated</option>
             </select>
+            <span class="form-hint">Under university statutes, ASDC formulates sanction recommendations; only the University President executes legal decrees.</span>
           </div>
 
           <div class="form-group">
-            <label for="decisionText">Committee Meeting Resolution & Minutes <span class="required">*</span></label>
-            <textarea id="decisionText" name="decisionText" rows="6" placeholder="Detail the evidence reviewed during the committee meeting, findings, agreed sanctions, and institutional rationale..." required></textarea>
-            <span class="form-hint">This text will be officially sealed in the permanent complaint audit ledger and visible to the Department Head.</span>
+            <label for="decisionText">Committee Adversary Hearing Minutes &amp; Evidentiary Findings <span class="required">*</span></label>
+            <textarea id="decisionText" name="decisionText" rows="6" placeholder="Detail witness testimonies examined, respondent teacher's written defense, digital evidence verified, and the statutory rationale for the recommended sanction..." required></textarea>
+            <span class="form-hint">This text will be officially sealed in the permanent audit dossier and transmitted to the University Council and President.</span>
           </div>
 
           <div class="form-group">
             <label class="checkbox-label" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
               <input type="checkbox" id="signoffCheck" name="signoffCheck" required style="margin-top: 4px;">
-              <span><strong>Institutional Sign-off:</strong> I certify as a designated Disciplinary Committee Committee Member that this decision was officially agreed upon during the committee meeting.</span>
+              <span><strong>Institutional Sign-off:</strong> I certify as a designated Disciplinary Committee (ASDC) Member that this adversary inquiry was conducted with full due process and agreed upon by committee majority.</span>
             </label>
           </div>
 
           <div class="form-actions">
             <a href="committee_dashboard.html" class="btn btn-secondary">Cancel</a>
-            <button type="submit" class="btn btn-danger">Register & Save Committee Decision</button>
+            <button type="submit" class="btn btn-danger">Submit Finding &amp; Recommendation to President</button>
           </div>
         </form>
       </div>
@@ -181,8 +184,8 @@
           decisionText: `[${findingRuling}] ${decisionText}`
         };
 
-        window.AmboCMS.submitCommitteeDecision(complaint.id, decisionData);
-        window.AmboCMS.showToast(`Statutory Decision sealed for ${complaint.id}. Case marked as Resolved!`, 'success');
+        window.AmboCMS.submitAsdcRecommendation(complaint.id, decisionData);
+        window.AmboCMS.showToast(`Statutory finding sealed for ${complaint.id}. Transmitted to President for Executive Decree.`, 'success');
 
         setTimeout(() => {
           window.location.href = 'committee_dashboard.html';

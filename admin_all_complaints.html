@@ -137,7 +137,20 @@
 
         if (activeFilter !== 'all') {
           if (activeFilter === 'in_progress') {
-            filtered = filtered.filter(c => c.status === 'in_progress' || c.status === 'assigned');
+            filtered = filtered.filter(c => c.status === 'in_progress' || c.status === 'assigned' || c.status === 'remark_panel');
+          } else if (activeFilter === 'needs_confirmation') {
+            filtered = filtered.filter(c => c.status === 'needs_confirmation' || c.status === 'gender_triaged');
+          } else if (activeFilter === 'escalated') {
+            filtered = filtered.filter(c =>
+              c.status === 'escalated' ||
+              c.status === 'committee_review' ||
+              c.status === 'joint_docket' ||
+              c.status === 'asdc_hearing' ||
+              c.status === 'sanction_recommended' ||
+              c.status === 'academic_appeal' ||
+              c.status === 'president_review' ||
+              c.status === 'flagged_investigation'
+            );
           } else {
             filtered = filtered.filter(c => c.status === activeFilter);
           }
@@ -164,24 +177,35 @@
         }
 
         tbody.innerHTML = filtered.map(c => {
-          let statusBadge = `<span class="status-badge status-${c.status}">${c.status.replace('_', ' ')}</span>`;
+          let statusBadge = `<span class="status-badge status-${c.status}">${window.AmboCMS.getStatusLabel(c.status, 'admin')}</span>`;
           let teacherText = c.assignedTeacher || '<span style="color:var(--text-muted);">Unassigned</span>';
+          let trackBadge = c.track === 'misconduct'
+            ? '<span class="badge-track badge-track-misconduct" style="font-size:0.68rem; margin-bottom:2px; display:inline-block;">Misconduct</span>'
+            : '<span class="badge-track badge-track-academic" style="font-size:0.68rem; margin-bottom:2px; display:inline-block;">Academic</span>';
+
+          let studentCol = c.studentName;
+          if (c.isIdentitySealed || c.isAnonymous) {
+            studentCol = `<div>${c.studentName}</div><span class="badge-sealed" style="font-size:0.68rem;">🔒 Sealed</span>`;
+          }
 
           let actions = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">View</a>`;
 
           if (c.status === 'pending') {
-            actions += `<a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a">Assign</a>`;
-            actions += `<a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="Escalate to Committee">Escalate</a>`;
-          } else if (c.status === 'needs_confirmation') {
-            actions += `<a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Confirm</a>`;
-          } else if (c.status === 'escalated' || c.status === 'committee_review') {
-            actions += `<a href="committee_complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">Dossier</a>`;
+            actions += `<a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a">${c.isIdentitySealed ? 'Blind Assign' : 'Assign'}</a>`;
+            actions += `<a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="Refer Misconduct to ASDC">Refer</a>`;
+          } else if (c.status === 'needs_confirmation' || c.status === 'remark_panel') {
+            actions += `<a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Endorse</a>`;
+          } else if (c.status === 'escalated' || c.status === 'joint_docket' || c.status === 'asdc_hearing' || c.status === 'sanction_recommended') {
+            actions += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">Dossier</a>`;
           }
 
           return `
             <tr>
               <td><strong>${c.id}</strong></td>
-              <td>${c.studentName}</td>
+              <td>
+                ${trackBadge}
+                <div>${studentCol}</div>
+              </td>
               <td><a href="complaint_details.html?id=${c.id}" class="table-link">${c.title}</a></td>
               <td>${c.course}</td>
               <td>${c.department}</td>

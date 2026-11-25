@@ -267,16 +267,38 @@
             </div>
           </div>
 
+          <!-- Track Selection: Academic vs Misconduct -->
+          <div class="form-group" style="margin-bottom: 20px;">
+            <label style="font-weight: 700; font-size: 0.95rem; margin-bottom: 8px; display: block;">Select Complaint Track <span class="required">*</span></label>
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;">
+              <label class="checkbox-label" id="trackAcademicLabel" style="border: 2px solid var(--primary); background: rgba(37, 99, 235, 0.05); padding: 14px 16px; border-radius: 10px; cursor: pointer; display: flex; align-items: flex-start; gap: 12px;">
+                <input type="radio" name="complaintTrack" id="trackAcademic" value="academic" checked style="margin-top: 3px; accent-color: var(--primary);">
+                <div>
+                  <div style="font-weight: 700; color: var(--text-main); font-size: 0.92rem; margin-bottom: 2px;">📘 Academic &amp; Assessment Track</div>
+                  <div style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4;">Grades, exam marks, lab submissions, attendance calculation disputes. Routed to <strong>Department Head &amp; Teacher</strong>.</div>
+                </div>
+              </label>
+              <label class="checkbox-label" id="trackMisconductLabel" style="border: 1px solid var(--border-color); background: var(--surface-alt); padding: 14px 16px; border-radius: 10px; cursor: pointer; display: flex; align-items: flex-start; gap: 12px;">
+                <input type="radio" name="complaintTrack" id="trackMisconduct" value="misconduct" style="margin-top: 3px; accent-color: #dc2626;">
+                <div>
+                  <div style="font-weight: 700; color: #dc2626; font-size: 0.92rem; margin-bottom: 2px;">⚖️ Ethics &amp; Misconduct Track</div>
+                  <div style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4;">Harassment, intimidation, extortion, retaliatory grading threats. Routed to <strong>Gender Directorate Safe Harbor</strong>.</div>
+                </div>
+              </label>
+            </div>
+          </div>
+
+          <!-- Sealed Identity Plate -->
           <div class="whistleblower-plate">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
               <label for="anonymousToggle" style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0; font-size: 0.88rem; font-weight: 700; color: var(--text-main);">
-                <input type="checkbox" id="anonymousToggle" name="isAnonymous" style="width: 18px; height: 18px; cursor: pointer; accent-color: #0284c7;">
-                <span>Submit as Confidential Whistleblower (Mask Complainant Identity)</span>
+                <input type="checkbox" id="anonymousToggle" name="isIdentitySealed" style="width: 18px; height: 18px; cursor: pointer; accent-color: #0284c7;">
+                <span>🔒 Enable Sealed Complainant Identity (Senate Safe Harbor Protocol)</span>
               </label>
-              <span style="font-size: 0.74rem; font-weight: 700; background: rgba(56, 189, 248, 0.15); color: #0284c7; border: 1px solid rgba(56, 189, 248, 0.35); padding: 3px 10px; border-radius: 999px;">Senate Masked Docket</span>
+              <span class="badge-sealed">Senate Protected</span>
             </div>
-            <div id="anonymousNotice" style="display: none; margin-top: 10px; font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; border-top: 1px dashed rgba(56, 189, 248, 0.3); padding-top: 8px;">
-              <strong>Whistleblower Safeguard Protocol:</strong> Your identity will be masked as <em>[Anonymous Complainant]</em> on the departmental dossier. For mark recalculations, academic scripts are audited objectively under Department Academic Committee supervision to eliminate faculty bias.
+            <div id="anonymousNotice" style="display: block; margin-top: 10px; font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; border-top: 1px dashed rgba(56, 189, 248, 0.3); padding-top: 8px;">
+              <strong>Anti-Retaliation Protection:</strong> You are securely logged in, but the <strong>accused instructor will NEVER see your name or student ID</strong>. For academic complaints, the Department Head redacts your script for <em>Blind Remarking</em>. For misconduct complaints, your identity key is guarded strictly by the Gender Directorate.
             </div>
           </div>
 
@@ -519,14 +541,10 @@
 
       if (anonToggle) {
         anonToggle.addEventListener('change', () => {
-          if (anonToggle.checked) {
-            if (nameInput) nameInput.value = '[Anonymous Whistleblower]';
-            if (idInput) idInput.value = 'ugr/ANON/2026';
-            if (anonNotice) anonNotice.style.display = 'block';
-          } else {
-            if (nameInput) nameInput.value = user.name || 'Abebe Kebede';
-            if (idInput) idInput.value = user.studentId || 'ugr/12345/16';
-            if (anonNotice) anonNotice.style.display = 'none';
+          if (nameInput) nameInput.value = user.name || 'Abebe Kebede';
+          if (idInput) idInput.value = user.studentId || 'ugr/12345/16';
+          if (anonNotice) {
+            anonNotice.style.borderColor = anonToggle.checked ? 'rgba(2, 132, 199, 0.55)' : 'rgba(56, 189, 248, 0.3)';
           }
         });
       }
@@ -604,6 +622,16 @@
         document.getElementById('courseName').value = editingComplaint.course || '';
         document.getElementById('complaintTitle').value = editingComplaint.title || '';
         document.getElementById('urgency').value = editingComplaint.urgency || 'medium';
+        if (anonToggle) {
+          anonToggle.checked = !!(editingComplaint.isIdentitySealed || editingComplaint.isAnonymous);
+        }
+        const editTrackAcad = document.getElementById('trackAcademic');
+        const editTrackMisc = document.getElementById('trackMisconduct');
+        if (editingComplaint.track === 'misconduct' && editTrackMisc) {
+          editTrackMisc.checked = true;
+        } else if (editTrackAcad) {
+          editTrackAcad.checked = true;
+        }
         if (severityEl) severityEl.value = editingComplaint.severity || 'normal';
         if (incidentDateInput && editingComplaint.incidentDate) incidentDateInput.value = editingComplaint.incidentDate;
         if (messageTextarea) {
@@ -615,6 +643,47 @@
         if (radio) radio.checked = true;
 
         updateSeverityRequirements();
+      }
+
+      // Track selection listeners
+      const trackAcadRadio = document.getElementById('trackAcademic');
+      const trackMiscRadio = document.getElementById('trackMisconduct');
+      const trackAcadLabel = document.getElementById('trackAcademicLabel');
+      const trackMiscLabel = document.getElementById('trackMisconductLabel');
+
+      function syncTrackUi() {
+        if (trackMiscRadio && trackMiscRadio.checked) {
+          if (trackMiscLabel) {
+            trackMiscLabel.style.borderColor = '#dc2626';
+            trackMiscLabel.style.backgroundColor = 'rgba(220, 38, 38, 0.08)';
+          }
+          if (trackAcadLabel) {
+            trackAcadLabel.style.borderColor = 'var(--border-color)';
+            trackAcadLabel.style.backgroundColor = 'var(--surface-alt)';
+          }
+          if (severityEl) severityEl.value = 'serious';
+          const miscCat = document.querySelector('input[name="category"][value="Severe Misconduct / Harassment"]');
+          if (miscCat) miscCat.checked = true;
+          updateSeverityRequirements();
+        } else {
+          if (trackAcadLabel) {
+            trackAcadLabel.style.borderColor = 'var(--primary)';
+            trackAcadLabel.style.backgroundColor = 'rgba(37, 99, 235, 0.05)';
+          }
+          if (trackMiscLabel) {
+            trackMiscLabel.style.borderColor = 'var(--border-color)';
+            trackMiscLabel.style.backgroundColor = 'var(--surface-alt)';
+          }
+          if (severityEl) severityEl.value = 'normal';
+          const defaultCat = document.querySelector('input[name="category"][value="Assessment & Grading"]');
+          if (defaultCat) defaultCat.checked = true;
+          updateSeverityRequirements();
+        }
+      }
+
+      if (trackAcadRadio && trackMiscRadio) {
+        trackAcadRadio.addEventListener('change', syncTrackUi);
+        trackMiscRadio.addEventListener('change', syncTrackUi);
       }
 
       const form = document.getElementById('complaintForm');
@@ -632,6 +701,8 @@
         const selectedCatEl = document.querySelector('input[name="category"]:checked');
         const category = selectedCatEl ? selectedCatEl.value : 'General';
         const message = messageTextarea.value.trim();
+        const track = (trackMiscRadio && trackMiscRadio.checked) || severity === 'serious' ? 'misconduct' : 'academic';
+        const isIdentitySealed = document.getElementById('anonymousToggle') ? document.getElementById('anonymousToggle').checked : false;
 
         if (message.length < 50) {
           window.AmboCMS.showToast('Please provide at least 50 characters in your detailed description.', 'warning');
@@ -669,6 +740,8 @@
             title,
             urgency,
             severity,
+            track,
+            isIdentitySealed,
             category,
             message,
             attachmentName
@@ -690,6 +763,8 @@
             title,
             urgency,
             severity,
+            track,
+            isIdentitySealed,
             category,
             message,
             attachmentName
@@ -716,15 +791,15 @@
           const viewDetailsBtn = document.getElementById('viewDetailsBtn');
           viewDetailsBtn.href = `complaint_details.html?id=${created.id}`;
 
-          if (created.severity === 'serious') {
-            document.getElementById('successHeading').textContent = 'Complaint Submitted & Flagged for Screening';
+          if (created.track === 'misconduct') {
+            document.getElementById('successHeading').textContent = 'Misconduct Complaint Queued in Safe Harbor';
             routingBanner.className = 'success-routing-banner committee';
-            routingDesc.innerHTML = '<strong>Administrative Screening Track:</strong> Your severe case has been registered and routed for high-priority Administrative Screening by Academic Affairs before referral to the Disciplinary Committee.';
-            window.AmboCMS.showToast(`Case ${created.id} registered for Administrative Screening!`, 'success', 4500);
+            routingDesc.innerHTML = '<strong>Gender Directorate Safe Harbor Intake:</strong> Your sensitive grievance is protected. Gender Directorate will issue interim protective measures and notify the Disciplinary Committee & Council.';
+            window.AmboCMS.showToast(`Case ${created.id} received into Safe Harbor!`, 'success', 4500);
           } else {
-            document.getElementById('successHeading').textContent = 'Complaint Submitted Successfully';
+            document.getElementById('successHeading').textContent = 'Academic Complaint Submitted Successfully';
             routingBanner.className = 'success-routing-banner';
-            routingDesc.innerHTML = '<strong>Departmental Triage:</strong> This complaint is queued for review by the Department Head and will be assigned to the appropriate course lecturer.';
+            routingDesc.innerHTML = `<strong>Departmental Triage:</strong> This complaint is queued for review by Department Head Dr. Gemechu. ${created.isIdentitySealed ? '<strong>Blind Review is enabled</strong>: your name and student ID will be redacted for instructor review.' : ''}`;
             window.AmboCMS.showToast(`Complaint ${created.id} registered successfully!`, 'success', 3500);
           }
 

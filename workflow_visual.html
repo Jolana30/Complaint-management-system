@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ambo CMS — Team Roles & Complaint Workflow Visual</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #334155;
+      --border: #475569;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --primary: #3b82f6;
+      --success: #10b981;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --purple: #8b5cf6;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 32px 16px 64px;
+    }
+    .container {
+      max-width: 1060px;
+      margin: 0 auto;
+    }
+    header {
+      margin-bottom: 32px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 24px;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: rgba(59, 130, 246, 0.2);
+      color: #93c5fd;
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      margin-bottom: 10px;
+    }
+    h1 { font-size: 2rem; font-weight: 800; color: #fff; margin-bottom: 6px; }
+    p.subtitle { color: var(--text-muted); font-size: 1rem; }
+    
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 24px;
+      margin-bottom: 28px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+    }
+    h2 { font-size: 1.25rem; font-weight: 700; margin-bottom: 14px; color: #fff; display: flex; align-items: center; gap: 8px; }
+    
+    .mermaid-box {
+      background: #090d16;
+      border: 1px solid #1e293b;
+      border-radius: 10px;
+      padding: 20px;
+      overflow-x: auto;
+      text-align: center;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+      margin-top: 12px;
+    }
+    th, td {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th {
+      background: var(--surface-alt);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.82rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    td strong { color: #fff; }
+    .tag-can { color: var(--success); font-weight: 600; }
+    .tag-cannot { color: var(--danger); font-weight: 600; }
+
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 14px;
+    }
+    .rule-item {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+    }
+    .rule-item h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 4px; color: #fff; }
+    .rule-item p { font-size: 0.85rem; color: var(--text-muted); }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <header>
+      <span class="badge">Team Architecture Guide</span>
+      <h1>Ambo CMS — User Roles & Complaint Workflows</h1>
+      <p class="subtitle">Clean visual reference for dev teammates to align on roles, permissions, and the two complaint tracks.</p>
+    </header>
+
+    <!-- DIAGRAM 1 -->
+    <section class="card">
+      <h2><span>1.</span> Who Does What (The 6 Roles &amp; Responsibilities)</h2>
+      <div class="mermaid-box">
+        <pre class="mermaid">
+flowchart TD
+    Student["👤 Student (Abebe)\n• Files complaints (Academic / Misconduct)\n• Can seal identity (Blind Review)\n• 7-day statutory right to appeal"]
+    
+    HoD["🏛️ Department Head (Dr. Gemechu)\n• Reviews academic complaints\n• Assigns instructor (Blind if sealed)\n• Convenes 3-member neutral remark panel\n• Signs off grade amendments to Registrar"]
+    Teacher["👨‍🏫 Teacher (Mr. Eyuel)\n• Re-checks exam papers & criteria\n• Proposes grade fix (requires HoD sign-off)\n• Submits written defense\n• CANNOT see sealed student ID"]
+    
+    Gender["⚖️ Gender Directorate (Sister Aster)\n• Safe harbor intake for misconduct\n• Issues interim anti-retaliation orders\n• Coordinates joint dossier with Council & ASDC"]
+    ASDC["📜 Disciplinary Committee (Dr. Daniel)\n• Sole trial authority: conducts hearings\n• Examines respondent written defense & witnesses\n• Recommends statutory sanctions"]
+    Council["🏛️ University Council\n• Institutional policy oversight\n• Jointly informed from Day 1\n• Deliberates ASDC sanction findings"]
+    
+    VPAA["📘 Academic Affairs (VPAA / Dean)\n• Adjudicates 7-day academic appeals\n• Resolves departmental grade deadlocks\n• Directs Registrar transcript updates"]
+    President["🎓 University President (Prof. Bayisa)\n• Promulgates binding Sanction Decrees\n• Can remand flawed cases to ASDC\n• Adjudicates 7-day misconduct appeals"]
+
+    Student -->|"Academic / Exam Issue"| HoD
+    Student -->|"Misconduct / Harassment"| Gender
+    
+    HoD <-->|"Assign review & propose fix"| Teacher
+    HoD -->|"Serious ethics breach"| Gender
+    
+    Gender -->|"Joint Dossier (Day 1)"| ASDC
+    Gender -->|"Joint Dossier (Day 1)"| Council
+    
+    ASDC -->|"Statutory Findings & Recommendation"| Council
+    Council -->|"Formal Endorsement"| President
+    President -->|"Final Executive Sanction Decree"| Student
+    
+    Student -.->|"7-day academic appeal"| VPAA
+    Student -.->|"7-day misconduct appeal"| President
+    Teacher -.->|"7-day academic impasse appeal"| VPAA
+    Teacher -.->|"7-day sanction decree appeal"| President
+        </pre>
+      </div>
+    </section>
+
+    <!-- DIAGRAM 2 -->
+    <section class="card">
+      <h2><span>2.</span> The Two Complaint Lifecycles (Side-by-Side)</h2>
+      <div class="mermaid-box">
+        <pre class="mermaid">
+flowchart LR
+    subgraph TrackA["PATH 1: Academic Issues (Grades, Attendance, Tests)"]
+        direction TB
+        A1["1. Student Submits Issue\n(Open or Sealed Identity 🔒)"] --> A2["2. Dept Head Reviews\nAssigns Course Teacher (Blind)"]
+        A2 --> A3["3. Teacher Reviews\nExamines exam paper & criteria"]
+        A3 --> A4{"HoD Decision"}
+        A4 -->|"Grade Corrected"| A5["4. HoD Signs Off\nRegistrar updates grade ✅"]
+        A4 -->|"Still Disputed"| A6["Convene 3-Member\nNeutral Remark Panel"]
+        A6 --> A5
+        A5 --> A7["5. 7-Day Appeal Window\nTo Academic Affairs (VPAA) 📘"]
+    end
+
+    subgraph TrackB["PATH 2: Serious Misconduct (Harassment, Extortion, Threats)"]
+        direction TB
+        B1["1. Student Submits Issue\n(Safe Harbor / Sealed 🔒)"] --> B2["2. Gender Directorate Safe Harbor\nIssues Anti-Retaliation Order"]
+        B2 --> B3["3. Joint Referral (Day 1)\nASDC Hearing + Council Oversight"]
+        B3 --> B4["4. ASDC Adversary Hearing\nHears defense & recommends sanction"]
+        B4 --> B5["5. President Promulgates Decree\n(Fine, Suspension, Dismissal ⚖️)"]
+        B5 --> B6["6. 7-Day Appeal Window\nPresidential Appellate Panel"]
+    end
+        </pre>
+      </div>
+    </section>
+
+    <!-- TABLE -->
+    <section class="card">
+      <h2><span>3.</span> Developer Cheat Sheet: What Each Role CAN &amp; CANNOT Do</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Role</th>
+            <th>Primary Dashboard</th>
+            <th>What They CAN Do</th>
+            <th>What They CANNOT Do</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Student</strong></td>
+            <td><code>student_dashboard.html</code></td>
+            <td><span class="tag-can">• Submit Academic vs Misconduct<br>• Turn on Identity Sealing<br>• 7-day Appeal window</span></td>
+            <td><span class="tag-cannot">• Cannot submit without login<br>• Cannot edit during review</span></td>
+          </tr>
+          <tr>
+            <td><strong>Teacher</strong></td>
+            <td><code>teacher_dashboard.html</code></td>
+            <td><span class="tag-can">• Review assigned course complaints<br>• Inspect exam papers & mark keys<br>• Submit proposed fix to HoD<br>• Generate weekly report</span></td>
+            <td><span class="tag-cannot">• <strong>Cannot see student ID if sealed</strong><br>• Cannot close case alone<br>• Cannot change final marks directly</span></td>
+          </tr>
+          <tr>
+            <td><strong>Dept Head (HoD)</strong></td>
+            <td><code>admin_dashboard.html</code></td>
+            <td><span class="tag-can">• Assign instructor<br>• Convene neutral remark panel<br>• Sign off grade fixes to Registrar<br>• Refer misconduct to ASDC</span></td>
+            <td><span class="tag-cannot">• Cannot dismiss or fine faculty<br>• Cannot handle sexual harassment alone</span></td>
+          </tr>
+          <tr>
+            <td><strong>Gender Director</strong></td>
+            <td><code>admin_dashboard.html</code></td>
+            <td><span class="tag-can">• Receives sealed student complaints<br>• Issues anti-retaliation orders<br>• Co-signs formal dossiers</span></td>
+            <td><span class="tag-cannot">• Does not alter course grades</span></td>
+          </tr>
+          <tr>
+            <td><strong>ASDC Chair</strong></td>
+            <td><code>committee_dashboard.html</code></td>
+            <td><span class="tag-can">• Holds formal hearings<br>• Evaluates evidence<br>• Recommends statutory sanctions</span></td>
+            <td><span class="tag-cannot">• Cannot punish on its own authority<br>(Must submit recommendation)</span></td>
+          </tr>
+          <tr>
+            <td><strong>University President</strong></td>
+            <td><code>admin_dashboard.html</code></td>
+            <td><span class="tag-can">• Promulgates Sanction Decrees<br>• Remands defective cases to ASDC<br>• Appoints 3-5 member Review Panels</span></td>
+            <td><span class="tag-cannot">• Does not triage routine grade complaints</span></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <!-- GOLDEN RULES -->
+    <section class="card">
+      <h2><span>4.</span> Three Golden Rules for Our Codebase</h2>
+      <div class="rules-grid">
+        <div class="rule-item">
+          <h3>1. No Helpdesk Jargon</h3>
+          <p>Never use "Close Ticket" or "Escalate Ticket". Use real university terms: <code>Assign Reviewer</code>, <code>Refer to ASDC</code>, <code>Endorse Grade</code>, <code>Promulgate Decree</code>.</p>
+        </div>
+        <div class="rule-item">
+          <h3>2. Conceal Sealed Students</h3>
+          <p>When <code>isIdentitySealed === true</code>, the teacher screen must strictly hide the student's name and ID to prevent grading retaliation.</p>
+        </div>
+        <div class="rule-item">
+          <h3>3. President Has Sole Sanction Power</h3>
+          <p>Unit heads and committees cannot dismiss a teacher. Suspensions, fines, and dismissals only happen when the President signs an executive decree.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: 'dark',
+      themeVariables: {
+        darkMode: true,
+        background: '#090d16',
+        primaryColor: '#1e3a8a',
+        primaryTextColor: '#f8fafc',
+        primaryBorderColor: '#3b82f6',
+        lineColor: '#60a5fa',
+        secondaryColor: '#1e293b',
+        tertiaryColor: '#0f172a'
+      }
+    });
+  </script>
+</body>
+</html>

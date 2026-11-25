@@ -49,9 +49,9 @@
   <main class="main-content">
     <div class="container" style="max-width: 860px;">
       <div class="page-header" style="padding: 24px 20px;">
-        <span class="header-badge">Administrative Approval</span>
-        <h1>Confirm Resolution & Close Case</h1>
-        <p>Review the teacher's corrective response and approve official case resolution before publishing to the student.</p>
+        <span class="header-badge">Registrar Endorsement</span>
+        <h1>Endorse Resolution &amp; Transmit to Registrar</h1>
+        <p>Review the teacher's proposed adjustment, endorse the official grade amendment slip, and sign off to the University Registrar.</p>
       </div>
 
       <div class="card" style="margin-bottom: 24px;">
@@ -85,7 +85,7 @@
           <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
             <a href="admin_all_complaints.html" class="btn btn-secondary">Cancel</a>
             <button type="button" class="btn btn-secondary" id="requestRevisionBtn">Request Teacher Revision</button>
-            <button type="submit" class="btn btn-purple">Confirm & Close Complaint</button>
+            <button type="submit" class="btn btn-purple">Endorse to Registrar &amp; Close Case</button>
           </div>
         </form>
       </div>
@@ -99,7 +99,8 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
-  <script>    document.addEventListener('DOMContentLoaded', () => {
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
       const urlParams = new URLSearchParams(window.location.search);
       const complaintId = urlParams.get('id') || 'CMP-103';
       const complaint = window.AmboCMS.getComplaintById(complaintId);
@@ -119,16 +120,9 @@
         e.preventDefault();
         const closingRemark = document.getElementById('adminClosingRemark').value.trim();
 
-        window.AmboCMS.updateComplaintStatus(complaint.id, {
-          status: 'resolved',
-          adminRemark: closingRemark || 'Resolution confirmed and closed by Administrator.',
-          timelineEvent: {
-            title: 'Resolved & Closed',
-            text: `Admin confirmed resolution. ${closingRemark ? `Remark: "${closingRemark}"` : 'Case officially closed.'}`
-          }
-        });
+        window.AmboCMS.endorseGradeToRegistrar(complaint.id, closingRemark);
 
-        window.AmboCMS.showToast(`Complaint ${complaint.id} successfully resolved and closed!`, 'success');
+        window.AmboCMS.showToast(`Complaint ${complaint.id} grade amendment endorsed to Registrar!`, 'success');
         setTimeout(() => {
           window.location.href = 'admin_all_complaints.html';
         }, 500);

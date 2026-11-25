@@ -15,10 +15,12 @@
       department: 'Information Technology',
       course: 'SAD',
       category: 'Assessment & Grading',
+      track: 'academic',
+      isIdentitySealed: false,
       severity: 'normal',
       urgency: 'high',
       title: 'Unfair Grading on Mid-Exam Question 4',
-      message: 'My final answer was mathematically correct according to the reference slides, but points were deducted without explanation. I request a re-evaluation.',
+      message: 'My final answer was mathematically correct according to the reference slides, but points were deducted without explanation. I request an objective departmental re-evaluation.',
       status: 'pending',
       assignedTeacher: null,
       adminRemark: null,
@@ -26,8 +28,8 @@
       declineReason: null,
       submittedDate: '2026-10-12',
       timeline: [
-        { time: '2026-10-12 09:30', title: 'Submitted', text: 'Complaint filed by student Abebe Kebede.' },
-        { time: '2026-10-12 09:31', title: 'Pending Triage', text: 'Awaiting admin triage and teacher assignment by academic affairs.' }
+        { time: '2026-10-12 09:30', title: 'Submitted', text: 'Complaint filed by student Abebe Kebede under Academic Track.' },
+        { time: '2026-10-12 09:31', title: 'Pending Department Review', text: 'Awaiting triage and assignment by Department Head Dr. Gemechu.' }
       ]
     },
     {
@@ -37,20 +39,22 @@
       department: 'Information Technology',
       course: 'IP',
       category: 'Communication',
+      track: 'academic',
+      isIdentitySealed: true,
       severity: 'normal',
       urgency: 'medium',
       title: 'Lab Project Submission Schedule Not Communicated',
       message: 'The deadline for Project Milestone 2 was changed without prior notice in the lecture hall, affecting students commuting from distant campuses.',
       status: 'in_progress',
       assignedTeacher: 'Mr. Eyuel',
-      adminRemark: 'Assigned to Mr. Eyuel for clarification on project timeline.',
+      adminRemark: 'Assigned to Mr. Eyuel for clarification. Student identity is sealed for blind review.',
       teacherReply: null,
       declineReason: null,
       submittedDate: '2026-10-08',
       timeline: [
-        { time: '2026-10-08 14:15', title: 'Submitted', text: 'Complaint filed by student Seladin Bergecho.' },
-        { time: '2026-10-09 10:00', title: 'Assigned', text: 'Assigned to Mr. Eyuel by Admin.' },
-        { time: '2026-10-09 11:20', title: 'Under Review', text: 'Teacher marked complaint as In Progress.' }
+        { time: '2026-10-08 14:15', title: 'Submitted', text: 'Complaint filed under Sealed Complainant Identity.' },
+        { time: '2026-10-09 10:00', title: 'Assigned (Blind Review)', text: 'Department Head assigned to Mr. Eyuel with identity masked.' },
+        { time: '2026-10-09 11:20', title: 'Under Review', text: 'Teacher reviewing laboratory timetable records.' }
       ]
     },
     {
@@ -60,6 +64,8 @@
       department: 'Electrical and Computer Engineering',
       course: 'DSA',
       category: 'Attendance Policy',
+      track: 'academic',
+      isIdentitySealed: false,
       severity: 'normal',
       urgency: 'medium',
       title: 'Irregular Attendance Records During Field Trip',
@@ -73,7 +79,7 @@
       timeline: [
         { time: '2026-10-05 11:00', title: 'Submitted', text: 'Complaint filed by Adane Girma.' },
         { time: '2026-10-06 09:40', title: 'Assigned', text: 'Assigned to course teacher Mr. Eyuel.' },
-        { time: '2026-10-10 16:20', title: 'Response Submitted', text: 'Teacher drafted resolution; sent to Admin for final confirmation.' }
+        { time: '2026-10-10 16:20', title: 'Proposed Fix Submitted', text: 'Teacher drafted resolution; sent to HoD for final endorsement to Registrar.' }
       ]
     },
     {
@@ -83,21 +89,23 @@
       department: 'Computer Science',
       course: 'OS',
       category: 'Assessment & Grading',
+      track: 'academic',
+      isIdentitySealed: false,
       severity: 'normal',
       urgency: 'high',
       title: 'Missing Lab Assessment Result in Portal',
       message: 'My Lab Exam score of 15% was not submitted to the central database.',
       status: 'resolved',
       assignedTeacher: 'Mr. Bekele',
-      adminRemark: 'Admin confirmed and updated student portal ledger.',
+      adminRemark: 'HoD confirmed and endorsed revised grade slip to University Registrar.',
       teacherReply: 'Lab score sheet was corrected and submitted to department registrar on Oct 03.',
       declineReason: null,
       submittedDate: '2026-09-28',
       timeline: [
         { time: '2026-09-28 10:00', title: 'Submitted', text: 'Complaint filed.' },
         { time: '2026-09-29 11:30', title: 'Assigned', text: 'Assigned to Mr. Bekele.' },
-        { time: '2026-10-03 14:00', title: 'Response Submitted', text: 'Teacher verified mark sheets.' },
-        { time: '2026-10-04 09:15', title: 'Resolved', text: 'Admin confirmed resolution. Case closed.' }
+        { time: '2026-10-03 14:00', title: 'Correction Verified', text: 'Teacher verified mark sheets.' },
+        { time: '2026-10-04 09:15', title: 'Endorsed & Resolved', text: 'HoD signed grade amendment; Registrar updated student ledger. Case resolved.' }
       ]
     },
     {
@@ -107,19 +115,22 @@
       department: 'Computer Science',
       course: 'OS',
       category: 'Severe Misconduct / Harassment',
+      track: 'misconduct',
+      isIdentitySealed: true,
       severity: 'serious',
       urgency: 'critical',
       title: 'Intimidation and Retaliatory Grading Threat',
       message: 'Complainant reports direct threats of academic penalty after raising concerns regarding unauthorized textbook sales in class.',
-      status: 'escalated',
+      status: 'joint_docket',
       assignedTeacher: null,
-      adminRemark: 'Escalated by Department Head to Disciplinary Committee for formal statutory hearing.',
+      adminRemark: 'Gender Directorate and HoD escalated jointly to Disciplinary Committee (ASDC) & University Council.',
       teacherReply: null,
       declineReason: null,
       submittedDate: '2026-10-14',
       timeline: [
-        { time: '2026-10-14 11:20', title: 'Submitted', text: 'Severe complaint filed by student Kenenisa Tola.' },
-        { time: '2026-10-14 14:00', title: 'Escalated to Committee', text: 'Department Head escalated case to Disciplinary Committee for formal statutory hearing.' }
+        { time: '2026-10-14 11:20', title: 'Submitted (Sealed)', text: 'Misconduct complaint filed under Safe Harbor protection.' },
+        { time: '2026-10-14 13:00', title: 'Interim Protection Issued', text: 'Gender Directorate issued Anti-Retaliation Protective Order.' },
+        { time: '2026-10-14 14:00', title: 'Joint Referral (ASDC & Council)', text: 'Jointly referred to Disciplinary Committee for adversary hearing and Council for oversight.' }
       ]
     },
     {
@@ -129,6 +140,8 @@
       department: 'Information Technology',
       course: 'SAD',
       category: 'Other',
+      track: 'academic',
+      isIdentitySealed: false,
       severity: 'normal',
       urgency: 'low',
       title: 'Library Study Space Insufficient Heating',
@@ -141,7 +154,59 @@
       submittedDate: '2026-10-15',
       timeline: [
         { time: '2026-10-15 08:45', title: 'Submitted', text: 'Complaint filed.' },
-        { time: '2026-10-15 11:30', title: 'Declined by Admin', text: 'Declined as out-of-scope non-teaching facility issue; routed to Campus Facilities Directorate.' }
+        { time: '2026-10-15 11:30', title: 'Declined by HoD', text: 'Declined as out-of-scope non-teaching facility issue; routed to Campus Facilities Directorate.' }
+      ]
+    },
+    {
+      id: 'CMP-107',
+      studentName: 'Chala Gutema',
+      studentId: 'ugr/17551/16',
+      department: 'Information Technology',
+      course: 'SAD',
+      category: 'Assessment & Grading',
+      track: 'academic',
+      isIdentitySealed: true,
+      severity: 'normal',
+      urgency: 'high',
+      title: 'Disputed Midterm Exam Grading & Impasse',
+      message: 'Student and instructor could not agree on marking criteria for System Design Case Study. Student requested neutral faculty review.',
+      status: 'remark_panel',
+      assignedTeacher: 'Mr. Eyuel',
+      adminRemark: 'HoD convened 3-member neutral faculty remarking panel to evaluate blind exam script.',
+      teacherReply: 'I evaluated according to standard rubric; student argues alternate architecture is valid.',
+      declineReason: null,
+      submittedDate: '2026-10-11',
+      timeline: [
+        { time: '2026-10-11 10:15', title: 'Submitted', text: 'Academic complaint submitted with Sealed Identity.' },
+        { time: '2026-10-12 11:00', title: 'Teacher Defense', text: 'Instructor maintained original mark.' },
+        { time: '2026-10-13 14:30', title: 'Neutral Remark Panel Convened', text: 'Department Head convened 3-member neutral faculty panel for binding blind remarking.' }
+      ]
+    },
+    {
+      id: 'CMP-108',
+      studentName: 'Hawine Tolessa',
+      studentId: 'ugr/19220/16',
+      department: 'Electrical and Computer Engineering',
+      course: 'General',
+      category: 'Severe Misconduct / Harassment',
+      track: 'misconduct',
+      isIdentitySealed: true,
+      severity: 'serious',
+      urgency: 'critical',
+      title: 'Extortion and Sexual Coercion Allegation',
+      message: 'Complainant submitted documented voice notes and messages demonstrating coercion in exchange for passing grade in practical laboratory.',
+      status: 'sanction_recommended',
+      assignedTeacher: null,
+      adminRemark: 'ASDC hearing completed. Statutory penalty recommended: 1-Year Suspension & Faculty Reprimand. Transmitted to Council & President.',
+      teacherReply: null,
+      committeeDecision: 'Substantiated by majority vote. Formal evidence includes digital timestamps and witness confirmations.',
+      declineReason: null,
+      submittedDate: '2026-10-01',
+      timeline: [
+        { time: '2026-10-01 16:00', title: 'Safe Harbor Intake', text: 'Gender Directorate received complaint; identity key sealed.' },
+        { time: '2026-10-02 09:00', title: 'Protective Order', text: 'Interim order issued: zero faculty contact and neutral proctor assigned.' },
+        { time: '2026-10-05 14:00', title: 'ASDC Hearing', text: 'Disciplinary Committee conducted formal inquiry and evaluated respondent defense.' },
+        { time: '2026-10-12 11:30', title: 'Sanction Recommended to President', text: 'ASDC formulated finding and submitted recommended decree to University Council & President.' }
       ]
     }
   ];
@@ -176,24 +241,32 @@
     const dateStr = now.toISOString().split('T')[0];
     const timeStr = now.toISOString().replace('T', ' ').substring(0, 16);
 
-    const isSerious = data.severity === 'serious';
-    const initialStatus = isSerious ? 'committee_review' : 'pending';
+    const isMisconduct = data.track === 'misconduct' || data.severity === 'serious' || data.category === 'Severe Misconduct / Harassment';
+    const track = isMisconduct ? 'misconduct' : 'academic';
+    const isIdentitySealed = !!(data.isIdentitySealed || data.isAnonymous);
+    const initialStatus = 'pending';
 
     const timeline = [
-      { time: timeStr, title: 'Submitted', text: `Complaint registered by ${data.studentName || 'student'}.` }
+      {
+        time: timeStr,
+        title: isIdentitySealed ? 'Complaint Submitted (Sealed Identity)' : 'Complaint Submitted',
+        text: isIdentitySealed
+          ? `Complaint registered under Senate Sealed Identity protection. Complainant details masked from faculty.`
+          : `Complaint registered by ${data.studentName || 'student'}.`
+      }
     ];
 
-    if (isSerious) {
+    if (track === 'misconduct') {
       timeline.push({
         time: timeStr,
-        title: 'Referred to Disciplinary Committee',
-        text: 'Due to serious severity classification, this complaint was routed for Administrative Screening and Disciplinary Committee referral.'
+        title: 'Safe Harbor Intake (Gender Directorate)',
+        text: 'Routed to Gender Directorate Safe Harbor for preliminary verification and anti-retaliation review.'
       });
     } else {
       timeline.push({
         time: timeStr,
-        title: 'Pending Admin Review',
-        text: 'Awaiting triage and assignment by department administrator.'
+        title: 'Pending Department Review',
+        text: 'Awaiting triage and assignment by Department Head Dr. Gemechu.'
       });
     }
 
@@ -203,22 +276,27 @@
       studentId: data.studentId || 'ugr/00000/16',
       department: data.department || 'Information Technology',
       course: data.course || 'General',
-      category: data.category || 'General',
-      severity: data.severity || 'normal',
-      urgency: data.urgency || (isSerious ? 'critical' : 'medium'),
+      category: data.category || 'Assessment & Grading',
+      track: track,
+      isIdentitySealed: isIdentitySealed,
+      isAnonymous: isIdentitySealed,
+      severity: data.severity || (track === 'misconduct' ? 'serious' : 'normal'),
+      urgency: data.urgency || (track === 'misconduct' ? 'critical' : 'medium'),
       title: data.title || 'Untitled Complaint',
       message: data.message || '',
       status: initialStatus,
       assignedTeacher: null,
-      adminRemark: isSerious ? 'Automated Referral: Routed for Administrative Screening and Committee Review.' : null,
+      adminRemark: track === 'misconduct' ? 'Safe Harbor Intake: Queued for Gender Directorate protective triage.' : null,
       teacherReply: null,
       teacherAttachment: null,
       declineReason: null,
       declineReasonType: null,
+      committeeDecision: null,
+      presidentialDecree: null,
+      academicDetermination: null,
       submittedDate: dateStr,
       incidentDate: data.incidentDate || dateStr,
       attachmentName: data.attachmentName || null,
-      isAnonymous: data.isAnonymous || false,
       timeline: timeline
     };
 
@@ -236,7 +314,12 @@
     const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
 
     if (updates.status) item.status = updates.status;
+    if (updates.track) item.track = updates.track;
     if (updates.severity) item.severity = updates.severity;
+    if (updates.isIdentitySealed !== undefined) {
+      item.isIdentitySealed = updates.isIdentitySealed;
+      item.isAnonymous = updates.isIdentitySealed;
+    }
     if (updates.assignedTeacher !== undefined) item.assignedTeacher = updates.assignedTeacher;
     if (updates.adminRemark !== undefined) item.adminRemark = updates.adminRemark;
     if (updates.teacherReply !== undefined) item.teacherReply = updates.teacherReply;
@@ -244,9 +327,10 @@
     if (updates.declineReason !== undefined) item.declineReason = updates.declineReason;
     if (updates.declineReasonType !== undefined) item.declineReasonType = updates.declineReasonType;
     if (updates.committeeDecision !== undefined) item.committeeDecision = updates.committeeDecision;
+    if (updates.presidentialDecree !== undefined) item.presidentialDecree = updates.presidentialDecree;
+    if (updates.academicDetermination !== undefined) item.academicDetermination = updates.academicDetermination;
     if (updates.incidentDate !== undefined) item.incidentDate = updates.incidentDate;
     if (updates.attachmentName !== undefined) item.attachmentName = updates.attachmentName;
-    if (updates.isAnonymous !== undefined) item.isAnonymous = updates.isAnonymous;
 
     if (updates.timelineEvent) {
       item.timeline.push({
@@ -261,28 +345,145 @@
     return item;
   }
 
-  function escalateComplaint(id, reason) {
+  // --- ACTOR SPECIFIC WORKFLOW ACTIONS ---
+
+  // 1. Department Head: Assign Teacher (with Blind Review if sealed)
+  function assignTeacher(id, teacherName, isBlindReview, remark) {
+    const blindNotice = isBlindReview ? ' [Blind Review Protocol Active: Student details redacted]' : '';
     return updateComplaintStatus(id, {
-      status: 'escalated',
-      severity: 'serious',
-      adminRemark: `Escalated by Department Head to Disciplinary Committee. Reason: "${reason}"`,
+      status: 'assigned',
+      assignedTeacher: teacherName,
+      adminRemark: (remark || 'Assigned to course teacher for academic review.') + blindNotice,
       timelineEvent: {
-        title: 'Escalated to Disciplinary Committee',
-        text: `Department Head escalated case for statutory disciplinary review. Rationale: "${reason}"`
+        title: isBlindReview ? 'Assigned for Blind Remarking' : 'Assigned to Instructor',
+        text: `Department Head assigned complaint to ${teacherName}.${isBlindReview ? ' Exam paper redacted for blind evaluation.' : ''}`
       }
     });
   }
 
-  function submitCommitteeDecision(id, decisionData) {
+  // 2. Department Head: Convene 3-Member Neutral Faculty Remarking Panel
+  function conveneRemarkPanel(id, panelRemark) {
     return updateComplaintStatus(id, {
-      status: 'resolved',
-      committeeDecision: decisionData.decisionText,
-      adminRemark: `Disciplinary Committee Determination: ${decisionData.actionRecommended}`,
+      status: 'remark_panel',
+      adminRemark: `3-Member Neutral Panel Convened: "${panelRemark || 'Neutral evaluation convened by Department Head'}"`,
       timelineEvent: {
-        title: 'Committee Decision Rendered',
-        text: `Hearing completed on ${decisionData.hearingDate || 'scheduled date'}. Finding: "${decisionData.decisionText}". Recommendation: "${decisionData.actionRecommended}". Case officially closed.`
+        title: 'Neutral Remark Panel Convened',
+        text: `Department Head convened a 3-member neutral faculty panel to resolve mark dispute via blind evaluation. Majority decision will be binding.`
       }
     });
+  }
+
+  // 3. Department Head: Endorse Grade Amendment to Registrar
+  function endorseGradeToRegistrar(id, remark) {
+    return updateComplaintStatus(id, {
+      status: 'resolved',
+      adminRemark: `Official Grade Amendment Endorsed: ${remark || 'Department Head signed grade correction slip to Registrar.'}`,
+      timelineEvent: {
+        title: 'Grade Amendment Endorsed to Registrar',
+        text: `Department Head signed official grade correction slip. Transmitted to University Registrar for transcript update. Case resolved.`
+      }
+    });
+  }
+
+  // 4. Department Head or Teacher: Escalate Academic Impasse to Academic Affairs (VPAA)
+  function escalateToAcademicAffairs(id, reason) {
+    return updateComplaintStatus(id, {
+      status: 'academic_appeal',
+      adminRemark: `Escalated to Academic Affairs (VPAA): "${reason}"`,
+      timelineEvent: {
+        title: 'Escalated to Academic Affairs (VPAA)',
+        text: `Case escalated to Vice President for Academic Affairs & College Academic Commission for arbitration. Rationale: "${reason}"`
+      }
+    });
+  }
+
+  // 5. Gender Directorate: Issue Interim Anti-Retaliation Order
+  function issueAntiRetaliationOrder(id, orderDetails) {
+    return updateComplaintStatus(id, {
+      status: 'gender_triaged',
+      adminRemark: `Interim Protective Order Issued: ${orderDetails}`,
+      timelineEvent: {
+        title: 'Anti-Retaliation Order Issued',
+        text: `Gender Directorate enacted safe harbor protection: "${orderDetails}". Accused instructor ordered zero contact.`
+      }
+    });
+  }
+
+  // 6. Gender Directorate / HoD: Joint Referral to Disciplinary Committee (ASDC) & University Council
+  function jointReferralToASDCandCouncil(id, dossierSummary) {
+    return updateComplaintStatus(id, {
+      status: 'joint_docket',
+      severity: 'serious',
+      track: 'misconduct',
+      adminRemark: `Joint Referral to ASDC & Council: ${dossierSummary}`,
+      timelineEvent: {
+        title: 'Joint Referral (ASDC & Council)',
+        text: `Dossier jointly submitted to Disciplinary Committee (ASDC) for evidentiary trial hearing and to University Council for executive oversight.`
+      }
+    });
+  }
+
+  // 7. Disciplinary Committee (ASDC): Formulate Statutory Sanction Recommendation
+  function submitAsdcRecommendation(id, hearingData) {
+    const hearingDate = hearingData.hearingDate || new Date().toISOString().split('T')[0];
+    return updateComplaintStatus(id, {
+      status: 'sanction_recommended',
+      committeeDecision: hearingData.decisionText || hearingData.findings,
+      adminRemark: `ASDC Hearing Completed: Recommendation (${hearingData.actionRecommended}) transmitted to University Council & President.`,
+      timelineEvent: {
+        title: 'Statutory Sanction Recommended to President',
+        text: `Hearing concluded on ${hearingDate}. Finding: "${hearingData.findingRuling || 'Substantiated'}". Recommended Statutory Penalty: "${hearingData.actionRecommended}". Transmitted for Presidential Decree.`
+      }
+    });
+  }
+
+  // 8. University President: Promulgate Final Executive Sanction Decree
+  function promulgatePresidentialDecree(id, decreeData) {
+    return updateComplaintStatus(id, {
+      status: 'resolved',
+      presidentialDecree: decreeData.decreeText,
+      adminRemark: `Presidential Decree Promulgated: ${decreeData.decreeSummary}`,
+      timelineEvent: {
+        title: 'Presidential Sanction Decree Promulgated',
+        text: `University President Prof. Bayisa promulgated official Executive Decree: "${decreeData.decreeSummary}". 7-day appellate window opened.`
+      }
+    });
+  }
+
+  // 9. University President: Remand to ASDC for Re-Hearing
+  function remandToASDC(id, remandReason) {
+    return updateComplaintStatus(id, {
+      status: 'asdc_hearing',
+      adminRemark: `Remanded to ASDC by President: "${remandReason}"`,
+      timelineEvent: {
+        title: 'Case Remanded by President',
+        text: `President ordered procedural review: case remanded back to Disciplinary Committee for re-examination. Reason: "${remandReason}"`
+      }
+    });
+  }
+
+  // 10. Student or Faculty: File 7-Day Statutory Right of Appeal
+  function file7DayAppeal(id, appealData) {
+    const isAcademic = appealData.track === 'academic';
+    const targetBody = isAcademic ? 'Vice President for Academic Affairs (VPAA)' : 'University President (Appellate Review)';
+    const nextStatus = isAcademic ? 'academic_appeal' : 'president_review';
+
+    return updateComplaintStatus(id, {
+      status: nextStatus,
+      adminRemark: `7-Day Appeal Filed to ${targetBody}. Grounds: "${appealData.grounds}"`,
+      timelineEvent: {
+        title: `7-Day Appeal Filed to ${isAcademic ? 'Academic Affairs' : 'President'}`,
+        text: `Appealed by ${appealData.appellantRole || 'complainant'}. Grounds of appeal: "${appealData.grounds}". Review board activated.`
+      }
+    });
+  }
+
+  function escalateComplaint(id, reason) {
+    return jointReferralToASDCandCouncil(id, reason);
+  }
+
+  function submitCommitteeDecision(id, decisionData) {
+    return submitAsdcRecommendation(id, decisionData);
   }
 
   function declineComplaint(id, reason) {
@@ -311,6 +512,13 @@
     if (updates.category) item.category = updates.category;
     if (updates.severity) item.severity = updates.severity;
     if (updates.urgency) item.urgency = updates.urgency;
+    if (updates.track) item.track = updates.track;
+    if (updates.incidentDate) item.incidentDate = updates.incidentDate;
+    if (updates.attachmentName !== undefined) item.attachmentName = updates.attachmentName;
+    if (updates.isIdentitySealed !== undefined) {
+      item.isIdentitySealed = !!updates.isIdentitySealed;
+      item.isAnonymous = !!updates.isIdentitySealed;
+    }
 
     const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
     item.timeline.push({
@@ -327,24 +535,37 @@
   function getDisplayStatus(status, userRole) {
     if (userRole === 'student') {
       if (status === 'needs_confirmation' || status === 'assigned') return 'in_progress';
-      if (status === 'escalated' || status === 'committee_review') return 'escalated';
+      if (status === 'remark_panel') return 'in_progress';
+      if (status === 'joint_docket' || status === 'asdc_hearing' || status === 'gender_triaged') return 'escalated';
+      if (status === 'sanction_recommended' || status === 'president_review') return 'escalated';
+      if (status === 'academic_appeal') return 'in_progress';
     }
     return status;
   }
 
   function getStatusLabel(status, userRole) {
     if (userRole === 'student') {
-      if (status === 'needs_confirmation' || status === 'assigned') return 'In Progress';
-      if (status === 'escalated' || status === 'committee_review') return 'Escalated to Committee';
-      if (status === 'flagged_investigation') return 'Under Investigation';
+      if (status === 'needs_confirmation' || status === 'assigned') return 'In Review';
+      if (status === 'remark_panel') return 'Neutral Panel Review';
+      if (status === 'joint_docket' || status === 'asdc_hearing') return 'Under Statutory Inquiry';
+      if (status === 'gender_triaged') return 'Safe Harbor Investigation';
+      if (status === 'sanction_recommended' || status === 'president_review') return 'Executive Review';
+      if (status === 'academic_appeal') return 'Academic Affairs Review';
     }
-    if (status === 'needs_confirmation') return 'Needs Confirmation';
+    if (status === 'needs_confirmation') return 'Needs HoD Confirmation';
+    if (status === 'assigned') return 'Assigned to Faculty';
     if (status === 'in_progress') return 'In Progress';
-    if (status === 'committee_review') return 'Committee Review';
-    if (status === 'escalated') return 'Escalated to Committee';
-    if (status === 'flagged_investigation') return 'Under Investigation';
+    if (status === 'remark_panel') return 'Neutral Remark Panel';
+    if (status === 'gender_triaged') return 'Safe Harbor Protection Active';
+    if (status === 'joint_docket') return 'Joint Council & ASDC Docket';
+    if (status === 'asdc_hearing') return 'ASDC Adversary Hearing';
+    if (status === 'sanction_recommended') return 'Sanction Recommended to President';
+    if (status === 'academic_appeal') return 'Under VPAA Academic Appeal';
+    if (status === 'president_review') return 'Presidential Appellate Review';
+    if (status === 'flagged_investigation') return 'Flagged for Committee Investigation';
     if (status === 'declined') return 'Declined';
-    return status.charAt(0).toUpperCase() + status.slice(1);
+    if (status === 'resolved') return 'Resolved & Closed';
+    return status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
   }
 
   function getCurrentUser() {
@@ -499,8 +720,10 @@
 
     const isStudent = active.role === 'student';
     const isTeacher = active.role === 'teacher';
-    const isAdmin = active.role === 'admin';
-    const isCommittee = active.role === 'committee';
+    const isAdmin = active.role === 'admin' || active.role === 'hod';
+    const isGender = active.role === 'gender';
+    const isCommittee = active.role === 'committee' || active.role === 'asdc';
+    const isPresident = active.role === 'president';
 
     let roleName = 'Undergraduate Student';
     let idLabel = 'Student ID';
@@ -515,17 +738,29 @@
       deptLabel = 'Department';
       deptName = active.department || 'Information Technology';
     } else if (isAdmin) {
-      roleName = 'Department Administrator';
+      roleName = 'Department Head (HoD)';
       idLabel = 'Administrator ID';
-      idVal = active.staffId || 'ADM/1022/02';
-      deptLabel = 'Administrative Division';
-      deptName = 'Office of Academic Affairs & Admissions';
+      idVal = active.staffId || 'HOD/1022/02';
+      deptLabel = 'Academic Department';
+      deptName = active.department || 'Department of Information Technology';
+    } else if (isGender) {
+      roleName = 'Director of Gender & Safe Harbor';
+      idLabel = 'Directorate ID';
+      idVal = active.staffId || 'DIR/5512/03';
+      deptLabel = 'Safe Harbor Mandate';
+      deptName = 'University Gender Directorate & Anti-Harassment Office';
     } else if (isCommittee) {
-      roleName = 'Disciplinary Committee Member';
+      roleName = 'Disciplinary Committee Chair (ASDC)';
       idLabel = 'Committee ID';
       idVal = active.staffId || 'UDC/7710/05';
       deptLabel = 'Statutory Authority';
-      deptName = 'University Disciplinary Committee (UDC)';
+      deptName = 'Academic Staff Disciplinary Committee (ASDC)';
+    } else if (isPresident) {
+      roleName = 'University President & Executive';
+      idLabel = 'Executive ID';
+      idVal = active.staffId || 'EXEC/0001/01';
+      deptLabel = 'Executive Authority';
+      deptName = 'Office of the President & Vice President for Academic Affairs';
     }
 
     popover.innerHTML = `
@@ -647,18 +882,30 @@
     } else if (user.role === 'teacher') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'teacher_dashboard.html' ? 'active' : ''}" href="teacher_dashboard.html">Dashboard</a></li>
+        <li><a class="nav-link ${currentPage === 'teacher_dashboard.html' ? 'active' : ''}" href="teacher_dashboard.html">Faculty Dashboard</a></li>
       `;
-    } else if (user.role === 'admin') {
+    } else if (user.role === 'admin' || user.role === 'hod') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'admin_dashboard.html' ? 'active' : ''}" href="admin_dashboard.html">Dashboard</a></li>
+        <li><a class="nav-link ${currentPage === 'admin_dashboard.html' && !window.location.search.includes('view=gender') ? 'active' : ''}" href="admin_dashboard.html">Department Head (HoD)</a></li>
         <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">All Complaints</a></li>
       `;
-    } else if (user.role === 'committee') {
+    } else if (user.role === 'gender') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'committee_dashboard.html' ? 'active' : ''}" href="committee_dashboard.html">Docket</a></li>
+        <li><a class="nav-link ${currentPage === 'admin_dashboard.html' && window.location.search.includes('view=gender') ? 'active' : ''}" href="admin_dashboard.html?view=gender">Gender Safe Harbor</a></li>
+        <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">All Complaints</a></li>
+      `;
+    } else if (user.role === 'committee' || user.role === 'asdc') {
+      linksHtml += `
+        <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
+        <li><a class="nav-link ${currentPage === 'committee_dashboard.html' && !window.location.search.includes('view=executive') ? 'active' : ''}" href="committee_dashboard.html">ASDC Hearing Docket</a></li>
+      `;
+    } else if (user.role === 'president') {
+      linksHtml += `
+        <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
+        <li><a class="nav-link ${currentPage === 'committee_dashboard.html' && window.location.search.includes('view=executive') ? 'active' : ''}" href="committee_dashboard.html?view=executive">Executive Decrees & Appeals</a></li>
+        <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">All Complaints</a></li>
       `;
     }
 
@@ -682,8 +929,10 @@
           <select id="quickDemoSwitch" class="nav-user-select" title="Active Account & Role (Click to switch demo role)">
             <option value="student" ${user.role === 'student' ? 'selected' : ''}>Abebe (Student)</option>
             <option value="teacher" ${user.role === 'teacher' ? 'selected' : ''}>Mr. Eyuel (Teacher)</option>
-            <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Dr. Tadesse (Admin)</option>
-            <option value="committee" ${user.role === 'committee' ? 'selected' : ''}>Dr. Daniel (UDC)</option>
+            <option value="admin" ${user.role === 'admin' || user.role === 'hod' ? 'selected' : ''}>Dr. Gemechu (HoD)</option>
+            <option value="gender" ${user.role === 'gender' ? 'selected' : ''}>Sister Aster (Gender Directorate)</option>
+            <option value="committee" ${user.role === 'committee' || user.role === 'asdc' ? 'selected' : ''}>Dr. Daniel (ASDC Chair)</option>
+            <option value="president" ${user.role === 'president' ? 'selected' : ''}>Prof. Bayisa (President / VPAA)</option>
           </select>
           <button class="nav-logout-btn" id="logoutBtn" title="Log out">Logout</button>
         `;
@@ -693,11 +942,13 @@
       } else {
         userBadgeContainer.innerHTML = `
           <select id="quickDemoSwitch" class="nav-user-select" title="Select demo profile">
-            <option value="" disabled selected>Demo Profile ▾</option>
-            <option value="student">Student (Abebe)</option>
-            <option value="teacher">Teacher (Mr. Eyuel)</option>
-            <option value="admin">Admin (Dr. Tadesse)</option>
-            <option value="committee">Committee (Dr. Daniel)</option>
+            <option value="" disabled selected>Select Demo Role ▾</option>
+            <option value="student">Abebe (Student)</option>
+            <option value="teacher">Mr. Eyuel (Teacher)</option>
+            <option value="admin">Dr. Gemechu (Department Head)</option>
+            <option value="gender">Sister Aster (Gender Directorate)</option>
+            <option value="committee">Dr. Daniel (ASDC Chair)</option>
+            <option value="president">Prof. Bayisa (President / VPAA)</option>
           </select>
           <a class="nav-login-btn ${currentPage === 'login.html' ? 'active' : ''}" href="login.html">Sign In</a>
         `;
@@ -714,10 +965,59 @@
   }
 
   const DEMO_USERS = {
-    student: { id: 1, name: 'Abebe Kebede', role: 'student', email: 'student@ambo.edu.et', studentId: 'ugr/12345/16', department: 'Information Technology' },
-    teacher: { id: 5, name: 'Mr. Eyuel', role: 'teacher', email: 'eyuel.t@ambo.edu.et', staffId: 'FAC/4891/08', department: 'Information Technology' },
-    admin: { id: 7, name: 'Dr. Tadesse', role: 'admin', email: 'admin@ambo.edu.et', staffId: 'ADM/1022/02', department: 'Information Technology' },
-    committee: { id: 8, name: 'Dr. Daniel', role: 'committee', email: 'committee@ambo.edu.et', staffId: 'UDC/7710/05', jurisdiction: 'University Disciplinary Committee (UDC)' }
+    student: {
+      id: 1,
+      name: 'Abebe Kebede',
+      role: 'student',
+      email: 'abebe.k@student.ambo.edu.et',
+      studentId: 'ugr/12345/16',
+      department: 'Information Technology'
+    },
+    teacher: {
+      id: 2,
+      name: 'Mr. Eyuel',
+      role: 'teacher',
+      email: 'eyuel.t@staff.ambo.edu.et',
+      staffId: 'FAC/4891/08',
+      department: 'Information Technology',
+      courses: ['SAD', 'IP', 'DSA']
+    },
+    admin: {
+      id: 3,
+      name: 'Dr. Gemechu',
+      role: 'admin',
+      title: 'Department Head',
+      email: 'gemechu.d@staff.ambo.edu.et',
+      staffId: 'HOD/1022/02',
+      department: 'Information Technology'
+    },
+    gender: {
+      id: 4,
+      name: 'Sister Aster',
+      role: 'gender',
+      title: 'Director of Gender & Safe Harbor',
+      email: 'gender.office@ambo.edu.et',
+      staffId: 'DIR/5512/03',
+      department: 'Gender Directorate & Safe Harbor'
+    },
+    committee: {
+      id: 5,
+      name: 'Dr. Daniel',
+      role: 'committee',
+      title: 'Chair, Disciplinary Committee (ASDC)',
+      email: 'asdc.chair@ambo.edu.et',
+      staffId: 'UDC/7710/05',
+      jurisdiction: 'Academic Staff Disciplinary Committee (ASDC)'
+    },
+    president: {
+      id: 6,
+      name: 'Prof. Bayisa',
+      role: 'president',
+      title: 'University President & Executive',
+      email: 'president@ambo.edu.et',
+      staffId: 'EXEC/0001/01',
+      jurisdiction: 'Office of the President & Academic Affairs'
+    }
   };
 
   function switchDemoRole(role) {
@@ -728,7 +1028,9 @@
       if (role === 'student') window.location.href = 'student_dashboard.html';
       else if (role === 'teacher') window.location.href = 'teacher_dashboard.html';
       else if (role === 'admin') window.location.href = 'admin_dashboard.html';
+      else if (role === 'gender') window.location.href = 'admin_dashboard.html?view=gender';
       else if (role === 'committee') window.location.href = 'committee_dashboard.html';
+      else if (role === 'president') window.location.href = 'committee_dashboard.html?view=executive';
     }, 280);
   }
 
@@ -923,6 +1225,16 @@
     getComplaintById,
     addComplaint,
     updateComplaintStatus,
+    assignTeacher,
+    conveneRemarkPanel,
+    endorseGradeToRegistrar,
+    escalateToAcademicAffairs,
+    issueAntiRetaliationOrder,
+    jointReferralToASDCandCouncil,
+    submitAsdcRecommendation,
+    promulgatePresidentialDecree,
+    remandToASDC,
+    file7DayAppeal,
     escalateComplaint,
     submitCommitteeDecision,
     declineComplaint,

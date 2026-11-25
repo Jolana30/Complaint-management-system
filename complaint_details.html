@@ -340,14 +340,23 @@
       document.getElementById('complaintIdBadge').textContent = complaint.id;
       document.getElementById('headerCategory').textContent = complaint.category || 'Academic Complaint';
       document.getElementById('complaintTitle').textContent = complaint.title;
-      document.getElementById('statusBadgeContainer').innerHTML = `<span class="status-badge status-${displayStatus}" style="font-size:0.86rem; padding: 5px 14px;">${statusLabel}</span>`;
+      const trackBadge = complaint.track === 'misconduct'
+        ? '<span class="badge-track badge-track-misconduct">Misconduct Track</span>'
+        : '<span class="badge-track badge-track-academic">Academic Track</span>';
 
-      if (complaint.isAnonymous) {
-        document.getElementById('valStudentName').innerHTML = '[Anonymous Whistleblower] <span style="font-size:0.72rem; font-weight:600; background:rgba(245,158,11,0.12); color:#d97706; border:1px solid rgba(245,158,11,0.3); padding:2px 6px; border-radius:4px; margin-left:6px;">Whistleblower</span>';
-        document.getElementById('valStudentId').textContent = 'ugr/ANON/2026';
-      } else if (userRole === 'teacher' && complaint.severity === 'serious') {
-        document.getElementById('valStudentName').textContent = '[Complainant Identity Protected]';
-        document.getElementById('valStudentId').textContent = '[Protected by Disciplinary Code]';
+      document.getElementById('statusBadgeContainer').innerHTML = `
+        ${trackBadge}
+        <span class="status-badge status-${displayStatus}" style="font-size:0.86rem; padding: 5px 14px;">${statusLabel}</span>
+      `;
+
+      if (complaint.isIdentitySealed || complaint.isAnonymous) {
+        if (userRole === 'teacher') {
+          document.getElementById('valStudentName').innerHTML = '<span class="badge-sealed">🔒 Sealed Identity</span> Verified Enrolled Student';
+          document.getElementById('valStudentId').innerHTML = '<span style="color:var(--text-muted); font-style:italic;">[Redacted for Blind Review under Senate Code]</span>';
+        } else {
+          document.getElementById('valStudentName').innerHTML = `${complaint.studentName} <span class="badge-sealed">🔒 Sealed Identity</span>`;
+          document.getElementById('valStudentId').textContent = complaint.studentId;
+        }
       } else {
         document.getElementById('valStudentName').textContent = complaint.studentName;
         document.getElementById('valStudentId').textContent = complaint.studentId;
@@ -401,13 +410,24 @@
         document.getElementById('valAdminRemark').textContent = complaint.adminRemark;
       }
 
-      if (complaint.status === 'escalated' || complaint.status === 'committee_review') {
+      if (
+        complaint.status === 'escalated' ||
+        complaint.status === 'committee_review' ||
+        complaint.status === 'joint_docket' ||
+        complaint.status === 'asdc_hearing' ||
+        complaint.status === 'sanction_recommended' ||
+        complaint.status === 'president_review'
+      ) {
         document.getElementById('escalatedBannerSection').style.display = 'block';
       }
 
-      if (complaint.committeeDecision) {
+      const decisionParts = [];
+      if (complaint.committeeDecision) decisionParts.push(`ASDC Finding: ${complaint.committeeDecision}`);
+      if (complaint.presidentialDecree) decisionParts.push(`Presidential Executive Decree: ${complaint.presidentialDecree}`);
+      if (complaint.academicDetermination) decisionParts.push(`VPAA Final Academic Determination: ${complaint.academicDetermination}`);
+      if (decisionParts.length > 0) {
         document.getElementById('committeeDecisionSection').style.display = 'block';
-        document.getElementById('valCommitteeDecision').textContent = complaint.committeeDecision;
+        document.getElementById('valCommitteeDecision').innerHTML = decisionParts.map(p => `<div style="margin-bottom:6px;">${p}</div>`).join('');
       }
 
       const timelineEl = document.getElementById('timelineList');
@@ -444,13 +464,21 @@
       const topBackLink = document.getElementById('topBackLink');
       const backLabel = document.getElementById('backLinkLabel');
 
-      if (user && user.role === 'admin') {
-        backBtn.href = 'admin_all_complaints.html';
-        backBtn.textContent = 'Back to All Complaints';
-        topBackLink.href = 'admin_all_complaints.html';
-        backLabel.textContent = 'Back to All Complaints';
+      const isStudent = user && user.role === 'student';
+      const isTeacher = user && user.role === 'teacher';
+      const isHod = user && (user.role === 'admin' || user.role === 'hod');
+      const isGender = user && user.role === 'gender';
+      const isCommittee = user && (user.role === 'committee' || user.role === 'asdc');
+      const isPresident = user && user.role === 'president';
+
+      if (isHod) {
+        backBtn.href = 'admin_dashboard.html';
+        backBtn.textContent = 'Back to Dept Head Dashboard';
+        topBackLink.href = 'admin_dashboard.html';
+        backLabel.textContent = 'Back to Dept Head Dashboard';
 
         if (complaint.status === 'pending') {
+          // 1. Assign Course Teacher
           const assignBtn = document.createElement('a');
           assignBtn.href = `admin_assign.html?id=${complaint.id}`;
           assignBtn.className = 'btn btn-primary';
@@ -465,17 +493,42 @@
           `;
           actionsEl.appendChild(assignBtn);
 
-          const escalateBtn = document.createElement('a');
-          escalateBtn.href = `admin_escalate.html?id=${complaint.id}`;
-          escalateBtn.className = 'btn btn-danger';
-          escalateBtn.innerHTML = `
+          // 2. Convene 3-Member Remark Panel
+          const panelBtn = document.createElement('button');
+          panelBtn.type = 'button';
+          panelBtn.className = 'btn btn-secondary';
+          panelBtn.innerHTML = `
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            <span>Convene Remark Panel</span>
+          `;
+          panelBtn.onclick = () => {
+            const notes = prompt('Enter Department Head mandate for convening the 3-Member Neutral Remark Panel:');
+            if (notes && notes.trim()) {
+              window.AmboCMS.conveneRemarkPanel(complaint.id, notes.trim());
+              window.AmboCMS.showToast('3-Member Neutral Remark Panel convened for blind evaluation!', 'success');
+              setTimeout(() => location.reload(), 400);
+            }
+          };
+          actionsEl.appendChild(panelBtn);
+
+          // 3. Refer to Gender Directorate & ASDC (Misconduct)
+          const referBtn = document.createElement('a');
+          referBtn.href = `admin_escalate.html?id=${complaint.id}`;
+          referBtn.className = 'btn btn-danger';
+          referBtn.innerHTML = `
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
             </svg>
-            <span>Escalate to Committee</span>
+            <span>Refer to Gender &amp; ASDC</span>
           `;
-          actionsEl.appendChild(escalateBtn);
+          actionsEl.appendChild(referBtn);
 
+          // 4. Decline
           const declineBtn = document.createElement('button');
           declineBtn.className = 'btn btn-secondary';
           declineBtn.innerHTML = `
@@ -495,7 +548,7 @@
             }
           };
           actionsEl.appendChild(declineBtn);
-        } else if (complaint.status === 'needs_confirmation') {
+        } else if (complaint.status === 'needs_confirmation' || complaint.status === 'remark_panel') {
           const confirmBtn = document.createElement('a');
           confirmBtn.href = `admin_confirm.html?id=${complaint.id}`;
           confirmBtn.className = 'btn btn-purple';
@@ -504,29 +557,75 @@
               <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
               <polyline points="22 4 12 14.01 9 11.01"></polyline>
             </svg>
-            <span>Confirm Resolution</span>
+            <span>Endorse Grade to Registrar</span>
           `;
           actionsEl.appendChild(confirmBtn);
-        } else if (complaint.status === 'escalated' || complaint.status === 'committee_review') {
-          const dossierBtn = document.createElement('a');
-          dossierBtn.href = `committee_complaint_details.html?id=${complaint.id}`;
-          dossierBtn.className = 'btn btn-secondary';
-          dossierBtn.innerHTML = `
+
+          const escalateVpaaBtn = document.createElement('button');
+          escalateVpaaBtn.className = 'btn btn-secondary';
+          escalateVpaaBtn.innerHTML = `
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
+              <path d="M12 2l10 7-10 7-10-7 10-7z"></path>
+              <path d="M2 17l10 7 10-7"></path>
             </svg>
-            <span>View Committee Docket</span>
+            <span>Escalate to Academic Affairs (VPAA)</span>
           `;
-          actionsEl.appendChild(dossierBtn);
+          escalateVpaaBtn.onclick = () => {
+            const reason = prompt('Explain the unresolved academic deadlock for Academic Affairs (VPAA) review:');
+            if (reason && reason.trim()) {
+              window.AmboCMS.escalateToAcademicAffairs(complaint.id, reason.trim());
+              window.AmboCMS.showToast('Escalated to Vice President for Academic Affairs (VPAA)!', 'success');
+              setTimeout(() => location.reload(), 400);
+            }
+          };
+          actionsEl.appendChild(escalateVpaaBtn);
         }
-      } else if (user && user.role === 'teacher') {
+      } else if (isGender) {
+        backBtn.href = 'admin_dashboard.html?view=gender';
+        backBtn.textContent = 'Back to Safe Harbor Docket';
+        topBackLink.href = 'admin_dashboard.html?view=gender';
+        backLabel.textContent = 'Back to Safe Harbor Docket';
+
+        const protectBtn = document.createElement('button');
+        protectBtn.className = 'btn btn-primary';
+        protectBtn.innerHTML = `
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+          </svg>
+          <span>Issue Anti-Retaliation Order</span>
+        `;
+        protectBtn.onclick = () => {
+          const order = prompt('Specify interim protective order (e.g. Accused instructor barred from contact, neutral exam proctor assigned):');
+          if (order && order.trim()) {
+            window.AmboCMS.issueAntiRetaliationOrder(complaint.id, order.trim());
+            window.AmboCMS.showToast('Interim Anti-Retaliation Protective Order issued!', 'success');
+            setTimeout(() => location.reload(), 400);
+          }
+        };
+        actionsEl.appendChild(protectBtn);
+
+        const jointDocketBtn = document.createElement('button');
+        jointDocketBtn.className = 'btn btn-danger';
+        jointDocketBtn.innerHTML = `
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg>
+          <span>Joint Referral to ASDC &amp; Council</span>
+        `;
+        jointDocketBtn.onclick = () => {
+          const notes = prompt('Enter charging dossier summary for joint referral to ASDC & University Council:');
+          if (notes && notes.trim()) {
+            window.AmboCMS.jointReferralToASDCandCouncil(complaint.id, notes.trim());
+            window.AmboCMS.showToast('Case jointly referred to Disciplinary Committee & Council!', 'success');
+            setTimeout(() => location.reload(), 400);
+          }
+        };
+        actionsEl.appendChild(jointDocketBtn);
+      } else if (isTeacher) {
         backBtn.href = 'teacher_dashboard.html';
-        backBtn.textContent = 'Back to Teacher Dashboard';
+        backBtn.textContent = 'Back to Faculty Dashboard';
         topBackLink.href = 'teacher_dashboard.html';
-        backLabel.textContent = 'Back to Teacher Dashboard';
+        backLabel.textContent = 'Back to Faculty Dashboard';
 
         if (complaint.status === 'assigned' || complaint.status === 'in_progress') {
           const respondBtn = document.createElement('a');
@@ -541,13 +640,13 @@
           `;
           actionsEl.appendChild(respondBtn);
         }
-      } else if (user && user.role === 'committee') {
+      } else if (isCommittee) {
         backBtn.href = 'committee_dashboard.html';
-        backBtn.textContent = 'Back to Committee Docket';
+        backBtn.textContent = 'Back to ASDC Docket';
         topBackLink.href = 'committee_dashboard.html';
-        backLabel.textContent = 'Back to Committee Docket';
+        backLabel.textContent = 'Back to ASDC Docket';
 
-        if (complaint.status === 'escalated' || complaint.status === 'committee_review') {
+        if (complaint.status === 'joint_docket' || complaint.status === 'asdc_hearing' || complaint.status === 'escalated') {
           const decisionBtn = document.createElement('a');
           decisionBtn.href = `committee_decision.html?id=${complaint.id}`;
           decisionBtn.className = 'btn btn-danger';
@@ -555,11 +654,98 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
             </svg>
-            <span>Render Statutory Decision</span>
+            <span>Render Finding &amp; Recommend Sanction</span>
           `;
           actionsEl.appendChild(decisionBtn);
         }
+      } else if (isPresident) {
+        backBtn.href = 'committee_dashboard.html?view=executive';
+        backBtn.textContent = 'Back to Executive Docket';
+        topBackLink.href = 'committee_dashboard.html?view=executive';
+        backLabel.textContent = 'Back to Executive Docket';
+
+        if (complaint.status === 'sanction_recommended') {
+          const decreeBtn = document.createElement('button');
+          decreeBtn.className = 'btn btn-danger';
+          decreeBtn.innerHTML = `
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+            <span>Promulgate Presidential Sanction Decree</span>
+          `;
+          decreeBtn.onclick = () => {
+            const summary = prompt('Enter Presidential Executive Sanction Decree text (e.g. 1-Year Faculty Suspension decreed under Proclamation):');
+            if (summary && summary.trim()) {
+              window.AmboCMS.promulgatePresidentialDecree(complaint.id, { decreeSummary: summary.trim(), decreeText: summary.trim() });
+              window.AmboCMS.showToast('Official Presidential Sanction Decree promulgated!', 'success');
+              setTimeout(() => location.reload(), 400);
+            }
+          };
+          actionsEl.appendChild(decreeBtn);
+
+          const remandBtn = document.createElement('button');
+          remandBtn.className = 'btn btn-secondary';
+          remandBtn.innerHTML = `
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="1 4 1 10 7 10"></polyline>
+              <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+            <span>Remand to ASDC for Re-Hearing</span>
+          `;
+          remandBtn.onclick = () => {
+            const reason = prompt('Specify grounds for remanding case back to ASDC:');
+            if (reason && reason.trim()) {
+              window.AmboCMS.remandToASDC(complaint.id, reason.trim());
+              window.AmboCMS.showToast('Case remanded to Disciplinary Committee for re-hearing.', 'warning');
+              setTimeout(() => location.reload(), 400);
+            }
+          };
+          actionsEl.appendChild(remandBtn);
+        } else if (complaint.status === 'academic_appeal' || complaint.status === 'president_review') {
+          const isMisconductAppeal = complaint.status === 'president_review';
+          const vpaaBtn = document.createElement('button');
+          vpaaBtn.className = 'btn btn-primary';
+          vpaaBtn.innerHTML = `
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
+              <polyline points="22 4 12 14.01 9 11.01"></polyline>
+            </svg>
+            <span>${isMisconductAppeal ? 'Issue Presidential Appellate Ruling' : 'Issue VPAA Final Academic Determination'}</span>
+          `;
+          vpaaBtn.onclick = () => {
+            const promptLabel = isMisconductAppeal
+              ? 'Enter Presidential Appellate Panel final ruling:'
+              : 'Enter VPAA / Academic Commission determination to Registrar:';
+            const determination = prompt(promptLabel);
+            if (determination && determination.trim()) {
+              if (isMisconductAppeal) {
+                window.AmboCMS.promulgatePresidentialDecree(complaint.id, {
+                  decreeSummary: `Appellate Ruling: ${determination.trim()}`,
+                  decreeText: determination.trim()
+                });
+                window.AmboCMS.showToast('Presidential Appellate Ruling issued!', 'success');
+              } else {
+                window.AmboCMS.updateComplaintStatus(complaint.id, {
+                  status: 'resolved',
+                  academicDetermination: determination.trim(),
+                  adminRemark: `VPAA Determination: ${determination.trim()}`,
+                  timelineEvent: {
+                    title: 'VPAA Final Determination Issued',
+                    text: `Vice President for Academic Affairs concluded review: "${determination.trim()}". Registrar notified.`
+                  }
+                });
+                window.AmboCMS.showToast('VPAA Final Determination rendered!', 'success');
+              }
+              setTimeout(() => location.reload(), 400);
+            }
+          };
+          actionsEl.appendChild(vpaaBtn);
+        }
       } else {
+        // Student Actor
         backBtn.href = 'my_complaints.html';
         topBackLink.href = 'my_complaints.html';
         backLabel.textContent = 'Back to Complaints History';
@@ -576,6 +762,34 @@
             <span>Edit Complaint</span>
           `;
           actionsEl.appendChild(editBtn);
+        } else if (complaint.status === 'resolved' || complaint.status === 'declined') {
+          // 7-Day Right of Appeal Button
+          const appealBtn = document.createElement('button');
+          appealBtn.type = 'button';
+          appealBtn.className = 'btn btn-secondary';
+          const targetAuthority = complaint.track === 'misconduct' ? 'University President' : 'Academic Affairs (VPAA)';
+          appealBtn.innerHTML = `
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 19l7-7 3 3-7 7-3-3z"></path>
+              <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path>
+              <path d="M2 2l7.586 7.586"></path>
+              <circle cx="11" cy="11" r="2"></circle>
+            </svg>
+            <span>File 7-Day Appeal to ${targetAuthority}</span>
+          `;
+          appealBtn.onclick = () => {
+            const grounds = prompt(`Enter grounds of appeal to the ${targetAuthority}:`);
+            if (grounds && grounds.trim()) {
+              window.AmboCMS.file7DayAppeal(complaint.id, {
+                track: complaint.track,
+                grounds: grounds.trim(),
+                appellantRole: 'Complainant Student'
+              });
+              window.AmboCMS.showToast(`7-Day Appeal successfully submitted to ${targetAuthority}!`, 'success');
+              setTimeout(() => location.reload(), 400);
+            }
+          };
+          actionsEl.appendChild(appealBtn);
         }
       }
     });
