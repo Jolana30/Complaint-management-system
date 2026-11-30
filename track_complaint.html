@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#1e3a8a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ambo CMS">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
+  <title>Live Case Tracker - Ambo University CMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/nav.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+  <nav class="main-nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <div class="brand-info">
+          <span class="brand-title">Ambo University</span>
+          <span class="brand-subtitle">Complaint Management System</span>
+        </div>
+      </a>
+      <ul class="nav-menu" id="navLinks"></ul>
+      <div class="nav-actions">
+        <button class="theme-toggle-btn" aria-label="Toggle theme"></button>
+        <div id="navUserBadge"></div>
+        <button class="mobile-nav-toggle" id="mobileNavToggle" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="container" style="max-width: 960px;">
+      <div class="page-header">
+        <span class="header-badge">Real-Time Tracking &amp; SLA Verification</span>
+        <h1>Live Complaint &amp; Appeal Tracker</h1>
+        <p>Enter your Tracking Reference ID (e.g. <strong>CMP-101</strong>) and optional PIN to inspect stage progress, SLA countdown, tamper-evident audit hashes, and Telegram/Email/SMS delivery status.</p>
+      </div>
+
+      <div class="card" style="margin-bottom: 24px;">
+        <form id="trackSearchForm" style="display: grid; grid-template-columns: 1fr 180px auto; gap: 12px; align-items: end;">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="trackIdInput">Complaint Tracking ID <span class="required">*</span></label>
+            <input type="text" id="trackIdInput" placeholder="e.g. CMP-101, CMP-105, CMP-108" required style="text-transform: uppercase; font-family: monospace; font-weight: 700;">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="trackPinInput">Tracking PIN (Optional if signed in)</label>
+            <input type="text" id="trackPinInput" placeholder="e.g. AM101X" maxlength="12" style="text-transform: uppercase; font-family: monospace;">
+          </div>
+          <button type="submit" class="btn btn-primary" style="height: 44px;">Track Case</button>
+        </form>
+        <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+          <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Quick Samples:</span>
+          <button type="button" class="btn btn-secondary btn-sm quick-sample-btn" data-id="CMP-101" data-pin="AM101X">CMP-101 (Pending Academic)</button>
+          <button type="button" class="btn btn-secondary btn-sm quick-sample-btn" data-id="CMP-107" data-pin="AM107P">CMP-107 (Remark Panel)</button>
+          <button type="button" class="btn btn-secondary btn-sm quick-sample-btn" data-id="CMP-108" data-pin="AM108M">CMP-108 (Misconduct ASDC)</button>
+        </div>
+      </div>
+
+      <div id="trackResultContainer" style="display: none;">
+        <div class="card" style="margin-bottom: 24px;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; margin-bottom: 18px;">
+            <div>
+              <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                <span id="trkIdBadge" style="font-family: monospace; font-weight: 800; font-size: 1.05rem; color: var(--primary);">CMP-101</span>
+                <span id="trkTrackBadge"></span>
+                <span id="trkSealedBadge" style="display: none;" class="badge-sealed">&#128274; Sealed Identity</span>
+                <span id="trkSourceBadge" class="sla-pill ok">Synced</span>
+              </div>
+              <h2 id="trkMetaTitle" style="font-size: 1.25rem; margin: 0; color: var(--text-main);">Case Progress</h2>
+              <p id="trkDeptCourse" style="font-size: 0.88rem; color: var(--text-muted); margin: 4px 0 0;">-</p>
+            </div>
+            <div style="text-align: right; display: flex; flex-direction: column; gap: 6px; align-items: flex-end;">
+              <span id="trkStatusBadge"></span>
+              <span id="trkSlaBadge" class="sla-pill">-</span>
+              <span id="trkAppealBadge" class="sla-pill" style="display: none;">-</span>
+            </div>
+          </div>
+
+          <div class="tracking-stepper" id="trkStepper"></div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--border-color); margin-top: 18px;">
+            <div style="font-size: 0.82rem; color: var(--text-muted);">
+              <strong>Audit Integrity:</strong> <span id="trkAuditStatus">SHA-256 Chain Verified</span>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <button type="button" id="copyTrackUrlBtn" class="btn btn-secondary btn-sm">Copy Shareable Tracking Link</button>
+              <a id="openFullDossierBtn" href="complaint_details.html" class="btn btn-primary btn-sm">Open Full Dossier</a>
+            </div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
+          <div class="card">
+            <h3 style="font-size: 1rem; margin: 0 0 14px;">Chronological Stage Timeline</h3>
+            <div class="timeline" id="trkTimeline"></div>
+          </div>
+
+          <div class="card">
+            <h3 style="font-size: 1rem; margin: 0 0 8px;">Multi-Channel Delivery Log</h3>
+            <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 14px;">Tracks automated alerts sent via Telegram Bot, Brevo Email, and AfroMessage / Africa's Talking SMS.</p>
+            <div id="trkNotifications"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="trackErrorBox" class="card" style="display: none; border-left: 4px solid var(--danger);">
+        <h3 style="margin: 0 0 6px; color: var(--danger);">Unable to Locate Case</h3>
+        <p id="trackErrorText" style="margin: 0; color: var(--text-muted);">-</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>&copy; 2026 Ambo University Complaint Management System.</p>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const form = document.getElementById('trackSearchForm');
+      const idInput = document.getElementById('trackIdInput');
+      const pinInput = document.getElementById('trackPinInput');
+      const resultBox = document.getElementById('trackResultContainer');
+      const errorBox = document.getElementById('trackErrorBox');
+
+      function formatCountdown(isoStr, prefix) {
+        if (!isoStr) return { text: `${prefix}: N/A`, cls: 'ok' };
+        const diffMs = new Date(isoStr).getTime() - Date.now();
+        if (Number.isNaN(diffMs)) return { text: `${prefix}: ${isoStr}`, cls: 'ok' };
+        if (diffMs <= 0) return { text: `${prefix}: Overdue`, cls: 'overdue' };
+        const hrs = Math.floor(diffMs / 3600000);
+        const days = Math.floor(hrs / 24);
+        const remHrs = hrs % 24;
+        const label = days > 0 ? `${days}d ${remHrs}h left` : `${hrs}h left`;
+        return { text: `${prefix}: ${label}`, cls: hrs <= 12 ? 'warn' : 'ok' };
+      }
+
+      async function runTrack(id, pin) {
+        if (!id) return;
+        errorBox.style.display = 'none';
+        const res = await window.AmboCMS.trackComplaint(id.toUpperCase(), pin.toUpperCase());
+        if (!res.ok || !res.tracking) {
+          resultBox.style.display = 'none';
+          errorBox.style.display = 'block';
+          document.getElementById('trackErrorText').textContent = res.error || `No case found matching ${id}.`;
+          return;
+        }
+
+        const t = res.tracking;
+        const user = window.AmboCMS.getCurrentUser();
+        const role = user ? user.role : 'student';
+
+        document.getElementById('trkIdBadge').textContent = t.id;
+        document.getElementById('trkTrackBadge').innerHTML = t.track === 'misconduct'
+          ? '<span class="badge-track badge-track-misconduct">Misconduct Track</span>'
+          : '<span class="badge-track badge-track-academic">Academic Track</span>';
+        document.getElementById('trkSealedBadge').style.display = t.is_identity_sealed ? 'inline-flex' : 'none';
+        document.getElementById('trkSourceBadge').textContent = res.source === 'api' ? 'Supabase Live' : 'Local Demo Cache';
+        document.getElementById('trkMetaTitle').textContent = t.title || `${t.category || 'Statutory Case'} (${t.id})`;
+        document.getElementById('trkDeptCourse').textContent = `${t.department || 'Ambo University'} • Course: ${t.course || 'General'} • Logged: ${t.submitted_date || '-'}`;
+        document.getElementById('trkStatusBadge').innerHTML = `<span class="status-badge status-${t.status}">${window.AmboCMS.getStatusLabel(t.status, role)}</span>`;
+
+        const slaEl = document.getElementById('trkSlaBadge');
+        if (t.status === 'resolved' || t.status === 'declined') {
+          slaEl.className = 'sla-pill ok';
+          slaEl.textContent = 'SLA Completed';
+        } else {
+          const sla = formatCountdown(t.sla_due_at, 'SLA');
+          slaEl.className = `sla-pill ${sla.cls}`;
+          slaEl.textContent = sla.text;
+        }
+
+        const appealEl = document.getElementById('trkAppealBadge');
+        if (t.appeal_deadline_at) {
+          const appInfo = formatCountdown(t.appeal_deadline_at, '7-Day Appeal');
+          appealEl.style.display = 'inline-flex';
+          appealEl.className = `sla-pill ${appInfo.cls}`;
+          appealEl.textContent = appInfo.text;
+        } else {
+          appealEl.style.display = 'none';
+        }
+
+        document.getElementById('trkAuditStatus').textContent = t.audit_chain_valid === false
+          ? 'Warning: Audit hash mismatch detected'
+          : 'SHA-256 Hash Chain Verified';
+
+        const stages = Array.isArray(t.stages) ? t.stages : window.AmboCMS.buildTrackingStages(t.track, t.status);
+        document.getElementById('trkStepper').innerHTML = stages.map((s, idx) => `
+          <div class="tracking-step ${s.state}">
+            <div class="step-node">${s.state === 'completed' ? '&#10003;' : idx + 1}</div>
+            <div class="step-label">${s.label}</div>
+          </div>
+        `).join('');
+
+        const timeline = Array.isArray(t.timeline) ? t.timeline : [];
+        document.getElementById('trkTimeline').innerHTML = timeline.length
+          ? timeline.map(item => `
+              <div class="timeline-item">
+                <div class="timeline-marker"></div>
+                <div class="timeline-content">
+                  <div class="timeline-header">
+                    <span class="timeline-title">${item.title}</span>
+                    <span class="timeline-time">${item.time || (item.created_at || '').slice(0, 16).replace('T', ' ')}</span>
+                  </div>
+                  <p class="timeline-text">${item.text || item.description || (item.actor_role ? 'Recorded by ' + item.actor_role.toUpperCase() : '')}</p>
+                </div>
+              </div>
+            `).join('')
+          : '<p style="color: var(--text-muted); font-size: 0.88rem;">No timeline events logged yet.</p>';
+
+        const notifs = Array.isArray(t.notifications) ? t.notifications : [];
+        document.getElementById('trkNotifications').innerHTML = notifs.length
+          ? notifs.map(n => `
+              <div class="notif-log-row">
+                <div>
+                  <div style="font-weight: 600; font-size: 0.86rem;">${n.channel.toUpperCase()} &bull; ${n.event_type}</div>
+                  <div style="font-size: 0.76rem; color: var(--text-muted);">${n.recipient_target_masked || 'Authorized recipient'}</div>
+                </div>
+                <span class="notif-chip ${n.status}">${n.status}</span>
+              </div>
+            `).join('')
+          : `<div style="padding: 14px; border-radius: 8px; background: var(--surface-alt); font-size: 0.84rem; color: var(--text-muted);">
+               No outbound dispatches recorded yet in this view. Link <strong>@AmboCMSBot</strong> in your profile menu to receive live Telegram, Brevo Email, and SMS alerts.
+             </div>`;
+
+        document.getElementById('openFullDossierBtn').href = `complaint_details.html?id=${encodeURIComponent(t.id)}`;
+        resultBox.style.display = 'block';
+      }
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        runTrack(idInput.value.trim(), pinInput.value.trim());
+      });
+
+      document.querySelectorAll('.quick-sample-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          idInput.value = btn.dataset.id;
+          pinInput.value = btn.dataset.pin || '';
+          runTrack(idInput.value, pinInput.value);
+        });
+      });
+
+      document.getElementById('copyTrackUrlBtn').addEventListener('click', () => {
+        const id = document.getElementById('trkIdBadge').textContent;
+        const pin = pinInput.value.trim();
+        const url = `${window.location.origin}${window.location.pathname}?id=${encodeURIComponent(id)}${pin ? '&pin=' + encodeURIComponent(pin) : ''}`;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(url).then(() => window.AmboCMS.showToast('Tracking link copied!', 'success'));
+        } else {
+          window.AmboCMS.showToast(url, 'info', 4500);
+        }
+      });
+
+      const params = new URLSearchParams(window.location.search);
+      const initialId = params.get('id');
+      const initialPin = params.get('pin') || '';
+      if (initialId) {
+        idInput.value = initialId;
+        pinInput.value = initialPin;
+        runTrack(initialId, initialPin);
+      }
+    });
+  </script>
+</body>
+</html>

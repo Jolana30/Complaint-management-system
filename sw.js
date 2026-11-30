@@ -1,9 +1,10 @@
-const CACHE_NAME = 'ambo-cms-shell-v21';
+const CACHE_NAME = 'ambo-cms-shell-v23';
 
 const APP_ASSETS = [
   './',
   './index.html',
   './login.html',
+  './track_complaint.html',
   './student_dashboard.html',
   './submit_complaint.html',
   './my_complaints.html',
@@ -54,6 +55,8 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
+  const reqUrl = new URL(event.request.url);
+  if (reqUrl.pathname.startsWith('/api/')) return;
 
   const isHtml = event.request.mode === 'navigate' || 
     (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html'));

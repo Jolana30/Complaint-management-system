@@ -302,6 +302,8 @@
         </div>
 
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border-color); flex-wrap: wrap;" id="detailActionButtons">
+          <a href="track_complaint.html" class="btn btn-secondary" id="liveTrackBtn">Live SLA Tracker</a>
+          <button type="button" class="btn btn-secondary" onclick="window.print()">Print Official Dossier</button>
           <a href="my_complaints.html" class="btn btn-secondary" id="backBtn">Back to Complaints</a>
         </div>
 
@@ -460,6 +462,8 @@
       }
 
       const actionsEl = document.getElementById('detailActionButtons');
+      const liveTrackBtn = document.getElementById('liveTrackBtn');
+      if (liveTrackBtn) liveTrackBtn.href = `track_complaint.html?id=${encodeURIComponent(complaint.id)}`;
       const backBtn = document.getElementById('backBtn');
       const topBackLink = document.getElementById('topBackLink');
       const backLabel = document.getElementById('backLinkLabel');

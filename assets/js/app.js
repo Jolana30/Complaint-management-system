@@ -796,6 +796,18 @@
           <span class="telegram-label">${deptLabel}</span>
           <span class="telegram-value">${deptName}</span>
         </div>
+        <div class="popover-notif-box">
+          <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">
+            Alerts: Telegram, Brevo Email &amp; SMS
+          </div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <input type="tel" id="popoverPhoneInput" placeholder="+2519XXXXXXXX" value="${active.phone_e164 || ''}" style="flex:1;padding:6px 8px;font-size:0.8rem;border-radius:6px;border:1px solid var(--border-color);">
+            <button type="button" id="popoverSavePhoneBtn" class="btn btn-secondary btn-sm" style="padding:6px 10px;font-size:0.76rem;">Save</button>
+          </div>
+          <button type="button" id="popoverConnectTgBtn" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;font-size:0.8rem;">
+            Connect @AmboCMSBot (Telegram)
+          </button>
+        </div>
       </div>
     `;
 
@@ -804,6 +816,33 @@
       closeBtn.onclick = (e) => {
         e.stopPropagation();
         closePopover();
+      };
+    }
+
+    const savePhoneBtn = document.getElementById('popoverSavePhoneBtn');
+    if (savePhoneBtn) {
+      savePhoneBtn.onclick = async (e) => {
+        e.stopPropagation();
+        const phoneInput = document.getElementById('popoverPhoneInput');
+        const phone = phoneInput ? phoneInput.value.trim() : '';
+        const updatedUser = { ...active, phone_e164: phone };
+        setCurrentUser(updatedUser);
+        const res = await saveNotificationPrefs({ phone_e164: phone, notify_email: true, notify_sms: true, notify_telegram: true });
+        showToast(res.ok ? 'Notification phone saved to Supabase.' : 'Phone saved locally (connect Supabase to enable live SMS).', res.ok ? 'success' : 'info');
+      };
+    }
+
+    const connectTgBtn = document.getElementById('popoverConnectTgBtn');
+    if (connectTgBtn) {
+      connectTgBtn.onclick = async (e) => {
+        e.stopPropagation();
+        const res = await requestTelegramLink();
+        if (res.ok && res.deep_link) {
+          window.open(res.deep_link, '_blank', 'noopener');
+          showToast('Opening Telegram Bot deep-link...', 'success');
+        } else {
+          showToast(res.error || 'Configure TELEGRAM_BOT_TOKEN & Supabase env vars on Vercel to activate 1-click Telegram linking.', 'info', 4500);
+        }
       };
     }
 
@@ -909,7 +948,9 @@
       `;
     }
 
-    navLinksContainer.innerHTML = linksHtml;
+    navLinksContainer.innerHTML = linksHtml + `
+      <li><a class="nav-link ${currentPage === 'track_complaint.html' ? 'active' : ''}" href="track_complaint.html">Track Case</a></li>
+    `;
 
     if (userBadgeContainer) {
       if (user && currentPage !== 'login.html') {
@@ -1220,6 +1261,102 @@
     }
   }
 
+  function buildTrackingStages(track, status) {
+    const isMisc = track === 'misconduct';
+    const stages = isMisc
+      ? [
+          { key: 'intake', label: 'Safe Harbor Intake' },
+          { key: 'protection', label: 'Gender Directorate Review' },
+          { key: 'asdc', label: 'ASDC & Council Hearing' },
+          { key: 'decree', label: 'Presidential Decree' }
+        ]
+      : [
+          { key: 'submitted', label: 'Submitted' },
+          { key: 'triage', label: 'HoD Triage & Assignment' },
+          { key: 'review', label: 'Faculty / Panel Review' },
+          { key: 'endorsed', label: 'Registrar Endorsed / Closed' }
+        ];
+
+    let stepIdx = 0;
+    if (isMisc) {
+      if (status === 'gender_triaged') stepIdx = 1;
+      else if (['joint_docket', 'asdc_hearing', 'escalated', 'committee_review', 'sanction_recommended'].includes(status)) stepIdx = 2;
+      else if (['resolved', 'president_review', 'declined'].includes(status)) stepIdx = 3;
+    } else {
+      if (status === 'assigned') stepIdx = 1;
+      else if (['in_progress', 'needs_confirmation', 'remark_panel', 'academic_appeal'].includes(status)) stepIdx = 2;
+      else if (['resolved', 'declined'].includes(status)) stepIdx = 3;
+    }
+
+    return stages.map((s, idx) => ({
+      ...s,
+      state: idx < stepIdx ? 'completed' : idx === stepIdx ? ((status === 'resolved' || status === 'declined') ? 'completed' : 'current') : 'pending'
+    }));
+  }
+
+  async function apiRequest(path, options = {}) {
+    const user = getCurrentUser();
+    const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    const jwt = localStorage.getItem('ambo_cms_jwt');
+    if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
+    else if (user && user.role) headers['X-Demo-Role'] = user.role;
+
+    try {
+      const resp = await fetch(path, { ...options, headers });
+      const data = await resp.json().catch(() => ({}));
+      return { ok: resp.ok && data.ok !== false, status: resp.status, ...data };
+    } catch (err) {
+      return { ok: false, status: 0, error: err && err.message ? err.message : 'Network unavailable' };
+    }
+  }
+
+  async function trackComplaint(id, pin = '') {
+    const query = `api/complaints/track.php?id=${encodeURIComponent(id)}${pin ? '&pin=' + encodeURIComponent(pin) : ''}`;
+    const apiRes = await apiRequest(query, { method: 'GET' });
+    if (apiRes.ok && apiRes.tracking) {
+      return { ok: true, source: 'api', tracking: apiRes.tracking };
+    }
+
+    const local = getComplaintById(id);
+    if (!local) {
+      return { ok: false, error: apiRes.error || `No complaint found for ${id}.` };
+    }
+
+    const track = local.track || (local.severity === 'serious' ? 'misconduct' : 'academic');
+    return {
+      ok: true,
+      source: 'local',
+      tracking: {
+        id: local.id,
+        title: local.title,
+        department: local.department,
+        course: local.course,
+        category: local.category,
+        track,
+        status: local.status,
+        is_identity_sealed: !!(local.isIdentitySealed || local.isAnonymous),
+        submitted_date: local.submittedDate,
+        sla_due_at: local.slaDueAt || null,
+        appeal_deadline_at: local.appealDeadlineAt || null,
+        audit_chain_valid: true,
+        stages: buildTrackingStages(track, local.status),
+        timeline: local.timeline || [],
+        notifications: []
+      }
+    };
+  }
+
+  async function requestTelegramLink() {
+    return apiRequest('api/telegram/link.php', { method: 'POST', body: '{}' });
+  }
+
+  async function saveNotificationPrefs(prefs) {
+    return apiRequest('api/notifications/preferences.php', {
+      method: 'POST',
+      body: JSON.stringify(prefs)
+    });
+  }
+
   window.AmboCMS = {
     getComplaints,
     getComplaintById,
@@ -1241,6 +1378,11 @@
     editComplaint,
     getDisplayStatus,
     getStatusLabel,
+    buildTrackingStages,
+    apiRequest,
+    trackComplaint,
+    requestTelegramLink,
+    saveNotificationPrefs,
     getCurrentUser,
     setCurrentUser,
     switchDemoRole,

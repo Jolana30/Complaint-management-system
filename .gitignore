@@ -44,3 +44,6 @@ preview_option_b/
 index_option_a.html
 index_option_b.html
 serve_both.py
+
+# Archived Claude skills (not loaded; restore with mv)
+.claude/skills-archive/
