@@ -4,15 +4,31 @@ declare(strict_types=1);
 
 namespace AmboCMS\Notifications;
 
-use AmboCMS\Security\AccessPolicy;
-use AmboCMS\Config\Env;
 use AmboCMS\Http\HttpClientInterface;
 use AmboCMS\Workflow\ComplaintStateMachine;
 use PDO;
 
 /**
- * Coordinates multi-channel notifications (Telegram, Email, SMS) with outbox logging
- * and strict Sealed Identity / Safe Harbor privacy redaction.
+ * Tells the right people when something happens to a case, on every channel each person
+ * has switched on (Telegram, email, SMS), and logs every send in notification_outbox.
+ *
+ * Who is told: NotificationMessages decides which audiences hear about an event and what
+ * they read. This class finds the actual people:
+ *   student    the complainant's own account, and nobody else
+ *   teacher    the teacher the case names, by account (never by name, never a fallback)
+ *   handler    the Head of Department of the complaint's department, or every VPAA account
+ *              when the complaint names that HoD
+ *   dc, vpaa, president, gender   every active account with that role
+ * Students are emailed only for decisions (the case is resolved or declined), because a
+ * decision starts the 7-day appeal window; every other step reaches them on Telegram and
+ * in the portal (decided 6 Dec 2026). Staff get every notice by email.
+ * Deactivated accounts and the person who took the action are never told. On a
+ * disciplinary case the teacher concerned is never told anything except the final
+ * decision, even if they also hold a staff role.
+ *
+ * The complaint is always re-read from the database here, unredacted. Endpoints pass the
+ * copy redacted for the person who acted; a teacher's copy of a sealed complaint has no
+ * student account, and the notice would otherwise not reach the student.
  */
 final class NotificationDispatcher
 {
@@ -23,104 +39,12 @@ final class NotificationDispatcher
     public function __construct(
         private readonly ?PDO $pdo,
         HttpClientInterface $http,
-        ?SmsProviderInterface $smsOverride = null
+        ?SmsProviderInterface $smsOverride = null,
+        ?EmailChannel $emailOverride = null
     ) {
         $this->telegram = new TelegramChannel($http, $pdo);
-        $this->email = new EmailChannel($http);
+        $this->email = $emailOverride ?? new EmailChannel($http);
         $this->sms = new SmsChannel($http, $smsOverride);
-    }
-
-    /**
-     * Build a privacy-safe notification message for a given recipient role.
-     * Guarantees sealed complainant details never leak to faculty across any channel.
-     *
-     * @param array<string, mixed> $complaint
-     * @return array{subject: string, telegram_html: string, email_html: string, sms_text: string}
-     */
-    public static function buildSafeContent(array $complaint, string $recipientRole, string $eventLabel): array
-    {
-        $id = (string) ($complaint['id'] ?? 'CMP-000');
-        $track = (string) ($complaint['track'] ?? 'academic');
-        $status = (string) ($complaint['status'] ?? 'pending');
-        // People see words, never internal keys like "dc_intake" (see StatusText).
-        $statusText = htmlspecialchars(StatusText::status($status, $recipientRole), ENT_QUOTES, 'UTF-8');
-        $course = (string) ($complaint['course'] ?? 'General');
-        $isSealed = !empty($complaint['is_identity_sealed']) || ($complaint['severity'] ?? '') === 'serious';
-        $appUrl = rtrim(Env::get('APP_URL', 'https://ambo-cms.vercel.app'), '/');
-        $trackUrl = "{$appUrl}/track_complaint.html?id={$id}";
-        $dossierUrl = "{$appUrl}/complaint_details.html?id={$id}";
-
-        // Lock-screen safe wording for misconduct/Safe Harbor cases
-        if ($track === 'disciplinary') {
-            $subject = "Ambo CMS Safe Harbor Update: {$id}";
-            $telegramHtml = "🛡️ <b>Confidential Safe Harbor Notice ({$id})</b>\n"
-                . "Event: <b>{$eventLabel}</b>\n"
-                . "Status: <b>{$statusText}</b>\n"
-                . "Open the secure portal to view details.";
-            $emailBody = "<p>A confidential Safe Harbor update (<strong>{$eventLabel}</strong>) has been logged for case <strong>{$id}</strong>.</p>"
-                . "<p>Current status: <strong>{$statusText}</strong>. Please sign in to the Ambo CMS portal to inspect details.</p>";
-            $smsText = "Ambo CMS: Confidential Safe Harbor update on {$id} ({$eventLabel}). Open portal to view.";
-        } else {
-            $identityNote = ($recipientRole === 'teacher' && $isSealed)
-                ? 'Verified Enrolled Student (Sealed Identity)'
-                : (string) ($complaint['student_name'] ?? 'Student');
-
-            $subject = "Ambo CMS [{$id}]: {$eventLabel}";
-            $telegramHtml = "📘 <b>{$id} — {$eventLabel}</b>\n"
-                . "Course: <code>{$course}</code> | Status: <b>{$statusText}</b>\n"
-                . ($recipientRole === 'teacher' && $isSealed ? "Complainant: 🔒 <i>Sealed Identity (Blind Review)</i>\n" : '')
-                . "Track anytime: {$trackUrl}";
-            $emailBody = "<p><strong>{$eventLabel}</strong> for course <strong>{$course}</strong>.</p>"
-                . "<p>Complainant: <strong>" . htmlspecialchars($identityNote, ENT_QUOTES, 'UTF-8') . "</strong><br>"
-                . "Current status: <strong>{$statusText}</strong></p>";
-            $smsText = "Ambo CMS {$id}: {$eventLabel}. Status: " . StatusText::status($status, $recipientRole) . ". Track: {$trackUrl}";
-        }
-
-        return [
-            'subject' => $subject,
-            'telegram_html' => $telegramHtml,
-            'email_html' => EmailChannel::renderInstitutionalTemplate($eventLabel, $id, $emailBody, $dossierUrl),
-            'sms_text' => $smsText,
-        ];
-    }
-
-    /**
-     * The final decision for the teacher a disciplinary case names. It carries the case
-     * number, the decision and how to appeal, and nothing else: no complainant, course,
-     * statement or portal link (the teacher cannot open a disciplinary case).
-     *
-     * @param array<string, mixed> $complaint
-     * @return array{subject: string, telegram_html: string, email_html: string, sms_text: string, track_button: bool}
-     */
-    public static function buildTeacherDecisionContent(array $complaint): array
-    {
-        $esc = static fn (string $v): string => htmlspecialchars($v, ENT_QUOTES, 'UTF-8');
-        $id = (string) ($complaint['id'] ?? 'CMP-000');
-        $penalty = trim((string) ($complaint['final_penalty'] ?? $complaint['council_final_penalty'] ?? ''));
-        $penalty = $penalty === '' ? 'See the formal decree letter' : $penalty;
-        $ref = trim((string) ($complaint['council_resolution_ref'] ?? ''));
-        $date = gmdate('j M Y');
-        $label = 'Final Decision Issued';
-
-        $telegramHtml = "🏛️ <b>Ambo University — Final Decision ({$esc($id)})</b>\n"
-            . "The President has issued the final decision on a disciplinary case concerning you.\n"
-            . "Decision: <b>{$esc($penalty)}</b>\n"
-            . ($ref !== '' ? "University Council resolution: <code>{$esc($ref)}</code>\n" : '')
-            . "To appeal, go in person to the Office of the President within 7 days; that office records your appeal. The formal decree letter follows from that office.";
-        $emailBody = "<p>On {$date}, the President of Ambo University issued the final decision on disciplinary case <strong>{$esc($id)}</strong>, which concerns you.</p>"
-            . "<p>Decision: <strong>{$esc($penalty)}</strong>"
-            . ($ref !== '' ? "<br>University Council resolution: <strong>{$esc($ref)}</strong>" : '')
-            . '</p><p>The formal decree letter will be sent to you by the Office of the President. '
-            . 'To appeal, go in person to the Office of the President within 7 days of this notice. That office records your appeal in the system.</p>';
-
-        return [
-            'subject' => "Ambo University: Final decision on case {$id}",
-            'telegram_html' => $telegramHtml,
-            'email_html' => EmailChannel::renderInstitutionalTemplate($label, $id, $emailBody, null),
-            // A lock screen shows SMS text, so it names no penalty.
-            'sms_text' => "Ambo University: an official decision concerning you ({$id}) has been issued. Check your university email or contact the Office of the President.",
-            'track_button' => false,
-        ];
     }
 
     /**
@@ -129,26 +53,7 @@ final class NotificationDispatcher
      */
     public function dispatchComplaintCreated(array $complaint): array
     {
-        $track = (string) ($complaint['track'] ?? 'academic');
-        $events = [];
-
-        $student = $this->findProfile((string) ($complaint['student_uuid'] ?? ''), 'student');
-        if ($student !== null) {
-            // The student has the reference code in front of them on the page that
-            // files the complaint, so the submission receipt goes to Telegram, not
-            // the mailbox they rarely open.
-            $events[] = $this->notifyProfile($student, $complaint, 'Complaint Submitted', sendSms: $track === 'disciplinary', sendEmail: false);
-        }
-
-        // Disciplinary complaints go straight to Disciplinary Committee (decided 2 Dec 2026).
-        $triageRole = $track === 'disciplinary' ? 'dc' : AccessPolicy::handlerRole($complaint);
-        $triageOfficial = $this->findFirstByRole($triageRole);
-        if ($triageOfficial !== null) {
-            $label = $track === 'disciplinary' ? 'New Disciplinary Complaint for Disciplinary Committee' : 'New Academic Complaint Pending Triage';
-            $events[] = $this->notifyProfile($triageOfficial, $complaint, $label, sendSms: $track === 'disciplinary');
-        }
-
-        return $events;
+        return $this->dispatchEvent('created', $complaint, ['actor_id' => null]);
     }
 
     /**
@@ -158,82 +63,28 @@ final class NotificationDispatcher
      */
     public function dispatchWorkflowTransition(array $complaint, string $action, array $actor): array
     {
-        $results = [];
-        $label = ucwords(str_replace('_', ' ', $action));
-
-        $student = $this->findProfile((string) ($complaint['student_uuid'] ?? ''), 'student');
-        if ($student !== null && $actor['role'] !== 'student') {
-            $urgentSms = in_array($action, ['endorse_grade', 'promulgate_decree', 'issue_protective_order', 'vpaa_determination'], true);
-            // A decision starts the 7-day appeal window, so it is the one thing the
-            // student must have in writing. Intermediate steps stay on Telegram.
-            $results[] = $this->notifyProfile(
-                $student,
-                $complaint,
-                $label,
-                sendSms: $urgentSms,
-                sendEmail: ComplaintStateMachine::isDecisionAction($action)
-            );
+        $fresh = $this->reload($complaint);
+        $ctx = [
+            'actor_role' => (string) ($actor['role'] ?? ''),
+            'actor_id' => (string) ($actor['id'] ?? ''),
+            'teacher_was_sent' => $this->wasSentToTeacher((string) ($fresh['id'] ?? '')),
+        ];
+        if ($action === 'vpaa_determination') {
+            $ctx['warning_status'] = $this->warningStatus((string) ($fresh['id'] ?? ''));
         }
 
-        // Never tell a teacher about a disciplinary case: the notification alone would tip off the accused.
-        if ($action === 'assign_teacher' && !empty($complaint['assigned_teacher']) && !AccessPolicy::isDisciplinary($complaint)) {
-            $teacher = $this->findTeacherByName((string) $complaint['assigned_teacher']);
-            if ($teacher !== null) {
-                $results[] = $this->notifyProfile($teacher, $complaint, 'Assigned for Academic Review', sendSms: false);
-            }
-        }
-
-        // A withdrawn academic complaint closes the HoD's file on it.
-        if ($action === 'withdraw') {
-            $hod = $this->findFirstByRole('hod');
-            if ($hod !== null) {
-                $results[] = $this->notifyProfile($hod, $complaint, 'Complaint Withdrawn by Student', sendSms: false);
-            }
-        }
-
-        if ($action === 'joint_referral') {
-            $dc = $this->findFirstByRole('dc');
-            if ($dc !== null) {
-                $results[] = $this->notifyProfile($dc, $complaint, 'Joint Referral to Disciplinary Committee Docket', sendSms: true);
-            }
-        }
+        $results = $this->dispatchEvent($action, $fresh, $ctx);
 
         // The VPAA's decision on an appeal may confirm a second false-complaint warning.
-        if ($action === 'vpaa_determination' && $this->pdo instanceof PDO && !empty($complaint['student_uuid'])) {
-            $open = $this->pdo->prepare("SELECT 1 FROM student_conduct_cases WHERE student_uuid = :s AND status = 'open' LIMIT 1");
-            $open->execute(['s' => $complaint['student_uuid']]);
-            if ($open->fetch()) {
-                $results = array_merge($results, $this->dispatchConductCaseOpened((string) $complaint['student_uuid']));
-            }
-        }
-
-        // The Disciplinary Committee is told what the Council did with its recommendation.
-        if ($action === 'record_council_resolution') {
-            $dc = $this->findFirstByRole('dc');
-            if ($dc !== null) {
-                $results[] = $this->notifyProfile($dc, $complaint, 'University Council Decision Recorded', sendSms: false);
-            }
-        }
-
-        // The teacher concerned is told the final decision, and only that (decided 5 Dec 2026).
-        // They still never see the case file, the complainant or the statements.
-        if ($action === 'promulgate_decree' && AccessPolicy::isDisciplinary($complaint)) {
-            $teacher = $this->findNamedTeacher($complaint);
-            if ($teacher !== null) {
-                $results[] = $this->notifyWithContent(
-                    $teacher,
-                    (string) $complaint['id'],
-                    'Final Decision Issued to Teacher',
-                    self::buildTeacherDecisionContent($complaint),
-                    sendSms: true
-                );
-            }
-        }
-
-        if ($action === 'submit_dc_recommendation' || $action === 'file_appeal') {
-            $exec = $this->findFirstByRole('president');
-            if ($exec !== null) {
-                $results[] = $this->notifyProfile($exec, $complaint, $label, sendSms: true);
+        if ($action === 'vpaa_determination' && $this->pdo instanceof PDO && !empty($fresh['student_uuid'])) {
+            try {
+                $open = $this->pdo->prepare("SELECT 1 FROM student_conduct_cases WHERE student_uuid = :s AND status = 'open' LIMIT 1");
+                $open->execute(['s' => $fresh['student_uuid']]);
+                if ($open->fetch()) {
+                    $results = array_merge($results, $this->dispatchConductCaseOpened((string) $fresh['student_uuid']));
+                }
+            } catch (\PDOException) {
+                // No conduct-case table yet: nothing to tell.
             }
         }
 
@@ -241,76 +92,236 @@ final class NotificationDispatcher
     }
 
     /**
-     * Two active false-complaint warnings: the Disciplinary Committee decides the penalty.
+     * Daily reminder for a case past its deadline, sent to whoever has to act next.
+     *
+     * @param array<string, mixed> $complaint
+     * @return array<int, array<string, mixed>>
+     */
+    public function dispatchOverdue(array $complaint): array
+    {
+        $status = (string) ($complaint['status'] ?? '');
+        $audiences = match (true) {
+            in_array($status, ['assigned', 'in_progress'], true) => ['teacher', 'handler'],
+            in_array($status, ['pending', 'needs_confirmation', 'remark_panel'], true) => ['handler'],
+            $status === 'academic_appeal' => [in_array((string) ($complaint['handler_role'] ?? 'hod'), ['vpaa', 'president'], true) ? 'president' : 'vpaa'],
+            in_array($status, ['sanction_recommended', 'council_decided', 'president_review'], true) => ['president'],
+            default => ['dc'],
+        };
+        // A pending disciplinary report is with the Committee, not the HoD.
+        if ($status === 'pending' && in_array((string) ($complaint['track'] ?? ''), ['disciplinary', 'misconduct'], true)) {
+            $audiences = ['dc'];
+        }
+        return $this->dispatchEvent('overdue', $complaint, ['actor_id' => null], $audiences);
+    }
+
+    /**
+     * Two confirmed false-complaint warnings: the Disciplinary Committee decides the penalty.
      * The notice names no student and no complaint; the details are in the portal.
      *
      * @return array<int, array<string, mixed>>
      */
     public function dispatchConductCaseOpened(string $studentUuid): array
     {
-        $dc = $this->findFirstByRole('dc');
-        if ($dc === null) {
-            return [];
-        }
-        $label = 'Student Conduct Case Opened';
-        $body = '<p>A student now has two confirmed warnings for false complaints. A student conduct case is waiting for the Disciplinary Committee to decide the penalty.</p>'
-            . '<p>Please sign in to the Ambo CMS portal to see the case.</p>';
-        $content = [
-            'subject' => 'Ambo CMS: a student conduct case needs a decision',
-            'telegram_html' => "⚖️ <b>Student conduct case opened</b>\nA student has two confirmed warnings for false complaints. Sign in to the portal to decide the penalty.",
-            'email_html' => EmailChannel::renderInstitutionalTemplate($label, 'Conduct case', $body, null),
-            'sms_text' => 'Ambo CMS: a student conduct case needs the Disciplinary Committee. Sign in to the portal.',
-            'track_button' => false,
+        $msg = [
+            'subject' => 'Ambo University: a student conduct case needs a decision',
+            'heading' => 'A student conduct case needs a decision',
+            'lead' => 'A student now has two confirmed warnings for false complaints, so a student conduct case has opened.',
+            'next' => 'The Disciplinary Committee decides the penalty under the university\'s rules and the Higher Education Proclamation, naming the rule it applies. Sign in to see the case.',
+            'action' => null,
+            'discreet' => true,
+            'short' => 'A student conduct case needs the Disciplinary Committee.',
         ];
-        // No complaint ID: the outbox row is logged without one.
-        return [$this->notifyWithContent($dc, '', $label, $content, sendSms: false)];
+        $content = NotificationRenderer::render($msg, '');
+        $results = [];
+        foreach ($this->profilesWithRole('dc') as $dc) {
+            if ((string) ($dc['id'] ?? '') === $studentUuid) {
+                continue;
+            }
+            $results[] = $this->notifyWithContent($dc, '', 'conduct_case_opened', $content, sendSms: false);
+        }
+        return $results;
     }
 
     /**
-     * @param array<string, mixed> $profile
+     * @param array<string, mixed> $complaint
+     * @param array<string, mixed> $ctx
+     * @param string[]|null $only limit to these audiences
+     * @return array<int, array<string, mixed>>
+     */
+    private function dispatchEvent(string $event, array $complaint, array $ctx, ?array $only = null): array
+    {
+        $complaint = $this->reload($complaint);
+        $ref = (string) ($complaint['id'] ?? '');
+        $actorId = (string) ($ctx['actor_id'] ?? '');
+        $namedTeacher = (string) ($complaint['assigned_teacher_uuid'] ?? '');
+
+        $told = [];
+        $results = [];
+        foreach ($only ?? NotificationMessages::AUDIENCES as $audience) {
+            $msg = NotificationMessages::build($event, $audience, $complaint, $ctx);
+            if ($msg === null) {
+                continue;
+            }
+            $content = NotificationRenderer::render($msg, $ref);
+            foreach ($this->recipients($audience, $complaint) as $profile) {
+                $id = (string) ($profile['id'] ?? '');
+                if ($id === '' || isset($told[$id]) || $id === $actorId) {
+                    continue;
+                }
+                // The teacher a case names never hears about it in a staff role.
+                if ($audience !== 'teacher' && $namedTeacher !== '' && hash_equals($namedTeacher, $id)) {
+                    continue;
+                }
+                $told[$id] = true;
+                $email = $audience !== 'student' || ComplaintStateMachine::isDecisionAction($event);
+                $results[] = $this->notifyWithContent($profile, $ref, $event, $content, sendSms: !empty($msg['sms']), sendEmail: $email) + ['audience' => $audience];
+            }
+        }
+        return $results;
+    }
+
+    /**
+     * @param array<string, mixed> $complaint
+     * @return array<int, array<string, mixed>>
+     */
+    private function recipients(string $audience, array $complaint): array
+    {
+        return match ($audience) {
+            'student' => $this->profileById((string) ($complaint['student_uuid'] ?? ''), ['student']),
+            'teacher' => $this->profileById((string) ($complaint['assigned_teacher_uuid'] ?? ''), ['teacher', 'hod']),
+            'handler' => in_array((string) ($complaint['handler_role'] ?? 'hod'), ['vpaa', 'president'], true)
+                ? $this->profilesWithRole('vpaa')
+                : $this->headsOf((string) ($complaint['department'] ?? '')),
+            'dc', 'vpaa', 'president', 'gender' => $this->profilesWithRole($audience),
+            default => [],
+        };
+    }
+
+    /**
+     * @param string[] $roles
+     * @return array<int, array<string, mixed>>
+     */
+    private function profileById(string $uuid, array $roles): array
+    {
+        if (!$this->pdo instanceof PDO || $uuid === '') {
+            return [];
+        }
+        $stmt = $this->pdo->prepare('SELECT * FROM profiles WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $uuid]);
+        $row = $stmt->fetch();
+        if (!is_array($row) || !in_array(self::role($row), $roles, true) || !self::isActive($row)) {
+            return [];
+        }
+        return [$row];
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function profilesWithRole(string $role): array
+    {
+        if (!$this->pdo instanceof PDO) {
+            return [];
+        }
+        // Old role names are still read (TEAM_WORKFLOW_GUIDE.md §5).
+        $names = match ($role) {
+            'hod' => ['hod', 'admin'],
+            'dc' => ['dc', 'asdc', 'committee'],
+            default => [$role],
+        };
+        $marks = implode(', ', array_fill(0, count($names), '?'));
+        $stmt = $this->pdo->prepare("SELECT * FROM profiles WHERE role IN ({$marks})");
+        $stmt->execute($names);
+        return array_values(array_filter($stmt->fetchAll() ?: [], [self::class, 'isActive']));
+    }
+
+    /**
+     * The Head(s) of the complaint's own department. Nobody else: a notice sent to another
+     * department's Head would show them a case they have no business seeing.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function headsOf(string $department): array
+    {
+        $department = trim($department);
+        if ($department === '') {
+            return [];
+        }
+        return array_values(array_filter(
+            $this->profilesWithRole('hod'),
+            static fn (array $p): bool => strcasecmp(trim((string) ($p['department'] ?? '')), $department) === 0
+        ));
+    }
+
+    /**
      * @param array<string, mixed> $complaint
      * @return array<string, mixed>
      */
-    public function notifyProfile(array $profile, array $complaint, string $eventLabel, bool $sendSms = false, bool $sendEmail = true): array
+    private function reload(array $complaint): array
     {
-        $role = (string) ($profile['role'] ?? 'student');
-        $content = self::buildSafeContent($complaint, $role, $eventLabel);
-        return $this->notifyWithContent($profile, (string) $complaint['id'], $eventLabel, $content, $sendSms, $sendEmail);
+        if (!$this->pdo instanceof PDO || empty($complaint['id'])) {
+            return $complaint;
+        }
+        $stmt = $this->pdo->prepare('SELECT * FROM complaints WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => (string) $complaint['id']]);
+        $row = $stmt->fetch();
+        return is_array($row) ? $row : $complaint;
+    }
+
+    private function wasSentToTeacher(string $complaintId): bool
+    {
+        if (!$this->pdo instanceof PDO || $complaintId === '') {
+            return false;
+        }
+        try {
+            $stmt = $this->pdo->prepare("SELECT 1 FROM complaint_timeline WHERE complaint_id = :id AND title IN ('Assigned to Instructor', 'Assigned for Blind Remarking') LIMIT 1");
+            $stmt->execute(['id' => $complaintId]);
+            return (bool) $stmt->fetch();
+        } catch (\PDOException) {
+            return false;
+        }
+    }
+
+    private function warningStatus(string $complaintId): ?string
+    {
+        if (!$this->pdo instanceof PDO || $complaintId === '') {
+            return null;
+        }
+        try {
+            $stmt = $this->pdo->prepare('SELECT status FROM student_warnings WHERE complaint_id = :id LIMIT 1');
+            $stmt->execute(['id' => $complaintId]);
+            $row = $stmt->fetch();
+            return is_array($row) ? (string) $row['status'] : null;
+        } catch (\PDOException) {
+            return null;
+        }
     }
 
     /**
      * Send already-built content on every channel the recipient has switched on, and log each send.
      *
      * @param array<string, mixed> $profile
-     * @param array{subject: string, telegram_html: string, email_html: string, sms_text: string, track_button?: bool} $content
+     * @param array{subject: string, telegram_html: string, email_html: string, sms_text: string, email_text?: string, button?: ?array{label: string, url: string}, track_button?: bool} $content
      * @return array<string, mixed>
      */
     public function notifyWithContent(array $profile, string $complaintId, string $eventLabel, array $content, bool $sendSms = false, bool $sendEmail = true): array
     {
-        $role = (string) ($profile['role'] ?? 'student');
-        $appUrl = rtrim(Env::get('APP_URL', 'https://ambo-cms.vercel.app'), '/');
+        $role = self::role($profile);
         $summary = ['recipient_role' => $role, 'channels' => []];
 
-        if (!empty($profile['notify_telegram']) && !empty($profile['telegram_chat_id'])) {
-            $buttons = ($content['track_button'] ?? true)
-                ? [[['text' => "Track {$complaintId}", 'url' => "{$appUrl}/track_complaint.html?id={$complaintId}"]]]
-                : [];
-            $res = $this->telegram->sendMessage(
-                (string) $profile['telegram_chat_id'],
-                $content['telegram_html'],
-                $buttons
-            );
+        if (self::on($profile['notify_telegram'] ?? false) && !empty($profile['telegram_chat_id'])) {
+            $button = $content['button'] ?? null;
+            $buttons = is_array($button) ? [[['text' => (string) $button['label'], 'url' => (string) $button['url']]]] : [];
+            $res = $this->telegram->sendMessage((string) $profile['telegram_chat_id'], $content['telegram_html'], $buttons);
             $this->logOutbox($complaintId, (string) $profile['id'], 'telegram', $eventLabel, 'tg:' . substr((string) $profile['telegram_chat_id'], 0, 4) . '***', ['text' => $content['telegram_html']], $res);
             $summary['channels']['telegram'] = $res['status'];
         }
 
-        if ($sendEmail && !empty($profile['notify_email']) && !empty($profile['email'])) {
-            $res = $this->email->send((string) $profile['email'], (string) ($profile['full_name'] ?? 'User'), $content['subject'], $content['email_html']);
+        if ($sendEmail && self::on($profile['notify_email'] ?? false) && !empty($profile['email'])) {
+            $res = $this->email->send((string) $profile['email'], (string) ($profile['full_name'] ?? ''), $content['subject'], $content['email_html'], (string) ($content['email_text'] ?? ''));
             $this->logOutbox($complaintId, (string) $profile['id'], 'email', $eventLabel, self::maskEmail((string) $profile['email']), ['subject' => $content['subject']], $res);
             $summary['channels']['email'] = $res['status'];
         }
 
-        if ($sendSms && !empty($profile['notify_sms']) && !empty($profile['phone_e164'])) {
+        if ($sendSms && self::on($profile['notify_sms'] ?? false) && !empty($profile['phone_e164'])) {
             $res = $this->sms->send((string) $profile['phone_e164'], $content['sms_text']);
             $this->logOutbox($complaintId, (string) $profile['id'], 'sms', $eventLabel, self::maskPhone((string) $profile['phone_e164']), ['message' => $content['sms_text']], $res);
             $summary['channels']['sms'] = $res['status'];
@@ -349,72 +360,27 @@ final class NotificationDispatcher
             'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'status' => $result['status'],
             'mid' => $result['message_id'],
-            'err' => $result['error'],
+            'err' => $result['error'] === null ? null : mb_substr((string) $result['error'], 0, 500),
             'sent_at' => in_array($result['status'], ['sent', 'simulated'], true) ? gmdate('Y-m-d\TH:i:s\Z') : null,
         ]);
     }
 
-    private function findProfile(string $uuid, string $fallbackRole): ?array
+    /** @param array<string, mixed> $profile */
+    private static function role(array $profile): string
     {
-        if (!$this->pdo instanceof PDO) {
-            return null;
-        }
-        if ($uuid !== '') {
-            $stmt = $this->pdo->prepare('SELECT * FROM profiles WHERE id = :id LIMIT 1');
-            $stmt->execute(['id' => $uuid]);
-            $row = $stmt->fetch();
-            if (is_array($row)) {
-                return $row;
-            }
-        }
-        return $this->findFirstByRole($fallbackRole);
+        return \AmboCMS\Security\AuthMiddleware::normalizeRole((string) ($profile['role'] ?? ''));
     }
 
-    private function findFirstByRole(string $role): ?array
+    /** @param array<string, mixed> $profile */
+    private static function isActive(array $profile): bool
     {
-        if (!$this->pdo instanceof PDO) {
-            return null;
-        }
-        $stmt = $this->pdo->prepare('SELECT * FROM profiles WHERE role = :role ORDER BY created_at ASC LIMIT 1');
-        $stmt->execute(['role' => $role]);
-        $row = $stmt->fetch();
-        return is_array($row) ? $row : null;
+        return !array_key_exists('is_active', $profile) || $profile['is_active'] === null || self::on($profile['is_active']);
     }
 
-    /**
-     * The teacher the case names, by account first and then by exact name. Never a fallback:
-     * a decision sent to the wrong teacher would disclose a disciplinary outcome.
-     *
-     * @param array<string, mixed> $complaint
-     */
-    private function findNamedTeacher(array $complaint): ?array
+    /** Postgres gives true/false, SQLite 1/0, older rows 't'/'f' or 'true'/'false'. */
+    private static function on(mixed $value): bool
     {
-        if (!$this->pdo instanceof PDO) {
-            return null;
-        }
-        $uuid = (string) ($complaint['assigned_teacher_uuid'] ?? '');
-        if ($uuid !== '') {
-            $stmt = $this->pdo->prepare("SELECT * FROM profiles WHERE id = :id AND role = 'teacher' LIMIT 1");
-            $stmt->execute(['id' => $uuid]);
-            $row = $stmt->fetch();
-            if (is_array($row)) {
-                return $row;
-            }
-        }
-        $name = trim((string) ($complaint['assigned_teacher'] ?? ''));
-        return $name !== '' ? $this->findTeacherByName($name) : null;
-    }
-
-    private function findTeacherByName(string $name): ?array
-    {
-        if (!$this->pdo instanceof PDO) {
-            return null;
-        }
-        $stmt = $this->pdo->prepare("SELECT * FROM profiles WHERE role = 'teacher' AND full_name = :name LIMIT 1");
-        $stmt->execute(['name' => $name]);
-        $row = $stmt->fetch();
-        // No fallback: notifying "some other teacher" would send case details to the wrong person.
-        return is_array($row) ? $row : null;
+        return !in_array($value, [false, 0, '0', 'f', 'false', '', null], true);
     }
 
     public static function maskEmail(string $email): string

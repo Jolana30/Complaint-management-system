@@ -12,6 +12,8 @@ require_once dirname(__DIR__) . '/src/autoload.php';
 use AmboCMS\Http\HttpClientInterface;
 use AmboCMS\Notifications\EmailChannel;
 use AmboCMS\Notifications\NotificationDispatcher;
+use AmboCMS\Notifications\NotificationMessages;
+use AmboCMS\Notifications\NotificationRenderer;
 use AmboCMS\Notifications\SmsChannel;
 use AmboCMS\Notifications\TelegramChannel;
 use AmboCMS\Security\AuditLogger;
@@ -142,12 +144,13 @@ try { AmboCMS\Workflow\CouncilResolution::validate(['council_decision' => 'kept'
 assertTrue($rejected, 'No Council resolution without an Disciplinary Committee recommendation');
 
 // The teacher is told the final decision, and nothing about the complainant or the case.
-$decisionMsg = NotificationDispatcher::buildTeacherDecisionContent([
+$decisionMsg = NotificationRenderer::render(NotificationMessages::build('promulgate_decree', 'teacher', [
     'id' => 'CMP-202', 'track' => 'disciplinary', 'student_name' => 'Seladin Bergecho', 'student_id' => 'ugr/14298/16',
     'course' => 'CS-401', 'message' => 'Private statement', 'final_penalty' => '1-Year Suspension', 'council_resolution_ref' => 'UC/23/2026',
-]);
+]), 'CMP-202');
 $allText = implode(' ', [$decisionMsg['subject'], $decisionMsg['telegram_html'], $decisionMsg['email_html'], $decisionMsg['sms_text']]);
-assertTrue(str_contains($decisionMsg['telegram_html'], '1-Year Suspension') && str_contains($decisionMsg['email_html'], '1-Year Suspension'), 'Teacher is told the final penalty');
+assertTrue(str_contains($decisionMsg['email_html'], '1-Year Suspension') && str_contains($decisionMsg['email_text'], '1-Year Suspension'), 'Teacher is told the final penalty by email');
+assertTrue(!str_contains($decisionMsg['telegram_html'], 'Suspension'), 'Telegram (shown on a lock screen) names no penalty');
 foreach (['Seladin', 'ugr/14298/16', 'CS-401', 'Private statement', 'track_complaint', 'complaint_details'] as $leak) {
     assertTrue(!str_contains($allText, $leak), "Teacher's decision notice does not reveal: {$leak}");
 }
@@ -271,14 +274,15 @@ assertSame('current', $publicTrack['stages'][1]['state'], 'Assigned academic com
 assertTrue(!isset($publicTrack['student_name']), 'Public tracking view omits student PII');
 
 // 5. Notification Redaction & Ethiopian SMS Normalization
-$teacherContent = NotificationDispatcher::buildSafeContent($sealedComplaint, 'teacher', 'Assigned for Blind Review');
+$teacherContent = NotificationRenderer::render(NotificationMessages::build('assign_teacher', 'teacher', $sealedComplaint), (string) $sealedComplaint['id']);
 assertTrue(!str_contains($teacherContent['telegram_html'], 'Seladin'), 'Teacher Telegram alert never includes sealed student name');
 assertTrue(!str_contains($teacherContent['email_html'], 'ugr/14298/16'), 'Teacher Email alert never includes sealed student ID');
 assertTrue(!str_contains($teacherContent['sms_text'], 'Seladin'), 'Teacher SMS alert never includes sealed student name');
 
 $misconductCase = ['id' => 'CMP-108', 'track' => 'disciplinary', 'status' => 'joint_docket', 'is_identity_sealed' => true, 'severity' => 'serious'];
-$miscContent = NotificationDispatcher::buildSafeContent($misconductCase, 'gender', 'Safe Harbor Intake');
-assertTrue(str_contains($miscContent['sms_text'], 'Confidential Safe Harbor'), 'Misconduct SMS uses discreet lock-screen wording');
+$miscContent = NotificationRenderer::render(NotificationMessages::build('created', 'dc', $misconductCase + ['dc_recommended_penalty' => 'Dismissal']), 'CMP-108');
+assertTrue(str_contains($miscContent['sms_text'], 'A new report needs the Disciplinary Committee'), 'Disciplinary SMS uses discreet lock-screen wording');
+assertSame('Ambo University: update on case CMP-108', $miscContent['subject'], 'Disciplinary email subject says only that there is an update');
 
 assertSame('+251911223344', SmsChannel::normalizeEthiopianPhone('0911-22-33-44'), 'Normalizes 09... to +2519...');
 assertSame('+251712345678', SmsChannel::normalizeEthiopianPhone('0712345678'), 'Normalizes Safaricom 07... to +2517...');
@@ -286,6 +290,7 @@ assertSame('+251712345678', SmsChannel::normalizeEthiopianPhone('0712345678'), '
 // 6. Mocked Channel Dispatchers (Telegram, Brevo Email, AfroMessage SMS, Supabase Storage)
 putenv('TELEGRAM_BOT_TOKEN=test-tg-token');
 putenv('BREVO_API_KEY=test-brevo-key');
+putenv('MAIL_FROM_EMAIL=cms@ambou.edu.et');
 putenv('SMS_PROVIDER=afromessage');
 putenv('AFROMESSAGE_TOKEN=test-afro-token');
 putenv('SUPABASE_URL=https://demo.supabase.co');
@@ -1057,12 +1062,281 @@ $recipient = ['id' => 'u-stu-9', 'role' => 'student', 'full_name' => 'Test Stude
 $case = ['id' => 'AMB-7K3Q-X9PD', 'track' => 'academic', 'course' => 'Maths 101', 'status' => 'pending'];
 
 $dispatcher = new AmboCMS\Notifications\NotificationDispatcher(null, $spy);
-$dispatcher->notifyProfile($recipient, $case, 'Assign Teacher', sendSms: false, sendEmail: false);
+$stepContent = NotificationRenderer::render(NotificationMessages::build('assign_teacher', 'student', $case), $case['id']);
+$dispatcher->notifyWithContent($recipient, $case['id'], 'assign_teacher', $stepContent, sendSms: false, sendEmail: false);
 assertSame([], $spy->urls, 'A step sends no email to the student even with email switched on');
 
-$dispatcher->notifyProfile($recipient, $case, 'Endorse Grade', sendSms: false, sendEmail: true);
+$decisionContent = NotificationRenderer::render(NotificationMessages::build('endorse_grade', 'student', ['status' => 'resolved'] + $case), $case['id']);
+$dispatcher->notifyWithContent($recipient, $case['id'], 'endorse_grade', $decisionContent, sendSms: false, sendEmail: true);
 assertSame(1, count($spy->urls), 'A decision does send the student one email');
 assertTrue(str_contains($spy->urls[0] ?? '', 'api.brevo.com'), 'Email goes out through Brevo');
 putenv('BREVO_API_KEY');
+
+// ---- Email: Gmail over SMTP, missing settings, and who is told what ----
+
+final class FakeSmtp implements AmboCMS\Mail\SmtpConnection
+{
+    /** @var string[] */
+    public array $written = [];
+    public int $opened = 0;
+    /** @var string[] */
+    private array $replies = [];
+    private string $step = '';
+
+    public function __construct(private readonly string $goodPassword = 'abcdefghijklmnop')
+    {
+    }
+
+    public function open(string $host, int $port, bool $implicitTls, int $timeoutSeconds): void
+    {
+        $this->opened++;
+        $this->replies = ['220 smtp.gmail.com ESMTP ready'];
+    }
+
+    public function startTls(): void
+    {
+    }
+
+    public function write(string $data): void
+    {
+        $this->written[] = $data;
+        $cmd = rtrim($data, "\r\n");
+        if ($this->step === 'user') {
+            $this->step = 'pass';
+            $this->replies[] = '334 UGFzc3dvcmQ6';
+            return;
+        }
+        if ($this->step === 'pass') {
+            $this->step = '';
+            $this->replies[] = base64_decode($cmd) === $this->goodPassword ? '235 2.7.0 Accepted' : '535 5.7.8 Username and Password not accepted';
+            return;
+        }
+        if (str_ends_with($data, "\r\n.\r\n")) {
+            $this->replies[] = '250 2.0.0 OK 1700000000 gsmtp';
+            return;
+        }
+        $verb = strtoupper(strtok($cmd, ' :') ?: '');
+        match ($verb) {
+            'EHLO' => array_push($this->replies, '250-smtp.gmail.com at your service', '250-AUTH LOGIN PLAIN', '250 SMTPUTF8'),
+            'AUTH' => [$this->step = 'user', $this->replies[] = '334 VXNlcm5hbWU6'],
+            'MAIL', 'RCPT', 'RSET' => $this->replies[] = '250 OK',
+            'DATA' => $this->replies[] = '354 Go ahead',
+            'QUIT' => $this->replies[] = '221 Bye',
+            default => $this->replies[] = '500 Unknown',
+        };
+    }
+
+    public function readLine(): string
+    {
+        return array_shift($this->replies) ?? '';
+    }
+
+    public function close(): void
+    {
+    }
+
+    public function message(): string
+    {
+        foreach ($this->written as $w) {
+            if (str_ends_with($w, "\r\n.\r\n")) {
+                return $w;
+            }
+        }
+        return '';
+    }
+}
+
+$smtpConfig = ['host' => 'smtp.gmail.com', 'port' => 465, 'username' => 'ambocms.notify@gmail.com', 'password' => 'abcdefghijklmnop', 'encryption' => 'ssl'];
+$fake = new FakeSmtp();
+$mailer = new AmboCMS\Mail\SmtpMailer($smtpConfig, $fake);
+$r1 = $mailer->send('ambocms.notify@gmail.com', 'Ambo University Complaints', 'abebe@gmail.com', 'Abebe', "Decision\r\nBcc: spy@evil.example", '<p>Hello</p>', 'Hello');
+assertSame('sent', $r1['status'], 'Gmail SMTP: email sent');
+$msg = $fake->message();
+assertTrue(str_contains($msg, 'From: "Ambo University Complaints" <ambocms.notify@gmail.com>'), 'Gmail SMTP: sender name and address');
+assertTrue(!str_contains($msg, "\r\nBcc:"), 'A line break in a subject cannot add a header');
+assertTrue(str_contains($msg, 'Content-Type: multipart/alternative'), 'Text and HTML versions are both sent');
+assertTrue(in_array(base64_encode('ambocms.notify@gmail.com') . "\r\n", $fake->written, true), 'Signs in with the Gmail address');
+$r2 = $mailer->send('ambocms.notify@gmail.com', 'Ambo University Complaints', 'hana@gmail.com', 'ሀና', 'የቅሬታ ውሳኔ', '<p>ሰላም</p>', 'ሰላም');
+assertSame('sent', $r2['status'], 'Second email in the same request');
+assertSame(1, $fake->opened, 'One connection is reused for several emails');
+assertTrue(str_contains($fake->message() . implode('', $fake->written), '=?UTF-8?B?'), 'Amharic subject and name are encoded');
+$mailer->disconnect();
+assertSame("QUIT\r\n", end($fake->written), 'Says goodbye to the server');
+
+$badFake = new FakeSmtp('another-password');
+$bad = (new AmboCMS\Mail\SmtpMailer($smtpConfig, $badFake))->send('ambocms.notify@gmail.com', 'CMS', 'a@gmail.com', 'A', 'S', '<p>x</p>', 'x');
+assertSame('failed', $bad['status'], 'Wrong app password: not sent');
+assertTrue(str_contains((string) $bad['error'], 'app password') && !str_contains((string) $bad['error'], 'abcdefghijklmnop'), 'The error explains the app password and never shows it');
+$noConn = new FakeSmtp();
+$badTo = (new AmboCMS\Mail\SmtpMailer($smtpConfig, $noConn))->send('ambocms.notify@gmail.com', 'CMS', "a@gmail.com\r\nRCPT TO:<x@y.z>", 'A', 'S', '<p>x</p>', 'x');
+assertSame('failed', $badTo['status'], 'A recipient address with a line break is refused');
+assertSame(0, $noConn->opened, 'Refused before connecting');
+
+// Missing settings: simulated in the demo, an error on the live site.
+putenv('MAIL_DRIVER=gmail');
+putenv('SMTP_PASSWORD');
+putenv('APP_ENV=production');
+$live = (new EmailChannel(new MockHttpClient()))->send('a@gmail.com', 'A', 'S', '<p>x</p>');
+assertSame('failed', $live['status'], 'Live site: missing Gmail settings are a failure, not a silent success');
+assertTrue(str_contains((string) $live['error'], 'SMTP_PASSWORD'), 'The error names the missing setting');
+putenv('APP_ENV=demo');
+assertSame('simulated', (new EmailChannel(new MockHttpClient()))->send('a@gmail.com', 'A', 'S', '<p>x</p>')['status'], 'Demo: recorded as simulated');
+assertSame('smtp', EmailChannel::driver(), 'MAIL_DRIVER=gmail sends over SMTP');
+putenv('MAIL_DRIVER=log');
+
+// Every message, for everyone: university words, no internal keys, no student names.
+$sample = [
+    'id' => 'AMB-7K3Q-X9PD', 'track' => 'academic', 'status' => 'needs_confirmation', 'department' => 'Information Technology', 'course' => 'ITEC3101',
+    'student_uuid' => 'u-s1', 'student_name' => 'Seladin Bergecho', 'student_id' => 'ugr/14298/16', 'is_identity_sealed' => true,
+    'assigned_teacher_uuid' => 'u-t1', 'assigned_teacher' => 'Mr. Eyuel', 'teacher_reply' => 'Checked.', 'sla_due_at' => '2026-12-10T12:00:00Z',
+    'appeal_deadline_at' => '2026-12-14T12:00:00Z', 'decline_reason' => 'The script was marked against the published key.', 'decline_reason_type' => 'not_upheld',
+    'admin_remark' => 'Revision requested: Attach the marking rubric.', 'hearing_date' => '2026-12-15', 'dc_recommended_penalty' => 'Formal Written Warning',
+    'council_decision' => 'increased', 'council_final_penalty' => '1-Year Suspension', 'final_penalty' => '1-Year Suspension', 'council_resolution_ref' => 'UC/23/2026',
+    'remand_reason_code' => 'not_heard', 'academic_determination' => 'The mark stands.', 'is_gender_related' => true, 'message' => 'Private statement',
+];
+$events = ['created', 'assign_teacher', 'teacher_respond', 'convene_remark_panel', 'endorse_grade', 'request_revision', 'escalate_vpaa', 'decline_complaint',
+    'mark_false_complaint', 'refer_to_dc', 'return_to_hod', 'schedule_hearing', 'submit_dc_recommendation', 'record_council_resolution', 'promulgate_decree',
+    'remand_dc', 'vpaa_determination', 'withdraw', 'file_appeal', 'overdue'];
+$rendered = 0;
+foreach (['academic', 'disciplinary'] as $trk) {
+    foreach (['needs_confirmation', 'remark_panel', 'assigned'] as $st) {
+        foreach ($events as $ev) {
+            foreach (NotificationMessages::AUDIENCES as $aud) {
+                foreach ([['actor_role' => 'hod', 'teacher_was_sent' => true], ['actor_role' => 'president']] as $ctx) {
+                    $m = NotificationMessages::build($ev, $aud, ['track' => $trk, 'status' => $st] + $sample, $ctx);
+                    if ($m === null) {
+                        continue;
+                    }
+                    $rendered++;
+                    $out = NotificationRenderer::render($m, $sample['id']);
+                    $all = implode(' ', [$out['subject'], $out['email_html'], $out['email_text'], $out['telegram_html'], $out['sms_text']]);
+                    $where = "{$trk}/{$st}/{$ev}/{$aud}";
+                    foreach (['Seladin', 'ugr/14298/16', 'Private statement', 'Mr. Eyuel'] as $leak) {
+                        assertTrue(!str_contains($all, $leak), "{$where}: never names the student or quotes the statement ({$leak})");
+                    }
+                    assertTrue(preg_match('/\b(dc_intake|needs_confirmation|remark_panel|academic_appeal|sanction_recommended|council_decided|promulgate|asdc|Safe Harbor)\b/i', $all) !== 1, "{$where}: no internal keys");
+                    if ($trk === 'disciplinary') {
+                        $lock = $out['subject'] . ' ' . $out['telegram_html'] . ' ' . $out['sms_text'];
+                        foreach (array_merge(['Suspension', 'Warning', 'ITEC3101'], $aud === 'student' ? ['hearing', 'Council'] : []) as $secret) {
+                            assertTrue(!str_contains($lock, $secret), "{$where}: lock-screen text gives away nothing ({$secret})");
+                        }
+                        if ($aud === 'teacher') {
+                            assertTrue(in_array($ev, ['promulgate_decree', 'file_appeal'], true), "{$where}: the teacher named in a disciplinary case hears only the decision and their own appeal");
+                        }
+                    }
+                    if ($aud === 'teacher' && $trk === 'academic' && isset($m['details']['Student'])) {
+                        assertTrue(str_contains($m['details']['Student'], '🔒 Sealed identity'), "{$where}: sealed shows as 🔒 Sealed identity");
+                    }
+                    assertTrue(strlen($out['sms_text']) <= 200, "{$where}: SMS stays short");
+                }
+            }
+        }
+    }
+}
+assertTrue($rendered > 150, "Every situation has its own message ({$rendered} checked)");
+$hearing = NotificationMessages::build('schedule_hearing', 'student', ['track' => 'disciplinary'] + $sample);
+assertTrue(str_contains(NotificationRenderer::emailHtml($hearing), 'Tuesday 15 December 2026'), 'The hearing date is in the email body');
+$declined = NotificationRenderer::render(NotificationMessages::build('decline_complaint', 'student', ['status' => 'declined'] + $sample), $sample['id']);
+assertTrue(str_contains($declined['email_html'], 'published key') && str_contains($declined['email_html'], 'appeal'), 'A decline gives the student the facts and how to appeal');
+$false = NotificationMessages::build('mark_false_complaint', 'student', $sample);
+assertTrue(str_contains($false['heading'], 'false') && $false['notice']['tone'] === 'warning', 'A false-complaint finding says so plainly');
+
+// Who is told: the real dispatcher on an in-memory database.
+if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+    $ndb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $ndb->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, role TEXT, department TEXT, email TEXT, notify_email INTEGER DEFAULT 1,
+        notify_sms INTEGER DEFAULT 0, notify_telegram INTEGER DEFAULT 0, phone_e164 TEXT, telegram_chat_id TEXT, is_active TEXT DEFAULT \'true\', created_at TEXT)');
+    $ndb->exec("INSERT INTO profiles (id, full_name, role, department, email, is_active, created_at) VALUES
+        ('u-s0', 'Oldest Student', 'student', 'Information Technology', 's0@gmail.com', 'true', '2020-01-01'),
+        ('u-s1', 'Seladin Bergecho', 'student', 'Information Technology', 's1@gmail.com', 'true', '2026-01-01'),
+        ('u-v1', 'Dr. Tolera', 'vpaa', 'Office of the VPAA', 'v1@gmail.com', 'true', '2026-01-01'),
+        ('u-t1', 'Mr. Eyuel', 'teacher', 'Information Technology', 't1@gmail.com', 'true', '2026-01-01'),
+        ('u-t2', 'Mr. Bekele', 'teacher', 'Information Technology', 't2@gmail.com', 'true', '2026-01-01'),
+        ('u-h-cs', 'Dr. Lemma', 'hod', 'Computer Science', 'hcs@gmail.com', 'true', '2019-01-01'),
+        ('u-h-it', 'Dr. Gemechu', 'hod', 'information technology ', 'hit@gmail.com', 'true', '2026-01-01'),
+        ('u-h-old', 'Former Head', 'hod', 'Information Technology', 'hold@gmail.com', 'false', '2018-01-01'),
+        ('u-d1', 'Dr. Daniel', 'dc', 'Law', 'd1@gmail.com', 'true', '2026-01-01'),
+        ('u-d2', 'Retired Member', 'dc', 'Law', 'd2@gmail.com', 'false', '2026-01-01'),
+        ('u-p1', 'Prof. Bayisa', 'president', 'Office', 'p1@gmail.com', 'true', '2026-01-01'),
+        ('u-g1', 'Sister Aster', 'gender', 'Gender Directorate', 'g1@gmail.com', 'true', '2026-01-01')");
+    $ndb->exec('CREATE TABLE complaints (id TEXT PRIMARY KEY, track TEXT, status TEXT, department TEXT, course TEXT, student_uuid TEXT, student_name TEXT, student_id TEXT,
+        is_identity_sealed INTEGER, severity TEXT, assigned_teacher_uuid TEXT, assigned_teacher TEXT, teacher_reply TEXT, handler_role TEXT DEFAULT \'hod\',
+        is_gender_related INTEGER DEFAULT 0, sla_due_at TEXT, appeal_deadline_at TEXT, admin_remark TEXT, final_penalty TEXT, council_resolution_ref TEXT, academic_determination TEXT)');
+    $ndb->exec("INSERT INTO complaints VALUES ('AMB-7K3Q-X9PD', 'academic', 'pending', 'Information Technology', 'ITEC3101', 'u-s1', 'Seladin Bergecho', 'ugr/14298/16',
+        1, 'normal', 'u-t1', 'Mr. Eyuel', NULL, 'hod', 0, '2026-12-10T12:00:00Z', NULL, NULL, NULL, NULL, NULL)");
+    $ndb->exec('CREATE TABLE complaint_timeline (id INTEGER PRIMARY KEY, complaint_id TEXT, title TEXT)');
+    $ndb->exec('CREATE TABLE notification_outbox (id INTEGER PRIMARY KEY, complaint_id TEXT, recipient_uuid TEXT, channel TEXT, event_type TEXT, recipient_target_masked TEXT,
+        payload_json TEXT, status TEXT, provider_message_id TEXT, error_message TEXT, attempts INTEGER, sent_at TEXT, created_at TEXT)');
+    // The student follows on Telegram, as most Ambo students do.
+    $ndb->exec("UPDATE profiles SET notify_telegram = 1, telegram_chat_id = '5550001' WHERE id = 'u-s1'");
+    $nd = new NotificationDispatcher($ndb, new MockHttpClient());
+    $studentEmails = static fn (PDO $db, string $event): int => (int) $db->query("SELECT COUNT(*) AS n FROM notification_outbox WHERE recipient_uuid = 'u-s1' AND channel = 'email' AND event_type = '{$event}'")->fetch()['n'];
+    $toldFor = static function (PDO $db, string $event): array {
+        $st = $db->prepare('SELECT DISTINCT recipient_uuid FROM notification_outbox WHERE event_type = :e ORDER BY recipient_uuid');
+        $st->execute(['e' => $event]);
+        return array_column($st->fetchAll(), 'recipient_uuid');
+    };
+    $setCase = static fn (string $sql) => $ndb->exec("UPDATE complaints SET {$sql} WHERE id = 'AMB-7K3Q-X9PD'");
+    $case = ['id' => 'AMB-7K3Q-X9PD'];
+
+    $nd->dispatchComplaintCreated($case);
+    assertSame(['u-h-it', 'u-s1'], $toldFor($ndb, 'created'), 'New complaint: the student and the Head of its own department only (not another department, not a deactivated Head)');
+    assertSame(0, $studentEmails($ndb, 'created'), 'The student\'s receipt goes to Telegram, not email (a step, not a decision)');
+    assertSame(1, (int) $ndb->query("SELECT COUNT(*) AS n FROM notification_outbox WHERE recipient_uuid = 'u-h-it' AND channel = 'email'")->fetch()['n'], 'Staff are emailed');
+
+    $hodUser = ['id' => 'u-h-it', 'role' => 'hod', 'name' => 'Dr. Gemechu'];
+    $setCase("status = 'assigned'");
+    $ndb->exec("INSERT INTO complaint_timeline (complaint_id, title) VALUES ('AMB-7K3Q-X9PD', 'Assigned to Instructor')");
+    $nd->dispatchWorkflowTransition($case, 'assign_teacher', $hodUser);
+    assertSame(['u-s1', 'u-t1'], $toldFor($ndb, 'assign_teacher'), 'Sent to the teacher: the student and that teacher; the HoD who acted is not told');
+
+    // The endpoint passes the teacher's redacted copy: no student account on it.
+    $setCase("status = 'needs_confirmation', teacher_reply = 'Checked against the key.'");
+    $redacted = ComplaintStateMachine::redactForRole($ndb->query("SELECT * FROM complaints")->fetch(), 'teacher');
+    assertSame(null, $redacted['student_uuid'], '(the teacher\'s copy hides the student)');
+    $nd->dispatchWorkflowTransition($redacted, 'teacher_respond', ['id' => 'u-t1', 'role' => 'teacher', 'name' => 'Mr. Eyuel']);
+    $told = $toldFor($ndb, 'teacher_respond');
+    assertSame(['u-h-it', 'u-s1'], $told, 'Teacher responds on a sealed case: the right student and the HoD are told');
+    assertTrue(!in_array('u-s0', $told, true), 'Never "the first student in the database"');
+
+    $setCase("status = 'dc_intake', track = 'disciplinary', is_gender_related = 1, severity = 'serious', admin_remark = 'Referred to the Disciplinary Committee: harassment'");
+    $nd->dispatchWorkflowTransition($case, 'refer_to_dc', $hodUser);
+    assertSame(['u-d1', 'u-g1', 'u-s1'], $toldFor($ndb, 'refer_to_dc'), 'Referral: student, active Committee members, Gender Directorate; never the teacher concerned');
+
+    $ndb->exec("UPDATE profiles SET role = 'dc' WHERE id = 'u-t2'");
+    $setCase("assigned_teacher_uuid = 'u-t2', status = 'dc_hearing'");
+    $nd->dispatchOverdue($ndb->query("SELECT * FROM complaints")->fetch());
+    assertSame(['u-d1'], $toldFor($ndb, 'overdue'), 'A Committee member named in the case is not told about it');
+    $ndb->exec("UPDATE profiles SET role = 'teacher' WHERE id = 'u-t2'");
+
+    // Academic appeals: the VPAA, or the President when the VPAA handled the complaint.
+    $setCase("track = 'academic', status = 'academic_appeal', is_gender_related = 0, severity = 'normal', admin_remark = '7-Day Appeal Filed to Vice President for Academic Affairs (VPAA). Grounds: \"Page 3 was not marked.\"'");
+    $nd->dispatchWorkflowTransition($case, 'file_appeal', ['id' => 'u-s1', 'role' => 'student', 'name' => 'Seladin Bergecho']);
+    assertSame(['u-v1'], $toldFor($ndb, 'file_appeal'), 'A student\'s academic appeal goes to the VPAA (the student who filed it is not told)');
+    $setCase("handler_role = 'vpaa'");
+    $ndb->exec('DELETE FROM notification_outbox');
+    $nd->dispatchWorkflowTransition($case, 'file_appeal', ['id' => 'u-s1', 'role' => 'student', 'name' => 'Seladin Bergecho']);
+    assertSame(['u-p1'], $toldFor($ndb, 'file_appeal'), 'The VPAA handled this complaint, so the appeal goes to the President');
+    $setCase("status = 'resolved', academic_determination = 'The mark stands.'");
+    $nd->dispatchWorkflowTransition($case, 'vpaa_determination', ['id' => 'u-p1', 'role' => 'president', 'name' => 'Prof. Bayisa']);
+    assertSame(1, $studentEmails($ndb, 'vpaa_determination'), 'An appeal decision is a decision: the student is emailed');
+    $appealMail = json_decode((string) $ndb->query("SELECT payload_json FROM notification_outbox WHERE event_type = 'vpaa_determination' AND recipient_uuid = 'u-v1' AND channel = 'email'")->fetch()['payload_json'], true);
+    assertSame('Appeal decided: ITEC3101 (AMB-7K3Q-X9PD)', $appealMail['subject'] ?? null, 'The VPAA who handled it hears the President\'s decision');
+    $setCase("handler_role = 'hod', track = 'disciplinary', severity = 'serious'");
+
+    $setCase("assigned_teacher_uuid = 'u-t1', status = 'resolved', final_penalty = '1-Year Suspension'");
+    $nd->dispatchWorkflowTransition($case, 'promulgate_decree', ['id' => 'u-p1', 'role' => 'president', 'name' => 'Prof. Bayisa']);
+    assertSame(['u-d1', 'u-s1', 'u-t1'], $toldFor($ndb, 'promulgate_decree'), 'Decree: the student, the Committee and the teacher concerned');
+    assertSame(1, $studentEmails($ndb, 'promulgate_decree'), 'The final decision is emailed to the student');
+    assertSame(0, $studentEmails($ndb, 'refer_to_dc'), 'A referral is a step: no email to the student');
+    $teacherSubj = json_decode((string) $ndb->query("SELECT payload_json FROM notification_outbox WHERE event_type = 'promulgate_decree' AND recipient_uuid = 'u-t1'")->fetch()['payload_json'], true)['subject'];
+    assertSame('Ambo University: final decision on case AMB-7K3Q-X9PD', $teacherSubj, 'The teacher\'s subject names no penalty');
+
+    foreach ($ndb->query('SELECT payload_json FROM notification_outbox')->fetchAll() as $row) {
+        assertTrue(!str_contains($row['payload_json'], 'Seladin'), 'No logged notice names the student');
+    }
+    assertSame(0, (int) $ndb->query("SELECT COUNT(*) AS n FROM notification_outbox WHERE status NOT IN ('simulated', 'sent')")->fetch()['n'], 'Every notice went out');
+}
+putenv('MAIL_DRIVER');
 
 echo "ALL_PHP_TESTS_PASSED\n";
