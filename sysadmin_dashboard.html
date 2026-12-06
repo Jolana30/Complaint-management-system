@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0B427A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ambo CMS">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
+  <title>Accounts &amp; Roles - Ambo University CMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:wght@600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/nav.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+  <nav class="main-nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
+        <div class="brand-info">
+          <span class="brand-title">Ambo University</span>
+          <span class="brand-subtitle">Complaint Management System</span>
+        </div>
+      </a>
+      <ul class="nav-menu" id="navLinks"></ul>
+      <div class="nav-actions">
+        <button class="theme-toggle-btn" type="button" aria-label="Toggle theme"><svg class="theme-switch-svg light" width="46" height="24" viewBox="0 0 46 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="0.5" y="0.5" width="45" height="23" rx="11.5" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/><path d="M34.5 7.5a4.5 4.5 0 0 0 4.2 4.2 5 5 0 1 1-4.2-4.2z" fill="#94a3b8" opacity="0.45"/><circle cx="38" cy="8.5" r="0.8" fill="#94a3b8" opacity="0.45"/><g filter="drop-shadow(0 2px 4px rgba(0,0,0,0.18))"><circle cx="12" cy="12" r="9.5" fill="#ffffff" /><circle cx="12" cy="12" r="4.2" fill="#f59e0b" /><path d="M12 4.8v1.4M12 17.8v1.4M4.8 12h1.4M17.8 12h1.4M6.9 6.9l1 1M16.1 16.1l1 1M6.9 17.1l1-1M16.1 7.9l1-1" stroke="#f59e0b" stroke-width="1.3" stroke-linecap="round"/></g></svg></button>
+        <div id="navUserBadge"></div>
+        <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="container">
+      <div class="page-header">
+        <span class="header-badge">ICT Directorate</span>
+        <h1>Accounts &amp; Roles</h1>
+        <p>Create accounts, change roles and set the semester. Giving someone a Disciplinary Committee, President or system administrator role needs a second administrator to approve. This page never shows complaints.</p>
+      </div>
+
+      <section class="card" aria-labelledby="pendingTitle">
+        <div class="card-title">
+          <h2 id="pendingTitle">Waiting for Your Approval</h2>
+          <span class="form-hint" id="pendingHint"></span>
+        </div>
+        <p class="form-hint" id="pendingEmpty" hidden>Nothing is waiting for approval.</p>
+        <div class="table-responsive" id="pendingTable">
+          <table class="data-table stack-on-phone">
+            <thead><tr><th scope="col">Account</th><th scope="col">Change</th><th scope="col">Reason</th><th scope="col">Requested by</th><th scope="col"><span class="sr-only">Decision</span></th></tr></thead>
+            <tbody id="pendingBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="roleTitle">
+        <div class="card-title"><h2 id="roleTitle">Change a Role or Account Status</h2></div>
+        <div class="error-summary" id="roleError" role="alert" tabindex="-1"></div>
+        <form id="roleForm" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="roleAccount">Account <span class="required" aria-hidden="true">*</span></label>
+              <select id="roleAccount" required></select>
+            </div>
+            <div class="form-group">
+              <label for="roleAction">Change <span class="required" aria-hidden="true">*</span></label>
+              <select id="roleAction" required></select>
+              <span class="form-hint" id="roleActionHint"></span>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="roleReason">Reason <span class="required" aria-hidden="true">*</span></label>
+            <input type="text" id="roleReason" maxlength="500" autocomplete="off" placeholder="e.g. Appointment letter Ref. 14/2026">
+            <span class="form-hint">Kept in the administrative log.</span>
+          </div>
+          <div class="form-actions-split">
+            <button type="submit" class="btn btn-primary" id="roleSubmit">Apply Change</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="accountsTitle">
+        <div class="card-title">
+          <h2 id="accountsTitle">All Accounts</h2>
+          <label class="sr-only" for="accountFilter">Filter accounts</label>
+          <input type="text" id="accountFilter" class="filter-input" placeholder="Filter by name, ID or role" autocomplete="off">
+        </div>
+        <div class="table-responsive">
+          <table class="data-table stack-on-phone">
+            <thead><tr><th scope="col">Name</th><th scope="col">ID</th><th scope="col">Role</th><th scope="col">Department</th><th scope="col">Status</th></tr></thead>
+            <tbody id="accountsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="newTitle">
+        <div class="card-title"><h2 id="newTitle">Add an Account</h2></div>
+        <div class="error-summary" id="newError" role="alert" tabindex="-1"></div>
+        <form id="newForm" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="newName">Full name <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="newName" maxlength="120" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="newStaffId">Staff or student ID <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="newStaffId" maxlength="40" autocomplete="off" spellcheck="false" placeholder="e.g. FAC/7101/14">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="newEmail">University email <span class="required" aria-hidden="true">*</span></label>
+              <input type="email" id="newEmail" autocomplete="off" spellcheck="false">
+              <span class="form-hint">An invitation is sent here; the person sets their own password.</span>
+            </div>
+            <div class="form-group">
+              <label for="newDept">Department <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="newDept" maxlength="120" list="deptOptions" autocomplete="off">
+              <datalist id="deptOptions"></datalist>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="newRole">Role <span class="required" aria-hidden="true">*</span></label>
+            <select id="newRole"></select>
+            <span class="form-hint">Disciplinary Committee, President and administrator roles are requested after the account exists, so a second administrator approves them.</span>
+          </div>
+          <div class="form-actions-split">
+            <button type="submit" class="btn btn-primary">Create Account &amp; Send Invitation</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="semesterTitle">
+        <div class="card-title"><h2 id="semesterTitle">Current Semester</h2></div>
+        <div class="error-summary" id="semesterError" role="alert" tabindex="-1"></div>
+        <form id="semesterForm" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="semester">Semester</label>
+              <input type="text" id="semester" maxlength="10" autocomplete="off" spellcheck="false" aria-describedby="semesterHint">
+              <span class="form-hint" id="semesterHint">Academic year and term, e.g. 2026/27-S1. Students choose their teacher from this semester's course lists.</span>
+            </div>
+          </div>
+          <div class="form-actions-split">
+            <button type="submit" class="btn btn-secondary">Save Semester</button>
+          </div>
+        </form>
+      </section>
+
+      <section class="card" aria-labelledby="logTitle">
+        <div class="card-title"><h2 id="logTitle">Administrative Log</h2></div>
+        <ul class="admin-log" id="adminLog"></ul>
+      </section>
+
+      <p class="form-hint demo-note">Demo only: <button type="button" class="link-button" id="switchAdmin">switch to the other administrator</button> to try the two-person approval.</p>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>&copy; 2026 Ambo University Complaint Management System. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const A = window.AmboCMS;
+      const me = A.getCurrentUser();
+      if (!me || me.role !== 'sysadmin') {
+        alert('Only a system administrator can open this page.');
+        window.location.href = 'login.html';
+        return;
+      }
+      const el = id => document.getElementById(id);
+      const text = (tag, value, cls) => { const n = document.createElement(tag); n.textContent = value; if (cls) n.className = cls; return n; };
+      const fail = (box, err) => { el(box).textContent = err.message || String(err); el(box).focus(); };
+      const ok = (msg) => { A.showToast(msg, 'success'); render(); };
+
+      function renderPending() {
+        const body = el('pendingBody');
+        body.textContent = '';
+        const reqs = A.getPendingRoleRequests();
+        el('pendingHint').textContent = reqs.length ? `${reqs.length} waiting` : '';
+        el('pendingEmpty').hidden = reqs.length > 0;
+        el('pendingTable').hidden = reqs.length === 0;
+        if (!reqs.length) return;
+        reqs.forEach(r => {
+          const tr = document.createElement('tr');
+          const cell = (value, label) => { const td = document.createElement('td'); td.appendChild(text('span', value)); td.dataset.label = label; return td; };
+          tr.appendChild(cell(`${r.targetName} (${r.targetStaffId})`, 'Account'));
+          tr.appendChild(cell(`${A.ROLE_NAMES[r.fromRole]} → ${A.ROLE_NAMES[r.toRole]}`, 'Change'));
+          tr.appendChild(cell(r.reason, 'Reason'));
+          tr.appendChild(cell(`${r.requestedByName}, ${r.requestedAt}`, 'Requested by'));
+          const td = document.createElement('td');
+          td.className = 'row-actions';
+          if (r.requestedBy === me.staffId) {
+            td.appendChild(text('span', 'Another administrator must approve', 'form-hint'));
+          } else {
+            const approve = text('button', 'Approve', 'btn btn-primary btn-compact');
+            approve.type = 'button';
+            approve.setAttribute('aria-label', `Approve ${r.targetName} as ${A.ROLE_NAMES[r.toRole]}`);
+            approve.onclick = () => { try { A.adminDecideRequest(r.id, true); ok(`${r.targetName} is now ${A.ROLE_NAMES[r.toRole]}.`); } catch (e) { A.showToast(e.message, 'danger'); render(); } };
+            const reject = text('button', 'Reject', 'btn btn-secondary btn-compact');
+            reject.type = 'button';
+            reject.setAttribute('aria-label', `Reject the request for ${r.targetName}`);
+            reject.onclick = () => {
+              const note = prompt('Why is this request rejected?');
+              if (note === null) return;
+              try { A.adminDecideRequest(r.id, false, note.trim()); ok('Request rejected.'); } catch (e) { A.showToast(e.message, 'danger'); }
+            };
+            td.append(approve, reject);
+          }
+          tr.appendChild(td);
+          body.appendChild(tr);
+        });
+      }
+
+      function renderAccounts() {
+        const filter = el('accountFilter').value.trim().toLowerCase();
+        const body = el('accountsBody');
+        body.textContent = '';
+        A.getAccounts()
+          .filter(a => !filter || `${a.fullName} ${a.staffId} ${A.ROLE_NAMES[a.role]} ${a.department}`.toLowerCase().includes(filter))
+          .forEach(a => {
+            const tr = document.createElement('tr');
+            const cell = (value, label, cls) => { const td = document.createElement('td'); td.appendChild(text('span', value, cls)); td.dataset.label = label; return td; };
+            tr.appendChild(cell(a.fullName + (a.staffId === me.staffId ? ' (you)' : ''), 'Name'));
+            tr.appendChild(cell(a.staffId, 'ID', 'case-code'));
+            tr.appendChild(cell(A.ROLE_NAMES[a.role] || a.role, 'Role'));
+            tr.appendChild(cell(a.department, 'Department'));
+            const st = document.createElement('td');
+            st.dataset.label = 'Status';
+            st.appendChild(text('span', a.active ? 'Active' : 'Deactivated', `status-badge ${a.active ? 'status-resolved' : 'status-declined'}`));
+            tr.appendChild(st);
+            body.appendChild(tr);
+          });
+      }
+
+      function renderRoleForm() {
+        const sel = el('roleAccount');
+        const keep = sel.value;
+        sel.textContent = '';
+        sel.appendChild(new Option('Choose an account', ''));
+        A.getAccounts().filter(a => a.staffId !== me.staffId)
+          .forEach(a => sel.appendChild(new Option(`${a.fullName} (${a.staffId}) · ${A.ROLE_NAMES[a.role]}${a.active ? '' : ' · deactivated'}`, a.id)));
+        sel.value = keep;
+        renderActions();
+      }
+      function renderActions() {
+        const acc = A.getAccounts().find(a => a.id === el('roleAccount').value);
+        const act = el('roleAction');
+        act.textContent = '';
+        if (!acc) { act.appendChild(new Option('Choose an account first', '')); act.disabled = true; el('roleActionHint').textContent = ''; return; }
+        act.disabled = false;
+        A.ASSIGNABLE_ROLES.filter(r => r !== acc.role).forEach(r =>
+          act.appendChild(new Option(`Make ${A.ROLE_NAMES[r]}${A.SENSITIVE_ROLES.includes(r) ? ' (needs approval)' : ''}`, `role:${r}`)));
+        act.appendChild(new Option(acc.active ? 'Deactivate account' : 'Reactivate account', acc.active ? 'deactivate' : 'reactivate'));
+        showActionHint();
+      }
+      function showActionHint() {
+        const v = el('roleAction').value;
+        const r = v.startsWith('role:') ? v.slice(5) : '';
+        el('roleActionHint').textContent = A.SENSITIVE_ROLES.includes(r)
+          ? 'A second administrator must approve this before it takes effect.'
+          : (v === 'deactivate' ? 'The person can no longer sign in. Their past records stay.' : '');
+        el('roleSubmit').textContent = A.SENSITIVE_ROLES.includes(r) ? 'Request Approval' : 'Apply Change';
+      }
+      el('roleAccount').addEventListener('change', renderActions);
+      el('roleAction').addEventListener('change', showActionHint);
+
+      el('roleForm').addEventListener('submit', e => {
+        e.preventDefault();
+        el('roleError').textContent = '';
+        const id = el('roleAccount').value, act = el('roleAction').value, reason = el('roleReason').value;
+        try {
+          if (!id) throw new Error('Choose an account.');
+          if (act.startsWith('role:')) {
+            const res = A.adminChangeRole(id, act.slice(5), reason);
+            ok(res.status === 'pending' ? 'Request sent. Another administrator must approve it.' : 'Role changed.');
+          } else {
+            A.adminSetActive(id, act === 'reactivate', reason);
+            ok(act === 'reactivate' ? 'Account reactivated.' : 'Account deactivated.');
+          }
+          el('roleForm').reset();
+          renderRoleForm();
+        } catch (err) { fail('roleError', err); }
+      });
+
+      el('newForm').addEventListener('submit', e => {
+        e.preventDefault();
+        el('newError').textContent = '';
+        try {
+          const acc = A.adminCreateAccount({ fullName: el('newName').value, staffId: el('newStaffId').value,
+            email: el('newEmail').value, role: el('newRole').value, department: el('newDept').value });
+          el('newForm').reset();
+          ok(`Account created for ${acc.fullName}. Invitation sent to ${acc.email}.`);
+        } catch (err) { fail('newError', err); }
+      });
+
+      el('semesterForm').addEventListener('submit', e => {
+        e.preventDefault();
+        el('semesterError').textContent = '';
+        try { A.setCurrentSemester(el('semester').value); ok('Current semester saved.'); } catch (err) { fail('semesterError', err); }
+      });
+
+      function renderLog() {
+        const list = el('adminLog');
+        list.textContent = '';
+        const entries = A.getAdminLog().slice(0, 25);
+        if (!entries.length) { list.appendChild(text('li', 'No administrative actions yet.', 'form-hint')); return; }
+        entries.forEach(x => {
+          const li = document.createElement('li');
+          li.className = 'admin-log-item';
+          li.appendChild(text('strong', `${x.action}: ${x.target}`));
+          li.appendChild(text('span', x.details));
+          li.appendChild(text('span', `${x.at} · ${x.actor}`, 'form-hint'));
+          list.appendChild(li);
+        });
+      }
+
+      function render() {
+        renderPending();
+        renderAccounts();
+        renderRoleForm();
+        renderLog();
+      }
+
+      el('newRole').append(...A.ASSIGNABLE_ROLES.filter(r => !A.SENSITIVE_ROLES.includes(r)).map(r => new Option(A.ROLE_NAMES[r], r)));
+      el('newRole').value = 'teacher';
+      [...new Set(A.getAccounts().map(a => a.department))].sort().forEach(d => el('deptOptions').appendChild(new Option(d)));
+      el('semester').value = A.getCurrentSemester();
+      el('accountFilter').addEventListener('input', renderAccounts);
+      el('switchAdmin').addEventListener('click', () => {
+        const other = me.staffId === A.DEMO_USERS.sysadmin.staffId ? A.DEMO_USERS.sysadmin2 : A.DEMO_USERS.sysadmin;
+        localStorage.setItem('ambo_cms_user', JSON.stringify(other));
+        location.reload();
+      });
+      render();
+    });
+  </script>
+</body>
+</html>

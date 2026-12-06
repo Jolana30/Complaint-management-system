@@ -5,7 +5,34 @@
     THEME: 'ambo_cms_theme',
     USER: 'ambo_cms_user',
     COMPLAINTS: 'ambo_cms_complaints',
+    DATA_VERSION: 'ambo_cms_data_version',
+    TEACHER_NOTICES: 'ambo_cms_teacher_notices',
   };
+
+  // Bump when the demo records change shape, so browsers drop their old copy.
+  const DATA_VERSION = '2026-12-06-dc-warnings';
+
+  // Teachers per course. A course can have more than one teacher, so the student
+  // names the teacher concerned when filing and the HoD checks the name in triage.
+  const COURSE_TEACHERS = {
+    'SAD': ['Mr. Eyuel'],
+    'IP': ['Mr. Eyuel', 'Mrs. Hana'],
+    'DSA': ['Mr. Eyuel', 'Dr. Worku'],
+    'FDBS': ['Mrs. Hana'],
+    'OS': ['Mr. Bekele'],
+    'Discrete Maths': ['Dr. Worku'],
+    'Other': []
+  };
+  const ALL_TEACHERS = ['Mr. Eyuel', 'Mr. Bekele', 'Mrs. Hana', 'Dr. Worku'];
+
+  // Categories that always go to the disciplinary track (straight to Disciplinary Committee).
+  const MISCONDUCT_CATEGORIES = ['Severe Misconduct / Harassment', 'Sexual Harassment / Gender-Based'];
+  const GENDER_CATEGORY = 'Sexual Harassment / Gender-Based';
+
+  // Statuses at which the named teacher sees an academic case (after HoD review).
+  const TEACHER_STATUSES = ['assigned', 'in_progress', 'needs_confirmation', 'remark_panel', 'academic_appeal', 'resolved'];
+  const COMMITTEE_STATUSES = ['dc_intake', 'joint_docket', 'dc_hearing', 'sanction_recommended', 'council_decided', 'escalated', 'committee_review', 'flagged_investigation'];
+  const FINAL_STATUSES = ['resolved', 'declined', 'withdrawn'];
 
   const DEFAULT_COMPLAINTS = [
     {
@@ -22,13 +49,13 @@
       title: 'Unfair Grading on Mid-Exam Question 4',
       message: 'My final answer was mathematically correct according to the reference slides, but points were deducted without explanation. I request an objective departmental re-evaluation.',
       status: 'pending',
-      assignedTeacher: null,
+      assignedTeacher: 'Mr. Eyuel',
       adminRemark: null,
       teacherReply: null,
       declineReason: null,
       submittedDate: '2026-10-12',
       timeline: [
-        { time: '2026-10-12 09:30', title: 'Submitted', text: 'Complaint filed by student Abebe Kebede under Academic Track.' },
+        { time: '2026-10-12 09:30', title: 'Submitted', text: 'Complaint filed by student Abebe Kebede under Academic Track. Teacher named by the student: Mr. Eyuel.' },
         { time: '2026-10-12 09:31', title: 'Pending Department Review', text: 'Awaiting triage and assignment by Department Head Dr. Gemechu.' }
       ]
     },
@@ -74,6 +101,7 @@
       assignedTeacher: 'Mr. Eyuel',
       adminRemark: 'Please review official field permission slip.',
       teacherReply: 'I have verified the departmental permission letter. Attendance records have been adjusted to Excused for all attendees.',
+      teacherAttachment: 'attendance-register-and-permission-letter.pdf',
       declineReason: null,
       submittedDate: '2026-10-05',
       timeline: [
@@ -84,8 +112,8 @@
     },
     {
       id: 'CMP-104',
-      studentName: 'Degu Debebe',
-      studentId: 'ugr/15670/16',
+      studentName: 'Abebe Kebede',
+      studentId: 'ugr/12345/16',
       department: 'Computer Science',
       course: 'OS',
       category: 'Assessment & Grading',
@@ -115,28 +143,29 @@
       department: 'Computer Science',
       course: 'OS',
       category: 'Severe Misconduct / Harassment',
-      track: 'misconduct',
+      track: 'disciplinary',
       isIdentitySealed: true,
       severity: 'serious',
       urgency: 'critical',
       title: 'Intimidation and Retaliatory Grading Threat',
       message: 'Complainant reports direct threats of academic penalty after raising concerns regarding unauthorized textbook sales in class.',
-      status: 'joint_docket',
-      assignedTeacher: null,
-      adminRemark: 'Gender Directorate and HoD escalated jointly to Disciplinary Committee (ASDC) & University Council.',
+      status: 'dc_hearing',
+      isGenderRelated: false,
+      assignedTeacher: 'Mr. Bekele',
+      adminRemark: 'Disciplinary Committee hearing scheduled. The teacher concerned is not told until Disciplinary Committee serves notice of the hearing.',
       teacherReply: null,
       declineReason: null,
       submittedDate: '2026-10-14',
       timeline: [
-        { time: '2026-10-14 11:20', title: 'Submitted (Sealed)', text: 'Misconduct complaint filed under Safe Harbor protection.' },
-        { time: '2026-10-14 13:00', title: 'Interim Protection Issued', text: 'Gender Directorate issued Anti-Retaliation Protective Order.' },
-        { time: '2026-10-14 14:00', title: 'Joint Referral (ASDC & Council)', text: 'Jointly referred to Disciplinary Committee for adversary hearing and Council for oversight.' }
+        { time: '2026-10-14 11:20', title: 'Submitted (Sealed)', text: 'Disciplinary complaint filed under Sealed Identity.' },
+        { time: '2026-10-14 11:21', title: 'Received by Disciplinary Committee', text: 'Routed directly to the Disciplinary Committee. The course teacher is not informed.' },
+        { time: '2026-10-16 10:00', title: 'Disciplinary Committee Hearing Scheduled', text: 'The Disciplinary Committee scheduled a hearing.' }
       ]
     },
     {
       id: 'CMP-106',
-      studentName: 'Tigist Alemu',
-      studentId: 'ugr/18901/16',
+      studentName: 'Abebe Kebede',
+      studentId: 'ugr/12345/16',
       department: 'Information Technology',
       course: 'SAD',
       category: 'Other',
@@ -188,30 +217,62 @@
       studentId: 'ugr/19220/16',
       department: 'Electrical and Computer Engineering',
       course: 'General',
-      category: 'Severe Misconduct / Harassment',
-      track: 'misconduct',
+      category: 'Sexual Harassment / Gender-Based',
+      track: 'disciplinary',
+      isGenderRelated: true,
       isIdentitySealed: true,
       severity: 'serious',
       urgency: 'critical',
       title: 'Extortion and Sexual Coercion Allegation',
       message: 'Complainant submitted documented voice notes and messages demonstrating coercion in exchange for passing grade in practical laboratory.',
       status: 'sanction_recommended',
-      assignedTeacher: null,
-      adminRemark: 'ASDC hearing completed. Statutory penalty recommended: 1-Year Suspension & Faculty Reprimand. Transmitted to Council & President.',
+      assignedTeacher: 'Mr. Bekele',
+      dcRecommendedPenalty: '1-Year Suspension & Academic Demotion',
+      adminRemark: 'Disciplinary Committee hearing completed. Recommended penalty: 1-Year Suspension & Academic Demotion. Sent to the University Council.',
       teacherReply: null,
       committeeDecision: 'Substantiated by majority vote. Formal evidence includes digital timestamps and witness confirmations.',
       declineReason: null,
       submittedDate: '2026-10-01',
       timeline: [
-        { time: '2026-10-01 16:00', title: 'Safe Harbor Intake', text: 'Gender Directorate received complaint; identity key sealed.' },
-        { time: '2026-10-02 09:00', title: 'Protective Order', text: 'Interim order issued: zero faculty contact and neutral proctor assigned.' },
-        { time: '2026-10-05 14:00', title: 'ASDC Hearing', text: 'Disciplinary Committee conducted formal inquiry and evaluated respondent defense.' },
-        { time: '2026-10-12 11:30', title: 'Sanction Recommended to President', text: 'ASDC formulated finding and submitted recommended decree to University Council & President.' }
+        { time: '2026-10-01 16:00', title: 'Received by Disciplinary Committee', text: 'Gender-related disciplinary complaint routed directly to Disciplinary Committee; identity sealed. The Gender Directorate can follow the case (read-only).' },
+        { time: '2026-10-05 14:00', title: 'Disciplinary Committee Hearing', text: 'Disciplinary Committee conducted formal inquiry and evaluated respondent defense.' },
+        { time: '2026-10-12 11:30', title: 'Disciplinary Committee Penalty Recommended to the University Council', text: 'Finding: "Substantiated". Recommended penalty: "1-Year Suspension & Academic Demotion".' }
+      ]
+    },
+    {
+      // Names the department's own Head, so the VPAA handles it in the Head's place.
+      id: 'CMP-109',
+      studentName: 'Lensa Bekele',
+      studentId: 'ugr/20511/16',
+      department: 'Information Technology',
+      course: 'FDBS',
+      category: 'Assessment & Grading',
+      track: 'academic',
+      isIdentitySealed: false,
+      severity: 'normal',
+      urgency: 'medium',
+      title: 'Lab Assessment Marks Not Recorded',
+      message: 'My lab assessment for section B was submitted on time but the mark is missing from the published results. I have the submission receipt.',
+      status: 'pending',
+      assignedTeacher: 'Dr. Gemechu',
+      handlerRole: 'president',
+      adminRemark: null,
+      teacherReply: null,
+      declineReason: null,
+      submittedDate: '2026-12-04',
+      timeline: [
+        { time: '2026-12-04 10:05', title: 'Submitted', text: 'Complaint filed under Academic Track. Teacher named by the student: Dr. Gemechu.' },
+        { time: '2026-12-04 10:06', title: 'Sent to the VPAA', text: "The teacher named is this department's Head, so the VPAA handles the complaint in the Head's place." }
       ]
     }
   ];
 
   function getComplaints() {
+    if (localStorage.getItem(STORAGE_KEYS.DATA_VERSION) !== DATA_VERSION) {
+      localStorage.removeItem(STORAGE_KEYS.COMPLAINTS);
+      localStorage.removeItem('ambo_cms_roster'); // demo course list is re-seeded with the new shape
+      localStorage.setItem(STORAGE_KEYS.DATA_VERSION, DATA_VERSION);
+    }
     const raw = localStorage.getItem(STORAGE_KEYS.COMPLAINTS);
     if (!raw) {
       localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(DEFAULT_COMPLAINTS));
@@ -233,6 +294,411 @@
     return list.find(c => c.id === id) || null;
   }
 
+  function isDisciplinary(c) {
+    return c.track === 'disciplinary' || c.severity === 'serious';
+  }
+
+  // Demo copy of src/Security/AccessPolicy.php. The real check runs on the server;
+  // this keeps the demo pages honest about who sees what.
+  function canView(user, c) {
+    if (!user || !c) return false;
+    switch (user.role) {
+      case 'student':
+        return !!user.studentId && c.studentId === user.studentId;
+      case 'teacher':
+        return !isDisciplinary(c) && TEACHER_STATUSES.includes(c.status) && c.assignedTeacher === user.name;
+      case 'hod':
+        // Nobody handles a complaint about themselves (6 Dec 2026): the HoD named in a
+        // complaint sees it only as the teacher concerned, and the VPAA handles it.
+        if (c.assignedTeacher === user.name) {
+          return !isDisciplinary(c) && TEACHER_STATUSES.includes(c.status);
+        }
+        return !isDisciplinary(c) && (c.handlerRole || 'hod') === 'hod';
+      case 'gender':
+        return isDisciplinary(c) && !!c.isGenderRelated;
+      case 'dc':
+        return isDisciplinary(c) || COMMITTEE_STATUSES.includes(c.status);
+      case 'president':
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  function getComplaintsForUser(user) {
+    return getComplaints().filter(c => canView(user, c));
+  }
+
+  // ---- System administrator and course roster (decided 5 Dec 2026) ----
+  // Mirrors src/Admin/RoleManager.php and src/Roster/*.php. The sysadmin manages
+  // accounts, roles, the semester and rosters, and never sees complaints (canView
+  // has no sysadmin case). Teachers are matched by staff ID, never by name.
+  const ADMIN_KEYS = {
+    ACCOUNTS: 'ambo_cms_accounts',
+    ROLE_REQUESTS: 'ambo_cms_role_requests',
+    ADMIN_LOG: 'ambo_cms_admin_log',
+    SEMESTER: 'ambo_cms_current_semester',
+    ROSTER: 'ambo_cms_roster'
+  };
+  const SENSITIVE_ROLES = ['dc', 'president', 'sysadmin'];
+  const ASSIGNABLE_ROLES = ['student', 'teacher', 'hod', 'gender', 'dc', 'president', 'sysadmin'];
+  const ROLE_NAMES = {
+    student: 'Student', teacher: 'Teacher', hod: 'Head of Department', gender: 'Gender Directorate',
+    dc: 'Disciplinary Committee member', president: 'President / VPAA', sysadmin: 'System administrator'
+  };
+  const SEMESTER_RE = /^(\d{4})\/(\d{2})-S[123]$/;
+  const DEFAULT_ACCOUNTS = [
+    { id: 'acc-stu-1', fullName: 'Abebe Kebede', staffId: 'ugr/12345/16', role: 'student', department: 'Information Technology', email: 'abebe.k@student.ambou.edu.et', active: true },
+    { id: 'acc-tch-1', fullName: 'Mr. Eyuel', staffId: 'FAC/4891/08', role: 'teacher', department: 'Information Technology', email: 'eyuel.t@staff.ambou.edu.et', active: true },
+    { id: 'acc-tch-2', fullName: 'Mrs. Hana', staffId: 'FAC/5000/09', role: 'teacher', department: 'Information Technology', email: 'hana.m@staff.ambou.edu.et', active: true },
+    { id: 'acc-tch-3', fullName: 'Dr. Worku', staffId: 'FAC/6000/05', role: 'teacher', department: 'Information Technology', email: 'worku.b@staff.ambou.edu.et', active: true },
+    { id: 'acc-tch-4', fullName: 'Mr. Bekele', staffId: 'FAC/7000/12', role: 'teacher', department: 'Information Technology', email: 'bekele.a@staff.ambou.edu.et', active: true },
+    { id: 'acc-hod-1', fullName: 'Dr. Gemechu', staffId: 'HOD/1022/02', role: 'hod', department: 'Information Technology', email: 'gemechu.d@staff.ambou.edu.et', active: true },
+    { id: 'acc-gen-1', fullName: 'Sister Aster', staffId: 'DIR/5512/03', role: 'gender', department: 'Gender Directorate', email: 'gender.office@ambou.edu.et', active: true },
+    { id: 'acc-asd-1', fullName: 'Dr. Daniel', staffId: 'UDC/7710/05', role: 'dc', department: 'Disciplinary Committee', email: 'discipline.chair@ambou.edu.et', active: true },
+    { id: 'acc-pre-1', fullName: 'Prof. Bayisa', staffId: 'EXEC/0001/01', role: 'president', department: 'Office of the President', email: 'president@ambou.edu.et', active: true },
+    { id: 'acc-sys-1', fullName: 'Ato Kebede (ICT)', staffId: 'ICT/0007/10', role: 'sysadmin', department: 'ICT Directorate', email: 'ict.kebede@ambou.edu.et', active: true },
+    { id: 'acc-sys-2', fullName: 'W/ro Meron (ICT)', staffId: 'ICT/0008/12', role: 'sysadmin', department: 'ICT Directorate', email: 'ict.meron@ambou.edu.et', active: true }
+  ];
+  // Seed roster for the demo, in the shape the Registrar's spreadsheet gives us.
+  const DEFAULT_ROSTER_ROWS = [
+    ['SAD', 'System Analysis & Design', 'A', 'FAC/4891/08'],
+    ['IP', 'Internet Programming', 'A', 'FAC/4891/08'],
+    ['IP', 'Internet Programming', 'B', 'FAC/5000/09'],
+    ['DSA', 'Data Structures & Algorithms', 'A', 'FAC/4891/08'],
+    ['DSA', 'Data Structures & Algorithms', 'B', 'FAC/6000/05'],
+    ['FDBS', 'Fundamentals of Database Systems', 'A', 'FAC/5000/09'],
+    ['FDBS', 'Fundamentals of Database Systems', 'B', 'HOD/1022/02'], // the HoD teaches too
+    ['OS', 'Operating Systems', 'A', 'FAC/7000/12'],
+    ['DISCRETE MATHS', 'Discrete Mathematics', 'A', 'FAC/6000/05']
+  ];
+
+  function readStore(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch (e) { return fallback; }
+  }
+  function writeStore(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
+  function newId(prefix) { return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`; }
+  function nowStamp() { return new Date().toISOString().replace('T', ' ').substring(0, 16); }
+
+  function getAccounts() {
+    let list = readStore(ADMIN_KEYS.ACCOUNTS, null);
+    if (!list) { list = DEFAULT_ACCOUNTS.map(a => ({ ...a })); writeStore(ADMIN_KEYS.ACCOUNTS, list); }
+    return list;
+  }
+  function findAccountByStaffId(staffId) {
+    const want = String(staffId || '').trim().toLowerCase();
+    return getAccounts().find(a => a.staffId.toLowerCase() === want) || null;
+  }
+  function getCurrentSemester() { return readStore(ADMIN_KEYS.SEMESTER, '2026/27-S1'); }
+  function assertSemester(sem) {
+    const m = SEMESTER_RE.exec(String(sem || '').trim());
+    if (!m) throw new Error('Write the semester as academic year and term, e.g. 2026/27-S1.');
+    if (Number(m[2]) !== (Number(m[1]) + 1) % 100) throw new Error('The academic year looks wrong. It should be like 2026/27.');
+  }
+
+  function adminLog(action, target, details) {
+    const actor = getCurrentUser() || {};
+    const log = readStore(ADMIN_KEYS.ADMIN_LOG, []);
+    log.unshift({ at: nowStamp(), actor: actor.name || 'system', actorRole: actor.role || 'system', action, target, details: details || '' });
+    writeStore(ADMIN_KEYS.ADMIN_LOG, log.slice(0, 300));
+  }
+  function getAdminLog() { return readStore(ADMIN_KEYS.ADMIN_LOG, []); }
+
+  function requireRole(roles, message) {
+    const u = getCurrentUser();
+    if (!u || !roles.includes(u.role)) throw new Error(message || 'You are not allowed to do this.');
+    return u;
+  }
+  function requireSysadmin() { return requireRole(['sysadmin'], 'Only a system administrator can do this.'); }
+  function saveAccount(updated) {
+    writeStore(ADMIN_KEYS.ACCOUNTS, getAccounts().map(a => (a.id === updated.id ? updated : a)));
+  }
+  function assertNotLastSysadmin(accountId) {
+    const others = getAccounts().filter(a => a.role === 'sysadmin' && a.active && a.id !== accountId);
+    if (others.length < 1) throw new Error('This is the last active system administrator. Appoint another one first.');
+  }
+
+  function adminCreateAccount(data) {
+    requireSysadmin();
+    const fullName = String(data.fullName || '').trim();
+    const staffId = String(data.staffId || '').trim();
+    const email = String(data.email || '').trim();
+    const role = normalizeRole(String(data.role || ''));
+    const department = String(data.department || '').trim();
+    if (!fullName) throw new Error("Enter the person's full name.");
+    if (!staffId) throw new Error('Enter the staff or student ID.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address. The invitation is sent there.');
+    if (!ASSIGNABLE_ROLES.includes(role)) throw new Error('Choose a valid role.');
+    if (SENSITIVE_ROLES.includes(role)) throw new Error('Create the account with another role first, then request this role. A second system administrator must approve it.');
+    if (!department) throw new Error('Enter the department.');
+    if (findAccountByStaffId(staffId)) throw new Error('An account with this ID already exists.');
+    const account = { id: newId('acc'), fullName, staffId, role, department, email, active: true };
+    writeStore(ADMIN_KEYS.ACCOUNTS, [...getAccounts(), account]);
+    adminLog('Account created', `${fullName} (${staffId})`, `Role: ${ROLE_NAMES[role]}. Invitation sent to ${email}.`);
+    return account;
+  }
+
+  function adminChangeRole(accountId, newRole, reason) {
+    const me = requireSysadmin();
+    newRole = normalizeRole(newRole);
+    reason = String(reason || '').trim();
+    const target = getAccounts().find(a => a.id === accountId);
+    if (!target) throw new Error('Account not found.');
+    if (target.staffId === me.staffId) throw new Error('You cannot change your own role. Ask another system administrator.');
+    if (!ASSIGNABLE_ROLES.includes(newRole)) throw new Error('Choose a valid role.');
+    if (target.role === newRole) throw new Error('This account already has that role.');
+    if (!reason) throw new Error('Give a reason for the change (e.g. the appointment letter).');
+    if (target.role === 'sysadmin') assertNotLastSysadmin(target.id);
+
+    if (SENSITIVE_ROLES.includes(newRole)) {
+      const reqs = readStore(ADMIN_KEYS.ROLE_REQUESTS, []);
+      if (reqs.some(r => r.targetId === target.id && r.status === 'pending')) throw new Error('This account already has a role change waiting for approval.');
+      reqs.push({ id: newId('req'), targetId: target.id, targetName: target.fullName, targetStaffId: target.staffId,
+        fromRole: target.role, toRole: newRole, reason, status: 'pending', requestedBy: me.staffId, requestedByName: me.name, requestedAt: nowStamp() });
+      writeStore(ADMIN_KEYS.ROLE_REQUESTS, reqs);
+      adminLog('Role change requested', `${target.fullName} (${target.staffId})`, `${ROLE_NAMES[target.role]} → ${ROLE_NAMES[newRole]}. Reason: ${reason}. Waiting for a second administrator.`);
+      return { status: 'pending' };
+    }
+    const from = target.role;
+    saveAccount({ ...target, role: newRole });
+    adminLog('Role changed', `${target.fullName} (${target.staffId})`, `${ROLE_NAMES[from]} → ${ROLE_NAMES[newRole]}. Reason: ${reason}`);
+    return { status: 'applied' };
+  }
+
+  function getPendingRoleRequests() {
+    requireSysadmin();
+    return readStore(ADMIN_KEYS.ROLE_REQUESTS, []).filter(r => r.status === 'pending');
+  }
+
+  function adminDecideRequest(requestId, approve, note) {
+    const me = requireSysadmin();
+    const reqs = readStore(ADMIN_KEYS.ROLE_REQUESTS, []);
+    const req = reqs.find(r => r.id === requestId);
+    if (!req || req.status !== 'pending') throw new Error('This request is no longer waiting for a decision.');
+    if (req.requestedBy === me.staffId) throw new Error('A different system administrator must approve this. You made the request.');
+    if (req.targetStaffId === me.staffId) throw new Error('You cannot decide a request about your own account.');
+    const target = getAccounts().find(a => a.id === req.targetId);
+    const stale = !target || target.role !== req.fromRole;
+    req.status = approve && !stale ? 'approved' : 'rejected';
+    req.decidedBy = me.staffId;
+    req.decidedAt = nowStamp();
+    writeStore(ADMIN_KEYS.ROLE_REQUESTS, reqs);
+    if (req.status === 'approved') {
+      saveAccount({ ...target, role: req.toRole });
+      adminLog('Role change approved', `${req.targetName} (${req.targetStaffId})`, `${ROLE_NAMES[req.fromRole]} → ${ROLE_NAMES[req.toRole]}. Requested by ${req.requestedByName}, approved by ${me.name}.`);
+    } else {
+      adminLog('Role change rejected', `${req.targetName} (${req.targetStaffId})`, stale ? "The account's role changed since the request was made." : (note || 'No note.'));
+      if (approve && stale) throw new Error("The account's role changed since this request was made, so it was rejected. Make a new request if it is still needed.");
+    }
+    return req;
+  }
+
+  function adminSetActive(accountId, active, reason) {
+    const me = requireSysadmin();
+    const target = getAccounts().find(a => a.id === accountId);
+    if (!target) throw new Error('Account not found.');
+    if (target.staffId === me.staffId) throw new Error('You cannot deactivate your own account.');
+    if (!String(reason || '').trim()) throw new Error('Give a reason (e.g. left the university).');
+    if (!active && target.role === 'sysadmin') assertNotLastSysadmin(target.id);
+    saveAccount({ ...target, active: !!active });
+    adminLog(active ? 'Account reactivated' : 'Account deactivated', `${target.fullName} (${target.staffId})`, String(reason).trim());
+    return target;
+  }
+
+  function setCurrentSemester(sem) {
+    requireSysadmin();
+    sem = String(sem || '').trim();
+    assertSemester(sem);
+    const old = getCurrentSemester();
+    writeStore(ADMIN_KEYS.SEMESTER, sem);
+    adminLog('Current semester changed', 'Setting', `${old} → ${sem}`);
+  }
+
+  // Roster ---------------------------------------------------------------
+  function getRosterAll() {
+    let list = readStore(ADMIN_KEYS.ROSTER, null);
+    if (!list) {
+      list = DEFAULT_ROSTER_ROWS.map(([code, name, section, staffId]) => {
+        const t = findAccountByStaffId(staffId);
+        return { id: newId('off'), department: 'Information Technology', semester: '2026/27-S1', courseCode: code, courseName: name,
+          section, teacherId: t.id, teacherStaffId: t.staffId, source: 'import' };
+      });
+      writeStore(ADMIN_KEYS.ROSTER, list);
+    }
+    return list;
+  }
+  function assertCanManageRoster(department) {
+    const u = requireRole(['hod', 'sysadmin'], 'Only a Head of Department or system administrator can manage the course list.');
+    if (u.role === 'hod' && String(u.department || '').toLowerCase() !== String(department || '').toLowerCase()) {
+      throw new Error("You can only manage your own department's course list.");
+    }
+    return u;
+  }
+  function withTeacher(entry) {
+    const t = getAccounts().find(a => a.id === entry.teacherId) || {};
+    return { ...entry, teacherName: t.fullName || '(unknown)', teacherActive: !!t.active };
+  }
+  function getRoster(department, semester) {
+    assertCanManageRoster(department);
+    assertSemester(semester);
+    return getRosterAll().filter(e => e.department === department && e.semester === semester).map(withTeacher)
+      .sort((a, b) => (a.courseCode + a.section + a.teacherName).localeCompare(b.courseCode + b.section + b.teacherName));
+  }
+
+  // Names a student may choose for a course this semester (active teachers only).
+  function getTeachersForCourse(course, department) {
+    const sem = getCurrentSemester();
+    const dept = department || 'Information Technology';
+    const code = String(course || '').trim().toUpperCase();
+    const names = getRosterAll()
+      .filter(e => e.department === dept && e.semester === sem && e.courseCode.toUpperCase() === code)
+      .map(withTeacher).filter(e => e.teacherActive).map(e => e.teacherName);
+    return [...new Set(names)].sort();
+  }
+
+  function validateRosterRow(rec) {
+    const out = {
+      courseCode: String(rec.courseCode || '').trim().toUpperCase(),
+      courseName: String(rec.courseName || '').trim().slice(0, 160),
+      section: String(rec.section || '').trim().toUpperCase() || 'A',
+      teacherStaffId: String(rec.teacherStaffId || '').trim(),
+      teacherId: null, teacherName: '', error: null, warning: null
+    };
+    if (!out.courseCode) { out.error = 'Course code is empty.'; return out; }
+    if (out.courseCode.length > 20 || !/^[\p{L}\p{N} .\/-]+$/u.test(out.courseCode)) { out.error = `Course code "${out.courseCode}" is not valid (letters, numbers, spaces, . / - only; up to 20).`; return out; }
+    if (out.section.length > 10) { out.error = 'Section is longer than 10 characters.'; return out; }
+    if (!out.teacherStaffId) { out.error = 'Staff ID is empty. Teachers are matched by staff ID, not by name.'; return out; }
+    const t = findAccountByStaffId(out.teacherStaffId);
+    if (!t) { out.error = `No account has staff ID ${out.teacherStaffId}. Ask ICT to create it first.`; return out; }
+    // Heads of Department teach too; a complaint about the department's own HoD goes to the VPAA.
+    if (!['teacher', 'hod'].includes(t.role)) { out.error = `${t.fullName} (${out.teacherStaffId}) is not a teaching account.`; return out; }
+    if (!t.active) { out.error = `${t.fullName} (${out.teacherStaffId}) has been deactivated.`; return out; }
+    out.teacherId = t.id;
+    out.teacherName = t.fullName;
+    out.teacherStaffId = t.staffId;
+    const given = String(rec.teacherName || '').trim().replace(/\s+/g, ' ');
+    if (given && given.toLowerCase() !== t.fullName.toLowerCase()) {
+      out.warning = `The file says "${given}" but staff ID ${t.staffId} belongs to ${t.fullName}. The staff ID is used.`;
+    }
+    return out;
+  }
+
+  // Minimal CSV reader for what Excel saves: BOM, comma or semicolon, quoted fields.
+  function parseCsv(text) {
+    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
+    const firstLine = text.split(/\r?\n/, 1)[0] || '';
+    const delim = (firstLine.split(';').length > firstLine.split(',').length) ? ';' : ',';
+    const rows = [];
+    let row = [], field = '', inQuotes = false, line = 1, rowLine = 1;
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      if (inQuotes) {
+        if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
+        else if (ch === '"') inQuotes = false;
+        else { if (ch === '\n') line++; field += ch; }
+      } else if (ch === '"') inQuotes = true;
+      else if (ch === delim) { row.push(field); field = ''; }
+      else if (ch === '\n' || ch === '\r') {
+        if (ch === '\r' && text[i + 1] === '\n') i++;
+        row.push(field); rows.push({ line: rowLine, cells: row }); row = []; field = ''; line++; rowLine = line;
+      } else field += ch;
+    }
+    if (field !== '' || row.length) { row.push(field); rows.push({ line: rowLine, cells: row }); }
+    return rows;
+  }
+
+  const ROSTER_HEADERS = {
+    courseCode: ['course code', 'code', 'course no', 'course number', 'course'],
+    courseName: ['course name', 'course title', 'title'],
+    section: ['section', 'sec', 'section name'],
+    teacherStaffId: ['teacher staff id', 'staff id', 'teacher id', 'instructor id', 'employee id'],
+    teacherName: ['teacher name', 'teacher', 'instructor', 'instructor name']
+  };
+
+  function previewRosterCsv(department, semester, text) {
+    assertCanManageRoster(department);
+    assertSemester(semester);
+    const errors = [], warnings = [], rows = [];
+    if (!String(text || '').trim()) errors.push({ line: 0, message: 'The file is empty.' });
+    else if (text.length > 1048576) errors.push({ line: 0, message: 'The file is larger than 1 MB. Split it by department.' });
+    else {
+      const all = parseCsv(text);
+      const header = (all.shift() || { cells: [] }).cells;
+      const cols = {};
+      header.forEach((h, i) => {
+        const norm = String(h).replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+        Object.entries(ROSTER_HEADERS).forEach(([field, aliases]) => {
+          if (aliases.includes(norm) && cols[field] === undefined) cols[field] = i;
+        });
+      });
+      const missing = ['courseCode', 'teacherStaffId'].filter(f => cols[f] === undefined);
+      if (missing.length) {
+        errors.push({ line: 1, message: `The first row must have column headings. Missing: ${missing.map(m => (m === 'courseCode' ? 'Course code' : 'Staff ID')).join(', ')}.` });
+      } else {
+        const seen = {};
+        all.forEach(({ line, cells }) => {
+          if (!cells.join('').trim()) return;
+          if (rows.length + errors.length >= 2000) return;
+          const rec = {};
+          Object.keys(ROSTER_HEADERS).forEach(f => { rec[f] = cols[f] === undefined ? '' : (cells[cols[f]] || ''); });
+          const v = validateRosterRow(rec);
+          if (v.error) { errors.push({ line, message: v.error }); return; }
+          const key = `${v.courseCode}|${v.section}|${v.teacherId}`;
+          if (seen[key]) { warnings.push({ line, message: `Same as line ${seen[key]}; listed once.` }); return; }
+          seen[key] = line;
+          if (v.warning) warnings.push({ line, message: v.warning });
+          rows.push({ line, ...v });
+        });
+      }
+    }
+    const replaces = getRosterAll().filter(e => e.department === department && e.semester === semester).length;
+    return { department, semester, rows, errors, warnings, replaces };
+  }
+
+  function commitRosterCsv(department, semester, text) {
+    const pv = previewRosterCsv(department, semester, text); // checked again, never trusted from the screen
+    if (pv.errors.length) throw new Error(`The file still has ${pv.errors.length} problem(s). Fix them and upload it again; nothing was imported.`);
+    const kept = getRosterAll().filter(e => !(e.department === department && e.semester === semester));
+    const added = pv.rows.map(r => ({ id: newId('off'), department, semester, courseCode: r.courseCode, courseName: r.courseName,
+      section: r.section, teacherId: r.teacherId, teacherStaffId: r.teacherStaffId, source: 'import' }));
+    writeStore(ADMIN_KEYS.ROSTER, [...kept, ...added]);
+    adminLog('Course list imported', `${department}, ${semester}`, `${added.length} entries imported; ${pv.replaces} replaced.`);
+    return { imported: added.length, replaced: pv.replaces };
+  }
+
+  function addRosterEntry(department, semester, data) {
+    assertCanManageRoster(department);
+    assertSemester(semester);
+    const v = validateRosterRow(data);
+    if (v.error) throw new Error(v.error);
+    const list = getRosterAll();
+    if (list.some(e => e.department === department && e.semester === semester && e.courseCode === v.courseCode && e.section === v.section && e.teacherId === v.teacherId)) {
+      throw new Error('This teacher is already listed for that course and section.');
+    }
+    const entry = { id: newId('off'), department, semester, courseCode: v.courseCode, courseName: v.courseName, section: v.section,
+      teacherId: v.teacherId, teacherStaffId: v.teacherStaffId, source: 'manual' };
+    writeStore(ADMIN_KEYS.ROSTER, [...list, entry]);
+    adminLog('Course entry added', `${department}, ${semester}`, `${v.courseCode} section ${v.section}: ${v.teacherName} (${v.teacherStaffId})`);
+    return entry;
+  }
+
+  function removeRosterEntry(entryId) {
+    const list = getRosterAll();
+    const entry = list.find(e => e.id === entryId);
+    if (!entry) throw new Error('That course entry was not found.');
+    assertCanManageRoster(entry.department);
+    writeStore(ADMIN_KEYS.ROSTER, list.filter(e => e.id !== entryId));
+    const t = withTeacher(entry);
+    adminLog('Course entry removed', `${entry.department}, ${entry.semester}`, `${entry.courseCode} section ${entry.section}: ${t.teacherName} (${entry.teacherStaffId})`);
+  }
+
+  function canWithdraw(user, c) {
+    return !!user && user.role === 'student' && canView(user, c) && c.track === 'academic' && !FINAL_STATUSES.includes(c.status) && c.status !== 'flagged_investigation';
+  }
+
   function addComplaint(data) {
     const list = getComplaints();
     const nextNumber = 100 + list.length + 1;
@@ -241,32 +707,37 @@
     const dateStr = now.toISOString().split('T')[0];
     const timeStr = now.toISOString().replace('T', ' ').substring(0, 16);
 
-    const isMisconduct = data.track === 'misconduct' || data.severity === 'serious' || data.category === 'Severe Misconduct / Harassment';
-    const track = isMisconduct ? 'misconduct' : 'academic';
+    const isMisconduct = data.track === 'disciplinary' || data.severity === 'serious' || MISCONDUCT_CATEGORIES.includes(data.category);
+    const isGenderRelated = isMisconduct && (!!data.isGenderRelated || data.category === GENDER_CATEGORY);
+    const teacherName = (data.teacherName || '').trim().slice(0, 120) || null;
+    const track = isMisconduct ? 'disciplinary' : 'academic';
     const isIdentitySealed = !!(data.isIdentitySealed || data.isAnonymous);
-    const initialStatus = 'pending';
+    // Disciplinary complaints go straight to Disciplinary Committee (decided 2 Dec 2026).
+    const initialStatus = track === 'disciplinary' ? 'dc_intake' : 'pending';
 
     const timeline = [
       {
         time: timeStr,
         title: isIdentitySealed ? 'Complaint Submitted (Sealed Identity)' : 'Complaint Submitted',
-        text: isIdentitySealed
-          ? `Complaint registered under Senate Sealed Identity protection. Complainant details masked from faculty.`
-          : `Complaint registered by ${data.studentName || 'student'}.`
+        text: (isIdentitySealed
+          ? `Submitted with a sealed identity. The teacher will not see who sent it.`
+          : `Complaint registered by ${data.studentName || 'student'}.`)
+          + (teacherName ? ` Teacher named by the student: ${teacherName}.` : '')
       }
     ];
 
-    if (track === 'misconduct') {
+    if (track === 'disciplinary') {
       timeline.push({
         time: timeStr,
-        title: 'Safe Harbor Intake (Gender Directorate)',
-        text: 'Routed to Gender Directorate Safe Harbor for preliminary verification and anti-retaliation review.'
+        title: 'Received by Disciplinary Committee',
+        text: 'Routed directly to the Disciplinary Committee. The course teacher is not informed.'
+          + (isGenderRelated ? ' Marked gender-related: the Gender Directorate can follow the case (read-only).' : '')
       });
     } else {
       timeline.push({
         time: timeStr,
         title: 'Pending Department Review',
-        text: 'Awaiting triage and assignment by Department Head Dr. Gemechu.'
+        text: 'Awaiting triage by Department Head Dr. Gemechu.'
       });
     }
 
@@ -278,15 +749,18 @@
       course: data.course || 'General',
       category: data.category || 'Assessment & Grading',
       track: track,
+      isGenderRelated: isGenderRelated,
       isIdentitySealed: isIdentitySealed,
       isAnonymous: isIdentitySealed,
-      severity: data.severity || (track === 'misconduct' ? 'serious' : 'normal'),
-      urgency: data.urgency || (track === 'misconduct' ? 'critical' : 'medium'),
+      severity: data.severity || (track === 'disciplinary' ? 'serious' : 'normal'),
+      urgency: data.urgency || (track === 'disciplinary' ? 'critical' : 'medium'),
       title: data.title || 'Untitled Complaint',
       message: data.message || '',
       status: initialStatus,
-      assignedTeacher: null,
-      adminRemark: track === 'misconduct' ? 'Safe Harbor Intake: Queued for Gender Directorate protective triage.' : null,
+      assignedTeacher: teacherName,
+      // A complaint about this department's own HoD is handled by the VPAA instead.
+      handlerRole: handlerFor(teacherName, data.department || 'Information Technology'),
+      adminRemark: track === 'disciplinary' ? 'Received directly by the Disciplinary Committee.' : null,
       teacherReply: null,
       teacherAttachment: null,
       declineReason: null,
@@ -326,8 +800,16 @@
     if (updates.teacherAttachment !== undefined) item.teacherAttachment = updates.teacherAttachment;
     if (updates.declineReason !== undefined) item.declineReason = updates.declineReason;
     if (updates.declineReasonType !== undefined) item.declineReasonType = updates.declineReasonType;
+    if (updates.falseWarning !== undefined) item.falseWarning = updates.falseWarning;
+    if (updates.handlerRole !== undefined) item.handlerRole = updates.handlerRole;
+    if (updates.remandCount !== undefined) item.remandCount = updates.remandCount;
+    if (updates.remandReason !== undefined) item.remandReason = updates.remandReason;
+    if (updates.hearingDate !== undefined) item.hearingDate = updates.hearingDate;
     if (updates.committeeDecision !== undefined) item.committeeDecision = updates.committeeDecision;
     if (updates.presidentialDecree !== undefined) item.presidentialDecree = updates.presidentialDecree;
+    if (updates.dcRecommendedPenalty !== undefined) item.dcRecommendedPenalty = updates.dcRecommendedPenalty;
+    if (updates.council !== undefined) item.council = updates.council;
+    if (updates.finalPenalty !== undefined) item.finalPenalty = updates.finalPenalty;
     if (updates.academicDetermination !== undefined) item.academicDetermination = updates.academicDetermination;
     if (updates.incidentDate !== undefined) item.incidentDate = updates.incidentDate;
     if (updates.attachmentName !== undefined) item.attachmentName = updates.attachmentName;
@@ -347,16 +829,31 @@
 
   // --- ACTOR SPECIFIC WORKFLOW ACTIONS ---
 
-  // 1. Department Head: Assign Teacher (with Blind Review if sealed)
+  // 1. Department Head: confirm (or correct) the teacher the student named and send the case on
   function assignTeacher(id, teacherName, isBlindReview, remark) {
+    const existing = getComplaintById(id);
+    if (!existing || isDisciplinary(existing)) {
+      throw new Error('Disciplinary cases are never sent to a teacher.');
+    }
+    teacherName = (teacherName || existing.assignedTeacher || '').trim();
+    if (!teacherName) {
+      throw new Error('Name the teacher concerned before sending the case on.');
+    }
+    const corrected = teacherName !== (existing.assignedTeacher || '');
     const blindNotice = isBlindReview ? ' [Blind Review Protocol Active: Student details redacted]' : '';
+    const handlerRole = handlerFor(teacherName, existing.department);
+    const handoff = handlerRole !== (existing.handlerRole || 'hod')
+      ? (handlerRole === 'president' ? " The teacher named is this department's Head, so the VPAA now handles the complaint." : ' The Head of Department handles the complaint again.')
+      : '';
+    const who = (getCurrentUser() || {}).role === 'president' ? 'The VPAA' : 'Department Head';
     return updateComplaintStatus(id, {
       status: 'assigned',
       assignedTeacher: teacherName,
+      handlerRole,
       adminRemark: (remark || 'Assigned to course teacher for academic review.') + blindNotice,
       timelineEvent: {
         title: isBlindReview ? 'Assigned for Blind Remarking' : 'Assigned to Instructor',
-        text: `Department Head assigned complaint to ${teacherName}.${isBlindReview ? ' Exam paper redacted for blind evaluation.' : ''}`
+        text: `${corrected ? `${who} corrected the teacher concerned to ${teacherName}` : `${who} confirmed ${teacherName} as the teacher concerned`} and sent the case on.${isBlindReview ? ' Exam paper redacted for blind evaluation.' : ''}${handoff}`
       }
     });
   }
@@ -409,55 +906,204 @@
     });
   }
 
-  // 6. Gender Directorate / HoD: Joint Referral to Disciplinary Committee (ASDC) & University Council
-  function jointReferralToASDCandCouncil(id, dossierSummary) {
+  // 6. Gender Directorate / HoD: Joint Referral to Disciplinary Committee & University Council
+  function jointReferralToDCandCouncil(id, dossierSummary, isGenderRelated) {
+    // HoD refers a case to Disciplinary Committee. The Council only sees it after Disciplinary Committee sends its recommendation.
+    const item = getComplaintById(id);
+    if (item) {
+      const list = getComplaints();
+      const idx = list.findIndex(c => c.id === id);
+      list[idx].isGenderRelated = !!isGenderRelated;
+      saveComplaints(list);
+    }
     return updateComplaintStatus(id, {
-      status: 'joint_docket',
+      status: 'dc_intake',
       severity: 'serious',
-      track: 'misconduct',
-      adminRemark: `Joint Referral to ASDC & Council: ${dossierSummary}`,
+      track: 'disciplinary',
+      adminRemark: `Referred to the Disciplinary Committee: ${dossierSummary}`,
       timelineEvent: {
-        title: 'Joint Referral (ASDC & Council)',
-        text: `Dossier jointly submitted to Disciplinary Committee (ASDC) for evidentiary trial hearing and to University Council for executive oversight.`
+        title: 'Referred to Disciplinary Committee',
+        text: 'Department Head referred the case to the Disciplinary Committee. The course teacher no longer has access.'
       }
     });
   }
 
-  // 7. Disciplinary Committee (ASDC): Formulate Statutory Sanction Recommendation
-  function submitAsdcRecommendation(id, hearingData) {
+  // 6b. Disciplinary Committee: schedule a hearing (new disciplinary case, or a complaint the HoD flagged as possibly false)
+  // The hearing date becomes the case's deadline (after a send-back the Committee has 48 hours to set it).
+  function scheduleHearing(id, hearingDate) {
+    const when = String(hearingDate || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(when) || isNaN(Date.parse(when))) throw new Error('Write the hearing date as YYYY-MM-DD.');
+    if (when < new Date().toISOString().split('T')[0]) throw new Error('The hearing date cannot be in the past.');
+    const again = (getComplaintById(id) || {}).status === 'dc_hearing';
+    return updateComplaintStatus(id, {
+      status: 'dc_hearing',
+      hearingDate: when,
+      adminRemark: `Disciplinary Committee hearing scheduled for ${when}.`,
+      timelineEvent: {
+        title: again ? 'New Hearing Date Set' : 'Disciplinary Committee Hearing Scheduled',
+        text: `The Disciplinary Committee scheduled a hearing for ${when}. The case is due by the end of that day.`
+      }
+    });
+  }
+
+  // 6c. Disciplinary Committee: this is really an academic matter, send it to the HoD
+  function returnToHod(id, reason) {
+    return updateComplaintStatus(id, {
+      status: 'pending',
+      track: 'academic',
+      severity: 'normal',
+      adminRemark: `Returned to the Department Head by Disciplinary Committee: ${reason}`,
+      timelineEvent: {
+        title: 'Returned to Department Head',
+        text: `The Disciplinary Committee found this is an academic matter and returned it to the Department Head. Reason: "${reason}"`
+      }
+    });
+  }
+
+  // 7. Disciplinary Committee: Formulate Statutory Sanction Recommendation
+  function submitDcRecommendation(id, hearingData) {
     const hearingDate = hearingData.hearingDate || new Date().toISOString().split('T')[0];
     return updateComplaintStatus(id, {
       status: 'sanction_recommended',
       committeeDecision: hearingData.decisionText || hearingData.findings,
-      adminRemark: `ASDC Hearing Completed: Recommendation (${hearingData.actionRecommended}) transmitted to University Council & President.`,
+      dcRecommendedPenalty: hearingData.actionRecommended,
+      adminRemark: `Disciplinary Committee Hearing Completed: Recommendation (${hearingData.actionRecommended}) sent to the University Council.`,
       timelineEvent: {
-        title: 'Statutory Sanction Recommended to President',
-        text: `Hearing concluded on ${hearingDate}. Finding: "${hearingData.findingRuling || 'Substantiated'}". Recommended Statutory Penalty: "${hearingData.actionRecommended}". Transmitted for Presidential Decree.`
+        title: 'Disciplinary Committee Penalty Recommended to the University Council',
+        text: `Hearing concluded on ${hearingDate}. Finding: "${hearingData.findingRuling || 'Substantiated'}". Recommended penalty: "${hearingData.actionRecommended}".`
       }
     });
+  }
+
+  // 7b. Office of the President: record the University Council's resolution.
+  // The Council has no login; its signed minutes are the record (decided 5 Dec 2026).
+  // Mirrors src/Workflow/CouncilResolution.php.
+  const COUNCIL_DECISIONS = ['kept', 'increased', 'decreased'];
+
+  function validateCouncilResolution(complaint, data, today) {
+    const dcPenalty = (complaint.dcRecommendedPenalty || '').trim();
+    if (!dcPenalty) throw new Error('Disciplinary Committee has not recorded a recommended penalty for this case.');
+    const todayStr = today || new Date().toISOString().split('T')[0];
+    const date = (data.meetingDate || '').trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error('Enter the Council meeting date.');
+    if (date > todayStr) throw new Error('The Council meeting date cannot be in the future.');
+    const ref = (data.resolutionRef || '').trim();
+    if (!ref || ref.length > 60) throw new Error('Enter the resolution or minute number from the Council minutes.');
+    if (!COUNCIL_DECISIONS.includes(data.decision)) throw new Error('Choose what the Council decided: kept, increased or decreased.');
+    const reason = (data.reason || '').trim();
+    let finalPenalty = dcPenalty;
+    if (data.decision !== 'kept') {
+      finalPenalty = (data.finalPenalty || '').trim();
+      if (!finalPenalty || finalPenalty.length > 200) throw new Error('Enter the penalty the Council decided.');
+      if (finalPenalty.toLowerCase() === dcPenalty.toLowerCase()) throw new Error('That is the penalty Disciplinary Committee recommended. Choose "Kept" instead.');
+      if (!reason) throw new Error("Give the Council's reason for changing the penalty, as written in the minutes.");
+    }
+    if (!(data.minutesFileName || '').trim()) throw new Error('Upload the signed Council minutes.');
+    return { meetingDate: date, resolutionRef: ref, decision: data.decision, dcPenalty, finalPenalty, reason: reason || null, minutesFileName: data.minutesFileName.trim() };
+  }
+
+  function recordCouncilResolution(id, data) {
+    const complaint = getComplaintById(id);
+    if (!complaint || complaint.status !== 'sanction_recommended') {
+      throw new Error('A Council resolution can only be recorded after Disciplinary Committee has recommended a penalty.');
+    }
+    const c = validateCouncilResolution(complaint, data);
+    const title = c.decision === 'increased' ? 'University Council Increased the Penalty'
+      : c.decision === 'decreased' ? 'University Council Decreased the Penalty'
+      : 'University Council Kept the Disciplinary Committee Penalty';
+    const change = c.decision === 'kept'
+      ? `The Council kept the Disciplinary Committee's penalty: "${c.finalPenalty}".`
+      : `Disciplinary Committee recommended "${c.dcPenalty}"; the Council ${c.decision} it to "${c.finalPenalty}". Reason: "${c.reason}".`;
+    return updateComplaintStatus(id, {
+      status: 'council_decided',
+      council: c,
+      adminRemark: `University Council ${c.decision} the penalty: ${c.finalPenalty}. Awaiting the President's endorsement.`,
+      timelineEvent: {
+        title,
+        text: `Resolution ${c.resolutionRef} (meeting of ${c.meetingDate}). ${change} Recorded by the Office of the President from the signed minutes (${c.minutesFileName}).`
+      }
+    });
+  }
+
+  // The teacher a disciplinary case names is told the final decision, and nothing else.
+  function getTeacherNotices(teacherName) {
+    let all = [];
+    try { all = JSON.parse(localStorage.getItem(STORAGE_KEYS.TEACHER_NOTICES) || '[]'); } catch (e) { all = []; }
+    return teacherName ? all.filter(n => n.teacher === teacherName) : all;
+  }
+
+  function notifyTeacherOfDecision(complaint, finalPenalty) {
+    if (!complaint.assignedTeacher) return null;
+    const all = getTeacherNotices();
+    const notice = {
+      teacher: complaint.assignedTeacher,
+      caseId: complaint.id,
+      decision: finalPenalty,
+      councilRef: complaint.council ? complaint.council.resolutionRef : null,
+      issuedOn: new Date().toISOString().split('T')[0]
+    };
+    all.unshift(notice);
+    localStorage.setItem(STORAGE_KEYS.TEACHER_NOTICES, JSON.stringify(all));
+    return notice;
   }
 
   // 8. University President: Promulgate Final Executive Sanction Decree
+  // The President endorses the Council's final penalty. After an appeal the President may set a new one.
   function promulgatePresidentialDecree(id, decreeData) {
-    return updateComplaintStatus(id, {
+    const complaint = getComplaintById(id);
+    if (!complaint) return null;
+    let finalPenalty = complaint.council ? complaint.council.finalPenalty : '';
+    if (complaint.status === 'president_review' && decreeData.appealPenalty) finalPenalty = decreeData.appealPenalty.trim();
+    if (!['council_decided', 'president_review'].includes(complaint.status) || !finalPenalty) {
+      throw new Error("Record the University Council's decision before the decree.");
+    }
+    const note = (decreeData.decreeText || '').trim();
+    const ref = complaint.council ? complaint.council.resolutionRef : '';
+    const updated = updateComplaintStatus(id, {
       status: 'resolved',
-      presidentialDecree: decreeData.decreeText,
-      adminRemark: `Presidential Decree Promulgated: ${decreeData.decreeSummary}`,
+      finalPenalty,
+      presidentialDecree: finalPenalty + (note ? ` — ${note}` : ''),
+      adminRemark: `Presidential Decree Promulgated: ${finalPenalty}`,
       timelineEvent: {
-        title: 'Presidential Sanction Decree Promulgated',
-        text: `University President Prof. Bayisa promulgated official Executive Decree: "${decreeData.decreeSummary}". 7-day appellate window opened.`
+        title: 'Presidential Decree Promulgated',
+        text: `The President endorsed the final penalty: "${finalPenalty}"${ref ? ` (University Council resolution ${ref})` : ''}. The teacher concerned has been notified of the decision. 7-day appeal window opened.`
       }
     });
+    if (isDisciplinary(updated)) notifyTeacherOfDecision(updated, finalPenalty);
+    return updated;
   }
 
-  // 9. University President: Remand to ASDC for Re-Hearing
-  function remandToASDC(id, remandReason) {
+  // 9. University President: Remand to Disciplinary Committee for Re-Hearing
+  // Why the President sends a case back (mirrors ComplaintStateMachine::REMAND_REASONS).
+  const REMAND_REASONS = {
+    not_heard: 'Someone was not heard (the teacher or a key witness)',
+    evidence_missed: 'Evidence that was submitted was not considered',
+    new_evidence: 'New evidence came up after the hearing',
+    penalty_mismatch: 'The penalty does not match the findings',
+    procedure_breach: 'A rule of procedure was not followed (e.g. a conflict of interest)',
+    other: 'Other'
+  };
+
+  // reason = { code, text }: a reason from the list, or 'other' with the President's own words.
+  function remandToDC(id, reason) {
+    const code = reason && reason.code;
+    const note = String((reason && reason.text) || '').trim();
+    if (!REMAND_REASONS[code]) throw new Error('Choose why the case is sent back.');
+    if (code === 'other' && note.length < 20) throw new Error('Write the reason in at least 20 characters.');
+    const remandReason = code === 'other' ? note : REMAND_REASONS[code] + (note ? `. ${note}` : '');
+    const c = getComplaintById(id);
+    // The President receives the case only once the University Council has decided.
+    if (!c || c.status !== 'council_decided') throw new Error('A case can be sent back only after the University Council has decided.');
     return updateComplaintStatus(id, {
-      status: 'asdc_hearing',
-      adminRemark: `Remanded to ASDC by President: "${remandReason}"`,
+      remandCount: (c.remandCount || 0) + 1,
+      status: 'dc_hearing',
+      council: null, // a new hearing means a new recommendation for the Council
+      remandReason: { code, text: note || null },
+      hearingDate: null,
+      adminRemark: `Sent back to the Disciplinary Committee by the President: "${remandReason}"`,
       timelineEvent: {
-        title: 'Case Remanded by President',
-        text: `President ordered procedural review: case remanded back to Disciplinary Committee for re-examination. Reason: "${remandReason}"`
+        title: 'Sent Back for a New Hearing',
+        text: `The President sent the case back to the Disciplinary Committee for a new hearing. Reason: "${remandReason}". The Committee has 48 hours to set the new hearing date.`
       }
     });
   }
@@ -479,20 +1125,80 @@
   }
 
   function escalateComplaint(id, reason) {
-    return jointReferralToASDCandCouncil(id, reason);
+    return jointReferralToDCandCouncil(id, reason);
   }
 
   function submitCommitteeDecision(id, decisionData) {
-    return submitAsdcRecommendation(id, decisionData);
+    return submitDcRecommendation(id, decisionData);
   }
 
-  function declineComplaint(id, reason) {
+  // Who handles an academic complaint: the HoD, or the VPAA when it names this department's HoD.
+  function handlerFor(teacherName, department) {
+    const t = getAccounts().find(a => a.fullName === teacherName);
+    return t && t.role === 'hod' && t.department === department ? 'president' : 'hod';
+  }
+  function actorTitle() {
+    const u = getCurrentUser() || {};
+    return u.role === 'president' ? 'the VPAA' : u.role === 'dc' ? 'the Disciplinary Committee' : 'the Head of Department';
+  }
+  const MIN_FACTS = 30;
+  function requireFacts(facts) {
+    facts = String(facts || '').trim();
+    if (facts.length < MIN_FACTS) throw new Error(`State the facts the decision is based on (at least ${MIN_FACTS} characters). The student reads them.`);
+    return facts;
+  }
+
+  // "Not upheld": the complaint fails but was made in good faith. No warning. Facts are required.
+  function declineComplaint(id, facts, type) {
+    facts = requireFacts(facts);
     return updateComplaintStatus(id, {
       status: 'declined',
-      declineReason: reason,
+      declineReason: facts,
+      declineReasonType: type || 'not_upheld',
       timelineEvent: {
-        title: 'Declined by Administrator',
-        text: `Complaint declined as out-of-scope. Reason: "${reason}"`
+        title: `Declined by ${actorTitle()}`,
+        text: `Facts: ${facts}`
+      }
+    });
+  }
+
+  // "False complaint": the student knew it was untrue. Needs facts and proof from staff; gives a warning
+  // that counts only after the 7-day appeal to the VPAA, and stops counting after one academic year.
+  function markFalseComplaint(id, facts) {
+    const c = getComplaintById(id);
+    if (!c || isDisciplinary(c)) throw new Error('A disciplinary complaint is decided by the Disciplinary Committee.');
+    facts = requireFacts(facts);
+    if (!c.teacherAttachment) throw new Error('Attach the proof first (for example the original exam paper). Ask the teacher to add it to their response.');
+    const issued = new Date();
+    return updateComplaintStatus(id, {
+      status: 'declined',
+      declineReason: facts,
+      declineReasonType: 'false_complaint',
+      falseWarning: { status: 'pending_appeal', issuedOn: issued.toISOString().split('T')[0],
+        appealBy: new Date(issued.getTime() + 7 * 86400000).toISOString().split('T')[0], proof: c.teacherAttachment },
+      timelineEvent: {
+        title: 'Found to Be a False Complaint',
+        text: `Facts: ${facts} Proof attached: ${c.teacherAttachment}. The student has been given a warning and may appeal to the VPAA within 7 days.`
+      }
+    });
+  }
+
+  // Student: withdraw an academic complaint before it closes. Never on the disciplinary track.
+  function withdrawComplaint(id, reason) {
+    const c = getComplaintById(id);
+    const user = getCurrentUser();
+    if (!canWithdraw(user, c)) {
+      throw new Error(c && isDisciplinary(c)
+        ? 'Disciplinary complaints cannot be withdrawn.'
+        : 'This complaint can no longer be withdrawn.');
+    }
+    const why = (reason || '').trim();
+    return updateComplaintStatus(id, {
+      status: 'withdrawn',
+      adminRemark: `Withdrawn by the student${why ? `: "${why}"` : '.'}`,
+      timelineEvent: {
+        title: 'Withdrawn by Student',
+        text: why ? `The student withdrew the complaint. Reason: "${why}"` : 'The student withdrew the complaint.'
       }
     });
   }
@@ -512,7 +1218,8 @@
     if (updates.category) item.category = updates.category;
     if (updates.severity) item.severity = updates.severity;
     if (updates.urgency) item.urgency = updates.urgency;
-    if (updates.track) item.track = updates.track;
+    // The track is fixed at filing; an edit never moves a case between tracks.
+    if (updates.teacherName !== undefined) item.assignedTeacher = (updates.teacherName || '').trim() || null;
     if (updates.incidentDate) item.incidentDate = updates.incidentDate;
     if (updates.attachmentName !== undefined) item.attachmentName = updates.attachmentName;
     if (updates.isIdentitySealed !== undefined) {
@@ -536,43 +1243,60 @@
     if (userRole === 'student') {
       if (status === 'needs_confirmation' || status === 'assigned') return 'in_progress';
       if (status === 'remark_panel') return 'in_progress';
-      if (status === 'joint_docket' || status === 'asdc_hearing' || status === 'gender_triaged') return 'escalated';
-      if (status === 'sanction_recommended' || status === 'president_review') return 'escalated';
+      if (status === 'dc_intake' || status === 'joint_docket' || status === 'dc_hearing' || status === 'gender_triaged') return 'escalated';
+      if (status === 'sanction_recommended' || status === 'council_decided' || status === 'president_review') return 'escalated';
       if (status === 'academic_appeal') return 'in_progress';
     }
     return status;
   }
 
-  function getStatusLabel(status, userRole) {
-    if (userRole === 'student') {
-      if (status === 'needs_confirmation' || status === 'assigned') return 'In Review';
-      if (status === 'remark_panel') return 'Neutral Panel Review';
-      if (status === 'joint_docket' || status === 'asdc_hearing') return 'Under Statutory Inquiry';
-      if (status === 'gender_triaged') return 'Safe Harbor Investigation';
-      if (status === 'sanction_recommended' || status === 'president_review') return 'Executive Review';
-      if (status === 'academic_appeal') return 'Academic Affairs Review';
+  // What people see. Internal status keys never change; only these words do (decided 6 Dec 2026).
+  // Students see what is happening to their complaint; staff see what needs doing.
+  const STATUS_LABELS = {
+    student: {
+      pending: 'Received', assigned: 'With your teacher', in_progress: 'With your teacher',
+      needs_confirmation: 'Being reviewed by the Head of Department', remark_panel: 'Being re-marked by a panel',
+      dc_intake: 'Received by the Disciplinary Committee', joint_docket: 'With the Disciplinary Committee',
+      dc_hearing: 'Hearing in progress', escalated: 'With the Disciplinary Committee', committee_review: 'With the Disciplinary Committee',
+      flagged_investigation: 'With the Disciplinary Committee', gender_triaged: 'With the Disciplinary Committee',
+      sanction_recommended: 'With the University Council', council_decided: "Awaiting the President's decision",
+      academic_appeal: 'Appeal with the VPAA', president_review: 'Appeal with the President',
+      resolved: 'Decided', declined: 'Not taken forward', withdrawn: 'Withdrawn by you'
+    },
+    staff: {
+      pending: 'New, needs triage', assigned: 'Teacher reviewing', in_progress: 'Teacher reviewing',
+      needs_confirmation: 'Teacher responded, needs decision', remark_panel: 'Panel re-marking',
+      dc_intake: 'New case', joint_docket: 'New case', dc_hearing: 'Hearing', escalated: 'Hearing', committee_review: 'Hearing',
+      flagged_investigation: 'Flagged as possibly false', gender_triaged: 'New case',
+      sanction_recommended: 'Awaiting Council decision', council_decided: 'Awaiting decree',
+      academic_appeal: 'Appeal with the VPAA', president_review: 'Appeal with the President',
+      resolved: 'Closed', declined: 'Declined', withdrawn: 'Withdrawn'
     }
-    if (status === 'needs_confirmation') return 'Needs HoD Confirmation';
-    if (status === 'assigned') return 'Assigned to Faculty';
-    if (status === 'in_progress') return 'In Progress';
-    if (status === 'remark_panel') return 'Neutral Remark Panel';
-    if (status === 'gender_triaged') return 'Safe Harbor Protection Active';
-    if (status === 'joint_docket') return 'Joint Council & ASDC Docket';
-    if (status === 'asdc_hearing') return 'ASDC Adversary Hearing';
-    if (status === 'sanction_recommended') return 'Sanction Recommended to President';
-    if (status === 'academic_appeal') return 'Under VPAA Academic Appeal';
-    if (status === 'president_review') return 'Presidential Appellate Review';
-    if (status === 'flagged_investigation') return 'Flagged for Committee Investigation';
-    if (status === 'declined') return 'Declined';
-    if (status === 'resolved') return 'Resolved & Closed';
-    return status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  };
+
+  function getStatusLabel(status, userRole) {
+    const set = userRole === 'student' ? STATUS_LABELS.student : STATUS_LABELS.staff;
+    return set[status] || status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+  }
+
+  // Role keys were renamed: admin -> hod (5 Dec 2026); committee -> asdc -> dc (6 Dec 2026,
+  // the Disciplinary Committee now handles staff and students).
+  // Old names are still accepted (a browser may hold a saved session) but never stored.
+  const LEGACY_ROLES = { admin: 'hod', committee: 'dc', asdc: 'dc' };
+  function normalizeRole(role) {
+    return LEGACY_ROLES[role] || role;
   }
 
   function getCurrentUser() {
     const raw = localStorage.getItem(STORAGE_KEYS.USER);
     if (!raw) return null;
     try {
-      return JSON.parse(raw);
+      const user = JSON.parse(raw);
+      if (user && LEGACY_ROLES[user.role]) {
+        user.role = normalizeRole(user.role);
+        localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+      }
+      return user;
     } catch (e) {
       return null;
     }
@@ -720,9 +1444,9 @@
 
     const isStudent = active.role === 'student';
     const isTeacher = active.role === 'teacher';
-    const isAdmin = active.role === 'admin' || active.role === 'hod';
+    const isAdmin = active.role === 'hod';
     const isGender = active.role === 'gender';
-    const isCommittee = active.role === 'committee' || active.role === 'asdc';
+    const isCommittee = active.role === 'dc';
     const isPresident = active.role === 'president';
 
     let roleName = 'Undergraduate Student';
@@ -744,17 +1468,17 @@
       deptLabel = 'Academic Department';
       deptName = active.department || 'Department of Information Technology';
     } else if (isGender) {
-      roleName = 'Director of Gender & Safe Harbor';
+      roleName = 'Gender Directorate (read-only)';
       idLabel = 'Directorate ID';
       idVal = active.staffId || 'DIR/5512/03';
-      deptLabel = 'Safe Harbor Mandate';
-      deptName = 'University Gender Directorate & Anti-Harassment Office';
+      deptLabel = 'Access';
+      deptName = 'Reads gender-related disciplinary cases; Disciplinary Committee decides them';
     } else if (isCommittee) {
-      roleName = 'Disciplinary Committee Chair (ASDC)';
+      roleName = 'Disciplinary Committee Chair ';
       idLabel = 'Committee ID';
       idVal = active.staffId || 'UDC/7710/05';
       deptLabel = 'Statutory Authority';
-      deptName = 'Academic Staff Disciplinary Committee (ASDC)';
+      deptName = 'Disciplinary Committee';
     } else if (isPresident) {
       roleName = 'University President & Executive';
       idLabel = 'Executive ID';
@@ -798,14 +1522,14 @@
         </div>
         <div class="popover-notif-box">
           <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">
-            Alerts: Telegram, Brevo Email &amp; SMS
+            Alerts by Telegram, email and SMS
           </div>
           <div style="display:flex;gap:6px;align-items:center;">
             <input type="tel" id="popoverPhoneInput" placeholder="+2519XXXXXXXX" value="${active.phone_e164 || ''}" style="flex:1;padding:6px 8px;font-size:0.8rem;border-radius:6px;border:1px solid var(--border-color);">
             <button type="button" id="popoverSavePhoneBtn" class="btn btn-secondary btn-sm" style="padding:6px 10px;font-size:0.76rem;">Save</button>
           </div>
           <button type="button" id="popoverConnectTgBtn" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;font-size:0.8rem;">
-            Connect @AmboCMSBot (Telegram)
+            Connect Telegram
           </button>
         </div>
       </div>
@@ -923,34 +1647,42 @@
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
         <li><a class="nav-link ${currentPage === 'teacher_dashboard.html' ? 'active' : ''}" href="teacher_dashboard.html">Faculty Dashboard</a></li>
       `;
-    } else if (user.role === 'admin' || user.role === 'hod') {
+    } else if (user.role === 'hod') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'admin_dashboard.html' && !window.location.search.includes('view=gender') ? 'active' : ''}" href="admin_dashboard.html">Department Head (HoD)</a></li>
+        <li><a class="nav-link ${currentPage === 'admin_dashboard.html' ? 'active' : ''}" href="admin_dashboard.html">Department Head (HoD)</a></li>
         <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">All Complaints</a></li>
+        <li><a class="nav-link ${currentPage === 'roster.html' ? 'active' : ''}" href="roster.html">Course List</a></li>
       `;
     } else if (user.role === 'gender') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'admin_dashboard.html' && window.location.search.includes('view=gender') ? 'active' : ''}" href="admin_dashboard.html?view=gender">Gender Safe Harbor</a></li>
-        <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">All Complaints</a></li>
+        <li><a class="nav-link ${currentPage === 'admin_dashboard.html' ? 'active' : ''}" href="admin_dashboard.html">Gender-Related Cases</a></li>
       `;
-    } else if (user.role === 'committee' || user.role === 'asdc') {
+    } else if (user.role === 'dc') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'committee_dashboard.html' && !window.location.search.includes('view=executive') ? 'active' : ''}" href="committee_dashboard.html">ASDC Hearing Docket</a></li>
+        <li><a class="nav-link ${currentPage === 'committee_dashboard.html' && !window.location.search.includes('view=executive') ? 'active' : ''}" href="committee_dashboard.html">Conduct Cases</a></li>
+      `;
+    } else if (user.role === 'sysadmin') {
+      // The system administrator has no complaint pages at all.
+      linksHtml += `
+        <li><a class="nav-link ${currentPage === 'sysadmin_dashboard.html' ? 'active' : ''}" href="sysadmin_dashboard.html">Accounts &amp; Roles</a></li>
+        <li><a class="nav-link ${currentPage === 'roster.html' ? 'active' : ''}" href="roster.html">Course Lists</a></li>
       `;
     } else if (user.role === 'president') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'committee_dashboard.html' && window.location.search.includes('view=executive') ? 'active' : ''}" href="committee_dashboard.html?view=executive">Executive Decrees & Appeals</a></li>
+        <li><a class="nav-link ${currentPage === 'committee_dashboard.html' && window.location.search.includes('view=executive') ? 'active' : ''}" href="committee_dashboard.html?view=executive">My Cases</a></li>
         <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">All Complaints</a></li>
       `;
     }
 
-    navLinksContainer.innerHTML = linksHtml + `
+    // The public tracker is for students and visitors following a complaint with its code.
+    // Staff open case files from their dashboards, so they don't get the link.
+    navLinksContainer.innerHTML = linksHtml + (user && user.role !== 'student' ? '' : `
       <li><a class="nav-link ${currentPage === 'track_complaint.html' ? 'active' : ''}" href="track_complaint.html">Track Case</a></li>
-    `;
+    `);
 
     if (userBadgeContainer) {
       if (user && currentPage !== 'login.html') {
@@ -967,13 +1699,14 @@
 
         userBadgeContainer.innerHTML = `
           ${profilePillHtml}
-          <select id="quickDemoSwitch" class="nav-user-select" title="Active Account & Role (Click to switch demo role)">
+          <select id="quickDemoSwitch" class="nav-user-select" title="Demo only: switch role">
             <option value="student" ${user.role === 'student' ? 'selected' : ''}>Abebe (Student)</option>
             <option value="teacher" ${user.role === 'teacher' ? 'selected' : ''}>Mr. Eyuel (Teacher)</option>
-            <option value="admin" ${user.role === 'admin' || user.role === 'hod' ? 'selected' : ''}>Dr. Gemechu (HoD)</option>
+            <option value="hod" ${user.role === 'hod' ? 'selected' : ''}>Dr. Gemechu (HoD)</option>
             <option value="gender" ${user.role === 'gender' ? 'selected' : ''}>Sister Aster (Gender Directorate)</option>
-            <option value="committee" ${user.role === 'committee' || user.role === 'asdc' ? 'selected' : ''}>Dr. Daniel (ASDC Chair)</option>
+            <option value="dc" ${user.role === 'dc' ? 'selected' : ''}>Dr. Daniel (Disciplinary Committee Chair)</option>
             <option value="president" ${user.role === 'president' ? 'selected' : ''}>Prof. Bayisa (President / VPAA)</option>
+            <option value="sysadmin" ${user.role === 'sysadmin' ? 'selected' : ''}>Ato Kebede (System Administrator)</option>
           </select>
           <button class="nav-logout-btn" id="logoutBtn" title="Log out">Logout</button>
         `;
@@ -986,10 +1719,11 @@
             <option value="" disabled selected>Select Demo Role ▾</option>
             <option value="student">Abebe (Student)</option>
             <option value="teacher">Mr. Eyuel (Teacher)</option>
-            <option value="admin">Dr. Gemechu (Department Head)</option>
+            <option value="hod">Dr. Gemechu (Department Head)</option>
             <option value="gender">Sister Aster (Gender Directorate)</option>
-            <option value="committee">Dr. Daniel (ASDC Chair)</option>
+            <option value="dc">Dr. Daniel (Disciplinary Committee Chair)</option>
             <option value="president">Prof. Bayisa (President / VPAA)</option>
+            <option value="sysadmin">Ato Kebede (System Administrator)</option>
           </select>
           <a class="nav-login-btn ${currentPage === 'login.html' ? 'active' : ''}" href="login.html">Sign In</a>
         `;
@@ -1023,10 +1757,10 @@
       department: 'Information Technology',
       courses: ['SAD', 'IP', 'DSA']
     },
-    admin: {
+    hod: {
       id: 3,
       name: 'Dr. Gemechu',
-      role: 'admin',
+      role: 'hod',
       title: 'Department Head',
       email: 'gemechu.d@staff.ambo.edu.et',
       staffId: 'HOD/1022/02',
@@ -1036,19 +1770,38 @@
       id: 4,
       name: 'Sister Aster',
       role: 'gender',
-      title: 'Director of Gender & Safe Harbor',
+      title: 'Gender Directorate',
       email: 'gender.office@ambo.edu.et',
       staffId: 'DIR/5512/03',
-      department: 'Gender Directorate & Safe Harbor'
+      department: 'Gender Directorate'
     },
-    committee: {
+    dc: {
       id: 5,
       name: 'Dr. Daniel',
-      role: 'committee',
-      title: 'Chair, Disciplinary Committee (ASDC)',
-      email: 'asdc.chair@ambo.edu.et',
+      role: 'dc',
+      title: 'Chair, Disciplinary Committee',
+      email: 'discipline.chair@ambo.edu.et',
       staffId: 'UDC/7710/05',
-      jurisdiction: 'Academic Staff Disciplinary Committee (ASDC)'
+      jurisdiction: 'Disciplinary Committee'
+    },
+    sysadmin: {
+      id: 7,
+      name: 'Ato Kebede (ICT)',
+      role: 'sysadmin',
+      title: 'System Administrator, ICT Directorate',
+      email: 'ict.kebede@ambou.edu.et',
+      staffId: 'ICT/0007/10',
+      department: 'ICT Directorate'
+    },
+    // A second administrator, so the demo can show the two-person approval.
+    sysadmin2: {
+      id: 8,
+      name: 'W/ro Meron (ICT)',
+      role: 'sysadmin',
+      title: 'System Administrator, ICT Directorate',
+      email: 'ict.meron@ambou.edu.et',
+      staffId: 'ICT/0008/12',
+      department: 'ICT Directorate'
     },
     president: {
       id: 6,
@@ -1062,16 +1815,18 @@
   };
 
   function switchDemoRole(role) {
+    role = normalizeRole(role);
     if (!DEMO_USERS[role]) return;
     setCurrentUser(DEMO_USERS[role]);
     showToast(`Switched to demo role: ${DEMO_USERS[role].name} (${role.toUpperCase()})`, 'success', 2000);
     setTimeout(() => {
       if (role === 'student') window.location.href = 'student_dashboard.html';
       else if (role === 'teacher') window.location.href = 'teacher_dashboard.html';
-      else if (role === 'admin') window.location.href = 'admin_dashboard.html';
-      else if (role === 'gender') window.location.href = 'admin_dashboard.html?view=gender';
-      else if (role === 'committee') window.location.href = 'committee_dashboard.html';
+      else if (role === 'hod') window.location.href = 'admin_dashboard.html';
+      else if (role === 'gender') window.location.href = 'admin_dashboard.html';
+      else if (role === 'dc') window.location.href = 'committee_dashboard.html';
       else if (role === 'president') window.location.href = 'committee_dashboard.html?view=executive';
+      else if (role === 'sysadmin' || role === 'sysadmin2') window.location.href = 'sysadmin_dashboard.html';
     }, 280);
   }
 
@@ -1262,12 +2017,13 @@
   }
 
   function buildTrackingStages(track, status) {
-    const isMisc = track === 'misconduct';
+    const isMisc = track === 'disciplinary';
     const stages = isMisc
       ? [
-          { key: 'intake', label: 'Safe Harbor Intake' },
-          { key: 'protection', label: 'Gender Directorate Review' },
-          { key: 'asdc', label: 'ASDC & Council Hearing' },
+          { key: 'intake', label: 'Received by Disciplinary Committee' },
+          { key: 'hearing', label: 'Disciplinary Committee Hearing' },
+          { key: 'recommendation', label: 'Disciplinary Committee Recommendation' },
+          { key: 'council', label: 'Council Decision' },
           { key: 'decree', label: 'Presidential Decree' }
         ]
       : [
@@ -1279,18 +2035,19 @@
 
     let stepIdx = 0;
     if (isMisc) {
-      if (status === 'gender_triaged') stepIdx = 1;
-      else if (['joint_docket', 'asdc_hearing', 'escalated', 'committee_review', 'sanction_recommended'].includes(status)) stepIdx = 2;
-      else if (['resolved', 'president_review', 'declined'].includes(status)) stepIdx = 3;
+      if (['dc_hearing', 'escalated', 'committee_review'].includes(status)) stepIdx = 1;
+      else if (status === 'sanction_recommended') stepIdx = 2;
+      else if (status === 'council_decided') stepIdx = 3;
+      else if (['resolved', 'president_review', 'declined'].includes(status)) stepIdx = 4;
     } else {
       if (status === 'assigned') stepIdx = 1;
       else if (['in_progress', 'needs_confirmation', 'remark_panel', 'academic_appeal'].includes(status)) stepIdx = 2;
-      else if (['resolved', 'declined'].includes(status)) stepIdx = 3;
+      else if (['resolved', 'declined', 'withdrawn'].includes(status)) stepIdx = 3;
     }
 
     return stages.map((s, idx) => ({
       ...s,
-      state: idx < stepIdx ? 'completed' : idx === stepIdx ? ((status === 'resolved' || status === 'declined') ? 'completed' : 'current') : 'pending'
+      state: idx < stepIdx ? 'completed' : idx === stepIdx ? (['resolved', 'declined', 'withdrawn'].includes(status) ? 'completed' : 'current') : 'pending'
     }));
   }
 
@@ -1317,12 +2074,17 @@
       return { ok: true, source: 'api', tracking: apiRes.tracking };
     }
 
+    // Demo fallback: without the server there is no PIN to check, so only a
+    // signed-in person allowed to see the case gets an answer. Same message
+    // either way, so it never confirms which reference numbers exist.
+    const notRecognised = 'That reference number and PIN do not match a complaint. Check both and try again.';
     const local = getComplaintById(id);
-    if (!local) {
-      return { ok: false, error: apiRes.error || `No complaint found for ${id}.` };
+    const viewer = getCurrentUser();
+    if (!local || !viewer || !canView(viewer, local)) {
+      return { ok: false, error: apiRes.error || notRecognised };
     }
 
-    const track = local.track || (local.severity === 'serious' ? 'misconduct' : 'academic');
+    const track = local.track || (local.severity === 'serious' ? 'disciplinary' : 'academic');
     return {
       ok: true,
       source: 'local',
@@ -1340,8 +2102,7 @@
         appeal_deadline_at: local.appealDeadlineAt || null,
         audit_chain_valid: true,
         stages: buildTrackingStages(track, local.status),
-        timeline: local.timeline || [],
-        notifications: []
+        timeline: local.timeline || []
       }
     };
   }
@@ -1367,15 +2128,49 @@
     endorseGradeToRegistrar,
     escalateToAcademicAffairs,
     issueAntiRetaliationOrder,
-    jointReferralToASDCandCouncil,
-    submitAsdcRecommendation,
+    jointReferralToDCandCouncil,
+    submitDcRecommendation,
+    recordCouncilResolution,
+    validateCouncilResolution,
+    getTeacherNotices,
     promulgatePresidentialDecree,
-    remandToASDC,
+    remandToDC,
+    REMAND_REASONS,
+    scheduleHearing,
+    returnToHod,
     file7DayAppeal,
     escalateComplaint,
     submitCommitteeDecision,
     declineComplaint,
+    markFalseComplaint,
+    handlerFor,
+    withdrawComplaint,
     editComplaint,
+    canView,
+    canWithdraw,
+    isDisciplinary,
+    getComplaintsForUser,
+    getTeachersForCourse,
+    getAccounts,
+    adminCreateAccount,
+    adminChangeRole,
+    adminDecideRequest,
+    adminSetActive,
+    getPendingRoleRequests,
+    getAdminLog,
+    getCurrentSemester,
+    setCurrentSemester,
+    getRoster,
+    previewRosterCsv,
+    commitRosterCsv,
+    addRosterEntry,
+    removeRosterEntry,
+    ROLE_NAMES,
+    ASSIGNABLE_ROLES,
+    SENSITIVE_ROLES,
+    COURSE_TEACHERS,
+    ALL_TEACHERS,
+    GENDER_CATEGORY,
     getDisplayStatus,
     getStatusLabel,
     buildTrackingStages,
@@ -1393,6 +2188,48 @@
     DEMO_USERS,
     DEFAULT_COMPLAINTS
   };
+
+
+  // Which roles may open which page (prototype only; the server checks every action
+  // again). Anyone else is sent to their own home page, so no one sees buttons for
+  // a job that isn't theirs.
+  const PAGE_ROLES = {
+    'student_dashboard.html': ['student'],
+    'my_complaints.html': ['student'],
+    'submit_complaint.html': ['student'],
+    'teacher_dashboard.html': ['teacher', 'hod'],
+    'teacher_respond.html': ['teacher', 'hod'],
+    'admin_dashboard.html': ['hod', 'gender'],
+    'admin_all_complaints.html': ['hod', 'president'],
+    'admin_assign.html': ['hod', 'president'],
+    'admin_confirm.html': ['hod', 'president'],
+    'admin_escalate.html': ['hod', 'president'],
+    'committee_dashboard.html': ['dc', 'president'],
+    'committee_decision.html': ['dc'],
+    'committee_complaint_details.html': ['dc'],
+    'council_resolution.html': ['president'],
+    'roster.html': ['hod', 'sysadmin'],
+    'sysadmin_dashboard.html': ['sysadmin'],
+  };
+  const HOME_PAGES = {
+    student: 'student_dashboard.html', teacher: 'teacher_dashboard.html', hod: 'admin_dashboard.html',
+    gender: 'admin_dashboard.html', dc: 'committee_dashboard.html', president: 'committee_dashboard.html',
+    sysadmin: 'sysadmin_dashboard.html',
+  };
+  function guardPage() {
+    const page = window.location.pathname.split('/').pop() || 'index.html';
+    const allowed = PAGE_ROLES[page];
+    if (!allowed) return true;
+    const user = getCurrentUser();
+    if (!user) {
+      window.location.replace('login.html');
+      return false;
+    }
+    if (allowed.includes(user.role)) return true;
+    window.location.replace(HOME_PAGES[user.role] || 'login.html');
+    return false;
+  }
+  guardPage();
 
   document.addEventListener('DOMContentLoaded', () => {
     initTheme();

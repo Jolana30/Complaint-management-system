@@ -1,105 +1,97 @@
-# Ambo University CMS — Team Architecture & Workflow Guide
-> **Purpose**: A quick, unified reference for the entire dev team so everyone understands the user roles, system rules, and the two complaint lifecycles.
+# Ambo University CMS — Team Workflow Guide
+
+> A quick reference for the whole team: who does what, how a complaint moves, and the rules the code enforces. Updated 6 Dec 2026.
 
 ---
 
-## 1. Quick Summary: How the System Works in 30 Seconds
+## 1. The system in 30 seconds
 
-1. **Two Different Tracks**:
-   * **Academic Track** (Grades, tests, attendance) $\rightarrow$ Handled by the **Teacher** and **Department Head (HoD)**.
-   * **Misconduct Track** (Harassment, threats, bribery) $\rightarrow$ Handled by **Gender Directorate**, **Disciplinary Committee (ASDC)**, and the **President**.
-2. **The Identity Sealing Rule**:
-   * Students **must log in** (so random internet trolls cannot submit fake reports).
-   * But students can turn on **"Sealed Identity"** so the accused teacher **never sees their name or ID**, preventing grading retaliation.
-3. **The Authority Rule**:
-   * Department Heads can only give warnings or convenes grade remark panels.
-   * **Only the University President** has the legal power to suspend, fine, or dismiss staff.
+1. **Two tracks, chosen by the complaint's category.**
+   * **Academic** (grades, exams, attendance): the **Head of Department (HoD)** triages, the **teacher** named by the student re-checks it, the HoD decides. Appeals go to the **VPAA**.
+   * **Disciplinary** (harassment, bribery, threats): goes **straight to the Disciplinary Committee**. The teacher is never shown the case. The Committee recommends a penalty, the **University Council** keeps, increases or decreases it, and the **President** endorses it in a decree.
+2. **Students always log in**, but can **seal their identity** so the teacher never sees their name.
+3. **Nobody handles a complaint about themselves.** A complaint naming the department's own HoD is handled by the **VPAA** instead.
+4. **Only the President** can suspend, fine or dismiss staff, by decree.
 
 ---
 
-## 2. Diagram 1: Who Does What (The 6 Roles)
-
-```mermaid
-flowchart TD
-    Student["👤 Student (Abebe)\n• Files complaints (Academic / Misconduct)\n• Can seal identity (Blind Review)\n• 7-day statutory right to appeal"]
-    
-    HoD["🏛️ Department Head (Dr. Gemechu)\n• Reviews academic complaints\n• Assigns instructor (Blind if sealed)\n• Convenes 3-member neutral remark panel\n• Signs off grade amendments to Registrar"]
-    Teacher["👨‍🏫 Teacher (Mr. Eyuel)\n• Re-checks exam papers & criteria\n• Proposes grade fix (requires HoD sign-off)\n• Submits written defense\n• CANNOT see sealed student ID"]
-    
-    Gender["⚖️ Gender Directorate (Sister Aster)\n• Safe harbor intake for misconduct\n• Issues interim anti-retaliation orders\n• Coordinates joint dossier with Council & ASDC"]
-    ASDC["📜 Disciplinary Committee (Dr. Daniel)\n• Sole trial authority: conducts hearings\n• Examines respondent written defense & witnesses\n• Recommends statutory sanctions"]
-    Council["🏛️ University Council\n• Institutional policy oversight\n• Jointly informed from Day 1\n• Deliberates ASDC sanction findings"]
-    
-    VPAA["📘 Academic Affairs (VPAA / Dean)\n• Adjudicates 7-day academic appeals\n• Resolves departmental grade deadlocks\n• Directs Registrar transcript updates"]
-    President["🎓 University President (Prof. Bayisa)\n• Promulgates binding Sanction Decrees\n• Can remand flawed cases to ASDC\n• Adjudicates 7-day misconduct appeals"]
-
-    Student -->|"Academic / Exam Issue"| HoD
-    Student -->|"Misconduct / Harassment"| Gender
-    
-    HoD <-->|"Assign review & propose fix"| Teacher
-    HoD -->|"Serious ethics breach"| Gender
-    
-    Gender -->|"Joint Dossier (Day 1)"| ASDC
-    Gender -->|"Joint Dossier (Day 1)"| Council
-    
-    ASDC -->|"Statutory Findings & Recommendation"| Council
-    Council -->|"Formal Endorsement"| President
-    President -->|"Final Executive Sanction Decree"| Student
-    
-    Student -.->|"7-day academic appeal"| VPAA
-    Student -.->|"7-day misconduct appeal"| President
-    Teacher -.->|"7-day academic impasse appeal"| VPAA
-    Teacher -.->|"7-day sanction decree appeal"| President
-```
-
----
-
-## 3. Diagram 2: The Two Complaint Lifecycles
+## 2. How a complaint moves
 
 ```mermaid
 flowchart LR
-    subgraph TrackA["PATH 1: Academic Issues (Grades, Attendance, Tests)"]
+    subgraph A["Academic"]
         direction TB
-        A1["1. Student Submits Issue\n(Open or Sealed Identity 🔒)"] --> A2["2. Dept Head Reviews\nAssigns Course Teacher (Blind)"]
-        A2 --> A3["3. Teacher Reviews\nExamines exam paper & criteria"]
-        A3 --> A4{"HoD Decision"}
-        A4 -->|"Grade Corrected"| A5["4. HoD Signs Off\nRegistrar updates grade ✅"]
-        A4 -->|"Still Disputed"| A6["Convene 3-Member\nNeutral Remark Panel"]
-        A6 --> A5
-        A5 --> A7["5. 7-Day Appeal Window\nTo Academic Affairs (VPAA) 📘"]
+        A1["Student files<br/>names the teacher"] --> A2{"Names the<br/>department's HoD?"}
+        A2 -->|no| A3["HoD triages"]
+        A2 -->|yes| A3v["VPAA triages<br/>in the HoD's place"]
+        A3 --> A4["Teacher re-checks"]
+        A3v --> A4
+        A4 --> A5{"Decision"}
+        A5 -->|upheld| A6["Grade corrected<br/>Registrar told"]
+        A5 -->|"not upheld<br/>(facts stated)"| A7["Declined, no warning"]
+        A5 -->|"false complaint<br/>(facts + proof)"| A8["Declined + warning"]
+        A6 & A7 & A8 --> A9["7 days to appeal<br/>to the VPAA"]
     end
-
-    subgraph TrackB["PATH 2: Serious Misconduct (Harassment, Extortion, Intimidation)"]
+    subgraph D["Disciplinary"]
         direction TB
-        B1["1. Student Submits Issue\n(Safe Harbor / Sealed 🔒)"] --> B2["2. Gender Directorate Safe Harbor\nIssues Anti-Retaliation Order"]
-        B2 --> B3["3. Joint Referral (Day 1)\nASDC Hearing + Council Oversight"]
-        B3 --> B4["4. ASDC Adversary Hearing\nHears defense & recommends sanction"]
-        B4 --> B5["5. President Promulgates Decree\n(Fine, Suspension, or Dismissal ⚖️)"]
-        B5 --> B6["6. 7-Day Appeal Window\nPresidential Appellate Panel"]
+        D1["Student files"] --> D2["Disciplinary Committee<br/>hearing"]
+        D2 --> D3["Committee recommends<br/>a penalty"]
+        D3 --> D4["University Council:<br/>keep / increase / decrease<br/>(recorded by the President's office)"]
+        D4 --> D5["President receives the Council's decision<br/>and issues the decree;<br/>teacher told the decision only"]
+        D5 --> D6["7 days to appeal<br/>to the President"]
+        D4 -.->|"President sends back<br/>(reason from a list or own words;<br/>48 h to set the new hearing date)"| D2
     end
 ```
 
 ---
 
-## 4. Role Responsibility Cheat Sheet (For Frontend & Backend Devs)
+## 3. Who does what
 
-| Role | Primary Dashboard | What They CAN Do | What They CANNOT Do |
+| Role (key) | Main page | Can | Cannot |
 | :--- | :--- | :--- | :--- |
-| **Student** | `student_dashboard.html` | • Submit complaint (Academic vs Misconduct)<br>• Turn on identity sealing (Blind review)<br>• Track real-time progress & SLA<br>• File 7-day appeal to VPAA / President | • Cannot file anonymously without login<br>• Cannot edit after review starts |
-| **Teacher** | `teacher_dashboard.html` | • View assigned course complaints<br>• Review exam scripts & marking keys<br>• Propose grade fix to HoD<br>• Request 3-member neutral remark panel | • **Cannot see student name/ID if sealed**<br>• Cannot close complaints on their own<br>• Cannot alter official marks without HoD |
-| **Dept Head (HoD)** | `admin_dashboard.html` | • Assign teachers (Blind remarking if sealed)<br>• Convene 3-member neutral remark panels<br>• Endorse grade fixes to Registrar<br>• Refer misconduct to Gender & ASDC | • Cannot dismiss faculty or fine salary<br>• Cannot adjudicate sexual harassment (must refer) |
-| **Gender Director** | `admin_dashboard.html?view=gender` | • Receives sealed student complaints<br>• Issues anti-retaliation protective orders<br>• Joint referral to ASDC & Council | • Does not alter academic course grades |
-| **ASDC Chair** | `committee_dashboard.html` | • Sole trial body: conducts inquiry hearings<br>• Records minutes & evaluates evidence<br>• Recommends statutory sanctions to President | • Cannot issue final punishment on its own (must submit recommendation) |
-| **President & VPAA**| `committee_dashboard.html?view=executive` | • VPAA: Adjudicates 7-day academic appeals<br>• President: Promulgates Sanction Decrees<br>• Remands flawed cases back to ASDC | • President does not triage routine grade complaints |
+| **Student** (`student`) | `student_dashboard.html` | File a complaint and name the teacher; seal identity; track it; withdraw an academic complaint; appeal within 7 days | File without logging in; withdraw a disciplinary complaint |
+| **Teacher** (`teacher`) | `teacher_dashboard.html` | See academic complaints about them once the HoD sends them on; respond with evidence; see the final decision of a disciplinary case about them | See a sealed student's name; see any disciplinary case; appeal through the system (they appeal in person to the President's office) |
+| **Head of Department** (`hod`) | `admin_dashboard.html` | Triage academic complaints; confirm or correct the teacher named; convene a remark panel; endorse grade changes; decline (**not upheld**, with facts) or mark a **false complaint** (facts + proof); refer to the Disciplinary Committee; keep the course list (`roster.html`) | Handle a complaint about themselves (the VPAA does; they answer it as the teacher); see disciplinary cases |
+| **Gender Directorate** (`gender`) | `admin_dashboard.html` | Read gender-related disciplinary cases | Act on any case |
+| **Disciplinary Committee** (`dc`) | `committee_dashboard.html` | Hear disciplinary cases about **staff and students**; recommend a penalty; decide the penalty in a **student conduct case** (repeated false complaints), naming the rule it rests on | Issue a staff penalty itself (it goes to the Council and President) |
+| **President / VPAA** (`president`) | `committee_dashboard.html?view=executive` | VPAA: academic appeals, and complaints that name an HoD. President's office: record the Council's decision from the signed minutes, enter a teacher's appeal. President: endorse the decree, remand, decide appeals | Triage ordinary academic complaints |
+| **System administrator** (`sysadmin`) | `sysadmin_dashboard.html` | Accounts, roles, the current semester, help with course lists. Granting `dc`, `president` or `sysadmin` needs a **second** administrator | **See any complaint**; change their own role; approve their own request |
+
+The University Council has **no login**: the President's office records its decision and uploads the signed minutes.
 
 ---
 
-## 5. Golden Rules for Our Codebase
+## 4. False complaints
 
-1. **No Helpdesk Language**: Don't use buttons like "Close Ticket", "Escalate Ticket", or "Ticket Support". Use university terms: `Assign Reviewer`, `Refer to ASDC`, `Endorse Grade`, `Promulgate Decree`.
-2. **Never Show Sealed Complainant to Faculty**: If `complaint.isIdentitySealed === true`, the teacher view must strictly display:
-   ```html
-   <span class="badge-sealed">🔒 Sealed Identity</span> Verified Enrolled Student
-   ```
-3. **No Phantom Dismissals**: Unit heads cannot dismiss a teacher. Dismissals and salary deductions only happen when the President signs an executive decree.
-4. **Mobile First**: All touch buttons must be at least `44px` tall, and input fields must use `font-size: 16px !important` on mobile to prevent iOS Safari auto-zoom.
+| Step | Rule |
+| :--- | :--- |
+| Decision | **Not upheld** = made in good faith; no warning. **False complaint** = the student knew it was untrue; needs the facts **and** proof attached by staff (e.g. the original exam paper); gives a warning. Every decline states its facts. |
+| Counting | A warning counts only once **confirmed**: the 7-day appeal to the VPAA passed unused, or the VPAA refused the appeal. |
+| Expiry | A confirmed warning stops counting **one academic year** later. The record is kept. |
+| Two active warnings | A **student conduct case** opens for the Disciplinary Committee, which decides the penalty under Ambo University's rules and the Ethiopian Higher Education Proclamation, and names the rule. The student may appeal to the President within 7 days. |
+
+---
+
+## 5. Rules for the codebase
+
+1. **University words, not helpdesk words.** "Refer to the Disciplinary Committee", "Endorse grade", "Issue decree"; never "Close ticket".
+2. **Never show a sealed complainant to a teacher.** Show `🔒 Sealed identity` and "Verified enrolled student".
+3. **Only a presidential decree** suspends, fines or dismisses staff.
+4. **Mobile first.** Touch targets at least 44 px; inputs at least 16 px so iOS doesn't zoom.
+5. **Internal keys.** Users never see them; screens show the labels in `getStatusLabel` (`assets/js/app.js`).
+
+   | Key | Means | Old keys (still read, never written) |
+   | :--- | :--- | :--- |
+   | `hod` | Head of Department | `admin` |
+   | `dc` | Disciplinary Committee (staff and students) | `committee`, `asdc` |
+   | `gender` | Gender Directorate (read-only) | |
+   | `president` | President, and the VPAA | |
+   | `sysadmin` | System administrator (University ICT); never sees complaints | |
+   | `disciplinary` (track) | Disciplinary cases | `misconduct` |
+   | `dc_intake`, `dc_hearing` (statuses) | With the Disciplinary Committee | `asdc_intake`, `asdc_hearing` |
+   | `handler_role` (complaint) | `hod`, or `president` when the complaint names the department's HoD | |
+
+   Never reuse `admin` or `asdc` for a new role: old logins and audit entries still use them. Old audit entries are never rewritten, because each entry's hash covers its role. File names (`admin_dashboard.html`, `committee_dashboard.html`) and CSS names (`badge-track-misconduct`) were left as they are.
+6. **Teachers are matched by staff ID, never by name.** The course list (`course_offerings`) is per semester. A complaint keeps the teacher it was filed against.
+7. **Everything administrative is logged** in `admin_audit_log`, which the database won't let anyone edit or delete.
+8. **Run `php tests/run_tests.php` before every push.**

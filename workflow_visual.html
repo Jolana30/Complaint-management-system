@@ -133,12 +133,12 @@ flowchart TD
     HoD["🏛️ Department Head (Dr. Gemechu)\n• Reviews academic complaints\n• Assigns instructor (Blind if sealed)\n• Convenes 3-member neutral remark panel\n• Signs off grade amendments to Registrar"]
     Teacher["👨‍🏫 Teacher (Mr. Eyuel)\n• Re-checks exam papers & criteria\n• Proposes grade fix (requires HoD sign-off)\n• Submits written defense\n• CANNOT see sealed student ID"]
     
-    Gender["⚖️ Gender Directorate (Sister Aster)\n• Safe harbor intake for misconduct\n• Issues interim anti-retaliation orders\n• Coordinates joint dossier with Council & ASDC"]
-    ASDC["📜 Disciplinary Committee (Dr. Daniel)\n• Sole trial authority: conducts hearings\n• Examines respondent written defense & witnesses\n• Recommends statutory sanctions"]
-    Council["🏛️ University Council\n• Institutional policy oversight\n• Jointly informed from Day 1\n• Deliberates ASDC sanction findings"]
+    Gender["⚖️ Gender Directorate (Sister Aster)\n• Safe harbor intake for misconduct\n• Issues interim anti-retaliation orders\n• Coordinates joint dossier with Council & Disciplinary Committee"]
+    Disciplinary Committee["📜 Disciplinary Committee (Dr. Daniel)\n• Sole trial authority: conducts hearings\n• Examines respondent written defense & witnesses\n• Recommends statutory sanctions"]
+    Council["🏛️ University Council\n• Institutional policy oversight\n• Jointly informed from Day 1\n• Deliberates Disciplinary Committee sanction findings"]
     
     VPAA["📘 Academic Affairs (VPAA / Dean)\n• Adjudicates 7-day academic appeals\n• Resolves departmental grade deadlocks\n• Directs Registrar transcript updates"]
-    President["🎓 University President (Prof. Bayisa)\n• Promulgates binding Sanction Decrees\n• Can remand flawed cases to ASDC\n• Adjudicates 7-day misconduct appeals"]
+    President["🎓 University President (Prof. Bayisa)\n• Promulgates binding Sanction Decrees\n• Can remand flawed cases to Disciplinary Committee\n• Adjudicates 7-day misconduct appeals"]
 
     Student -->|"Academic / Exam Issue"| HoD
     Student -->|"Misconduct / Harassment"| Gender
@@ -146,10 +146,10 @@ flowchart TD
     HoD <-->|"Assign review & propose fix"| Teacher
     HoD -->|"Serious ethics breach"| Gender
     
-    Gender -->|"Joint Dossier (Day 1)"| ASDC
+    Gender -->|"Joint Dossier (Day 1)"| Disciplinary Committee
     Gender -->|"Joint Dossier (Day 1)"| Council
     
-    ASDC -->|"Statutory Findings & Recommendation"| Council
+    Disciplinary Committee -->|"Statutory Findings & Recommendation"| Council
     Council -->|"Formal Endorsement"| President
     President -->|"Final Executive Sanction Decree"| Student
     
@@ -181,8 +181,8 @@ flowchart LR
     subgraph TrackB["PATH 2: Serious Misconduct (Harassment, Extortion, Threats)"]
         direction TB
         B1["1. Student Submits Issue\n(Safe Harbor / Sealed 🔒)"] --> B2["2. Gender Directorate Safe Harbor\nIssues Anti-Retaliation Order"]
-        B2 --> B3["3. Joint Referral (Day 1)\nASDC Hearing + Council Oversight"]
-        B3 --> B4["4. ASDC Adversary Hearing\nHears defense & recommends sanction"]
+        B2 --> B3["3. Joint Referral (Day 1)\nDisciplinary Committee Hearing + Council Oversight"]
+        B3 --> B4["4. Disciplinary Committee Adversary Hearing\nHears defense & recommends sanction"]
         B4 --> B5["5. President Promulgates Decree\n(Fine, Suspension, Dismissal ⚖️)"]
         B5 --> B6["6. 7-Day Appeal Window\nPresidential Appellate Panel"]
     end
@@ -218,7 +218,7 @@ flowchart LR
           <tr>
             <td><strong>Dept Head (HoD)</strong></td>
             <td><code>admin_dashboard.html</code></td>
-            <td><span class="tag-can">• Assign instructor<br>• Convene neutral remark panel<br>• Sign off grade fixes to Registrar<br>• Refer misconduct to ASDC</span></td>
+            <td><span class="tag-can">• Assign instructor<br>• Convene neutral remark panel<br>• Sign off grade fixes to Registrar<br>• Refer misconduct to Disciplinary Committee</span></td>
             <td><span class="tag-cannot">• Cannot dismiss or fine faculty<br>• Cannot handle sexual harassment alone</span></td>
           </tr>
           <tr>
@@ -228,7 +228,7 @@ flowchart LR
             <td><span class="tag-cannot">• Does not alter course grades</span></td>
           </tr>
           <tr>
-            <td><strong>ASDC Chair</strong></td>
+            <td><strong>Disciplinary Committee Chair</strong></td>
             <td><code>committee_dashboard.html</code></td>
             <td><span class="tag-can">• Holds formal hearings<br>• Evaluates evidence<br>• Recommends statutory sanctions</span></td>
             <td><span class="tag-cannot">• Cannot punish on its own authority<br>(Must submit recommendation)</span></td>
@@ -236,7 +236,7 @@ flowchart LR
           <tr>
             <td><strong>University President</strong></td>
             <td><code>admin_dashboard.html</code></td>
-            <td><span class="tag-can">• Promulgates Sanction Decrees<br>• Remands defective cases to ASDC<br>• Appoints 3-5 member Review Panels</span></td>
+            <td><span class="tag-can">• Promulgates Sanction Decrees<br>• Remands defective cases to Disciplinary Committee<br>• Appoints 3-5 member Review Panels</span></td>
             <td><span class="tag-cannot">• Does not triage routine grade complaints</span></td>
           </tr>
         </tbody>
@@ -249,7 +249,7 @@ flowchart LR
       <div class="rules-grid">
         <div class="rule-item">
           <h3>1. No Helpdesk Jargon</h3>
-          <p>Never use "Close Ticket" or "Escalate Ticket". Use real university terms: <code>Assign Reviewer</code>, <code>Refer to ASDC</code>, <code>Endorse Grade</code>, <code>Promulgate Decree</code>.</p>
+          <p>Never use "Close Ticket" or "Escalate Ticket". Use real university terms: <code>Assign Reviewer</code>, <code>Refer to Disciplinary Committee</code>, <code>Endorse Grade</code>, <code>Promulgate Decree</code>.</p>
         </div>
         <div class="rule-item">
           <h3>2. Conceal Sealed Students</h3>

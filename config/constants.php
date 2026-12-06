@@ -15,7 +15,7 @@ define('APP_MILESTONE', '25% Architectural Deliverable');
 // User Roles
 define('ROLE_STUDENT', 'student');
 define('ROLE_TEACHER', 'teacher');
-define('ROLE_ADMIN', 'admin');
+define('ROLE_HOD', 'hod');
 
 // Complaint Lifecycle Statuses
 define('STATUS_PENDING', 'pending');

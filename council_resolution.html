@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0B427A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ambo CMS">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
+  <title>Record University Council Decision - Ambo University CMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:wght@600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/nav.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+  <nav class="main-nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
+        <div class="brand-info">
+          <span class="brand-title">Ambo University</span>
+          <span class="brand-subtitle">Complaint Management System</span>
+        </div>
+      </a>
+      <ul class="nav-menu" id="navLinks"></ul>
+      <div class="nav-actions">
+        <button class="theme-toggle-btn" type="button" aria-label="Toggle theme"><svg class="theme-switch-svg light" width="46" height="24" viewBox="0 0 46 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="0.5" y="0.5" width="45" height="23" rx="11.5" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/><path d="M34.5 7.5a4.5 4.5 0 0 0 4.2 4.2 5 5 0 1 1-4.2-4.2z" fill="#94a3b8" opacity="0.45"/><circle cx="38" cy="8.5" r="0.8" fill="#94a3b8" opacity="0.45"/><g filter="drop-shadow(0 2px 4px rgba(0,0,0,0.18))"><circle cx="12" cy="12" r="9.5" fill="#ffffff" /><circle cx="12" cy="12" r="4.2" fill="#f59e0b" /><path d="M12 4.8v1.4M12 17.8v1.4M4.8 12h1.4M17.8 12h1.4M6.9 6.9l1 1M16.1 16.1l1 1M6.9 17.1l1-1M16.1 7.9l1-1" stroke="#f59e0b" stroke-width="1.3" stroke-linecap="round"/></g></svg></button>
+        <div id="navUserBadge"></div>
+        <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="container container-narrow">
+      <div class="page-header committee-header">
+        <span class="header-badge">Office of the President</span>
+        <h1>Record University Council Decision</h1>
+        <p>Copy the Council's resolution on the Disciplinary Committee's recommended penalty from the signed minutes. The President endorses the Council's final penalty in the next step.</p>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <h2>Case <span class="case-code" id="caseCode">CMP-000</span></h2>
+          <span class="badge-track badge-track-misconduct">Disciplinary track</span>
+        </div>
+
+        <div class="review-meta-grid">
+          <div class="review-meta-item">
+            <strong>Department</strong>
+            <span id="valDepartment">-</span>
+          </div>
+          <div class="review-meta-item">
+            <strong>Teacher concerned</strong>
+            <span id="valTeacher">-</span>
+          </div>
+          <div class="review-meta-item">
+            <strong>Disciplinary Committee finding</strong>
+            <span id="valFinding">-</span>
+          </div>
+        </div>
+
+        <p class="form-hint" id="dcPenaltyLabel">Penalty recommended by Disciplinary Committee</p>
+        <p class="penalty-readout" id="valDcPenalty" aria-labelledby="dcPenaltyLabel">-</p>
+      </div>
+
+      <div class="card">
+        <h2 class="sr-only">Council resolution</h2>
+        <div class="error-summary" id="errorSummary" role="alert" tabindex="-1"></div>
+
+        <form id="councilForm" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="meetingDate">Council meeting date <span class="required" aria-hidden="true">*</span></label>
+              <input type="date" id="meetingDate" name="meetingDate" required aria-describedby="meetingDateError">
+              <span class="field-error" id="meetingDateError"></span>
+            </div>
+            <div class="form-group">
+              <label for="resolutionRef">Resolution or minute number <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="resolutionRef" name="resolutionRef" maxlength="60" required autocomplete="off" spellcheck="false" placeholder="e.g. UC/23/2026" aria-describedby="resolutionRefHint resolutionRefError">
+              <span class="form-hint" id="resolutionRefHint">As written on the signed minutes.</span>
+              <span class="field-error" id="resolutionRefError"></span>
+            </div>
+          </div>
+
+          <fieldset class="form-fieldset" aria-describedby="decisionError">
+            <legend>What did the Council decide? <span class="required" aria-hidden="true">*</span></legend>
+            <div class="choice-list">
+              <label class="choice-option"><input type="radio" name="decision" value="kept"> Kept the penalty</label>
+              <label class="choice-option"><input type="radio" name="decision" value="increased"> Increased it</label>
+              <label class="choice-option"><input type="radio" name="decision" value="decreased"> Decreased it</label>
+            </div>
+            <span class="field-error" id="decisionError"></span>
+          </fieldset>
+
+          <div class="form-group" id="changedFields" hidden>
+            <div class="form-group">
+              <label for="finalPenalty">Penalty decided by the Council <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="finalPenalty" name="finalPenalty" maxlength="200" list="penaltyOptions" autocomplete="off" aria-describedby="finalPenaltyError">
+              <datalist id="penaltyOptions">
+                <option value="Formal Written Warning &amp; Personnel File Reprimand"></option>
+                <option value="1-Semester Suspension Without Pay"></option>
+                <option value="1-Year Suspension &amp; Academic Demotion"></option>
+                <option value="Dismissal"></option>
+                <option value="No penalty - complaint not upheld"></option>
+              </datalist>
+              <span class="field-error" id="finalPenaltyError"></span>
+            </div>
+            <div class="form-group">
+              <label for="councilReason">The Council's reason <span class="required" aria-hidden="true">*</span></label>
+              <textarea id="councilReason" name="councilReason" rows="4" maxlength="2000" aria-describedby="councilReasonHint councilReasonError"></textarea>
+              <span class="form-hint" id="councilReasonHint">Copy the reason from the minutes. It goes into the case record and matters if the decision is appealed.</span>
+              <span class="field-error" id="councilReasonError"></span>
+            </div>
+          </div>
+
+          <div class="form-group" id="keptNote" hidden>
+            <p class="form-hint">The final penalty will be the Disciplinary Committee's recommendation, exactly as shown above.</p>
+          </div>
+
+          <div class="form-group">
+            <label for="minutesFile">Signed Council minutes <span class="required" aria-hidden="true">*</span></label>
+            <input type="file" id="minutesFile" name="minutesFile" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" aria-describedby="minutesHint minutesError">
+            <span class="form-hint" id="minutesHint">PDF or a scan (JPG or PNG), up to 5 MB. The minutes are the official record of the decision.</span>
+            <span class="field-error" id="minutesError"></span>
+          </div>
+
+          <div class="form-group">
+            <label class="checkbox-label" for="certify">
+              <input type="checkbox" id="certify" name="certify">
+              <span>I have copied this decision accurately from the signed minutes of the University Council.</span>
+            </label>
+            <span class="field-error" id="certifyError"></span>
+          </div>
+
+          <div class="form-actions-split">
+            <a href="committee_dashboard.html?view=executive" class="btn btn-secondary" id="cancelLink">Cancel</a>
+            <button type="submit" class="btn btn-primary">Record Council Decision</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>&copy; 2026 Ambo University Complaint Management System. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const AMBO = window.AmboCMS;
+      const user = AMBO.getCurrentUser();
+      const complaintId = new URLSearchParams(window.location.search).get('id') || '';
+      const complaint = AMBO.getComplaintById(complaintId);
+
+      if (!user || user.role !== 'president' || !complaint || !AMBO.canView(user, complaint)) {
+        alert('Only the Office of the President can record a University Council decision.');
+        window.location.href = 'committee_dashboard.html?view=executive';
+        return;
+      }
+      if (complaint.status !== 'sanction_recommended') {
+        AMBO.showToast('A Council decision is already recorded for this case, or Disciplinary Committee has not recommended a penalty yet.', 'warning');
+        window.location.href = `complaint_details.html?id=${encodeURIComponent(complaint.id)}`;
+        return;
+      }
+
+      const backHref = `complaint_details.html?id=${encodeURIComponent(complaint.id)}`;
+      document.getElementById('cancelLink').href = backHref;
+      document.getElementById('caseCode').textContent = complaint.id;
+      document.getElementById('valDepartment').textContent = complaint.department || '-';
+      document.getElementById('valTeacher').textContent = complaint.assignedTeacher || 'Not named';
+      const finding = (complaint.committeeDecision || '').match(/^\[([^\]]+)\]/);
+      document.getElementById('valFinding').textContent = finding ? finding[1] : (complaint.committeeDecision ? 'Recorded' : '-');
+      document.getElementById('valDcPenalty').textContent = complaint.dcRecommendedPenalty || 'Not recorded';
+
+      const form = document.getElementById('councilForm');
+      const changedFields = document.getElementById('changedFields');
+      const keptNote = document.getElementById('keptNote');
+      const today = new Date().toISOString().split('T')[0];
+      form.meetingDate.max = today;
+
+      const decision = () => (form.querySelector('input[name="decision"]:checked') || {}).value || '';
+      const showDecisionFields = () => {
+        const d = decision();
+        changedFields.hidden = !(d === 'increased' || d === 'decreased');
+        keptNote.hidden = d !== 'kept';
+      };
+      form.querySelectorAll('input[name="decision"]').forEach(r => r.addEventListener('change', showDecisionFields));
+
+      const fields = {
+        meetingDate: form.meetingDate,
+        resolutionRef: form.resolutionRef,
+        decision: null,
+        finalPenalty: form.finalPenalty,
+        councilReason: form.councilReason,
+        minutes: form.minutesFile,
+        certify: form.certify
+      };
+      const errorIds = {
+        meetingDate: 'meetingDateError', resolutionRef: 'resolutionRefError', decision: 'decisionError',
+        finalPenalty: 'finalPenaltyError', councilReason: 'councilReasonError', minutes: 'minutesError', certify: 'certifyError'
+      };
+      const clearErrors = () => {
+        Object.entries(errorIds).forEach(([key, id]) => {
+          document.getElementById(id).textContent = '';
+          if (fields[key]) fields[key].removeAttribute('aria-invalid');
+        });
+        document.getElementById('errorSummary').textContent = '';
+      };
+      const setError = (key, message) => {
+        document.getElementById(errorIds[key]).textContent = message;
+        if (fields[key]) fields[key].setAttribute('aria-invalid', 'true');
+      };
+
+      // Clear a field's error as soon as it is corrected.
+      Object.entries(fields).forEach(([key, el]) => {
+        if (!el) return;
+        el.addEventListener(el.type === 'checkbox' || el.type === 'file' ? 'change' : 'input', () => {
+          document.getElementById(errorIds[key]).textContent = '';
+          el.removeAttribute('aria-invalid');
+        });
+      });
+      form.querySelectorAll('input[name="decision"]').forEach(r => r.addEventListener('change', () => {
+        document.getElementById('decisionError').textContent = '';
+      }));
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearErrors();
+        const d = decision();
+        const file = form.minutesFile.files[0];
+        const errors = [];
+
+        if (!form.meetingDate.value) errors.push(['meetingDate', 'Enter the date of the Council meeting.']);
+        else if (form.meetingDate.value > today) errors.push(['meetingDate', 'The meeting date cannot be in the future.']);
+        if (!form.resolutionRef.value.trim()) errors.push(['resolutionRef', 'Enter the resolution or minute number.']);
+        if (!d) errors.push(['decision', 'Choose what the Council decided.']);
+        if (d === 'increased' || d === 'decreased') {
+          const p = form.finalPenalty.value.trim();
+          if (!p) errors.push(['finalPenalty', 'Enter the penalty the Council decided.']);
+          else if (p.toLowerCase() === (complaint.dcRecommendedPenalty || '').toLowerCase()) errors.push(['finalPenalty', 'That is the penalty Disciplinary Committee recommended. Choose "Kept the penalty" instead.']);
+          if (!form.councilReason.value.trim()) errors.push(['councilReason', "Give the Council's reason for changing the penalty."]);
+        }
+        if (!file) errors.push(['minutes', 'Upload the signed Council minutes.']);
+        else if (!/\.(pdf|jpe?g|png)$/i.test(file.name)) errors.push(['minutes', 'The minutes must be a PDF, JPG or PNG file.']);
+        else if (file.size > 5 * 1024 * 1024) errors.push(['minutes', 'The file is larger than 5 MB.']);
+        if (!form.certify.checked) errors.push(['certify', 'Confirm that you copied the decision from the signed minutes.']);
+
+        if (errors.length) {
+          errors.forEach(([key, msg]) => setError(key, msg));
+          const summary = document.getElementById('errorSummary');
+          summary.textContent = errors.length === 1 ? 'Fix 1 problem before recording the decision.' : `Fix ${errors.length} problems before recording the decision.`;
+          const first = fields[errors[0][0]] || form.querySelector('input[name="decision"]');
+          if (first) first.focus();
+          return;
+        }
+
+        try {
+          AMBO.recordCouncilResolution(complaint.id, {
+            meetingDate: form.meetingDate.value,
+            resolutionRef: form.resolutionRef.value,
+            decision: d,
+            finalPenalty: form.finalPenalty.value,
+            reason: form.councilReason.value,
+            minutesFileName: file.name
+          });
+        } catch (err) {
+          const summary = document.getElementById('errorSummary');
+          summary.textContent = err.message;
+          summary.focus();
+          return;
+        }
+        AMBO.showToast('University Council decision recorded. The case is ready for the President to endorse.', 'success');
+        setTimeout(() => { window.location.href = backHref; }, 500);
+      });
+    });
+  </script>
+</body>
+</html>

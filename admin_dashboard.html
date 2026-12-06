@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="theme-color" content="#0B427A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -25,7 +25,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -51,40 +51,38 @@
       
       <div class="welcome-header" id="adminHeaderContainer">
         <h1 id="adminHeaderTitle">Department Head (HoD) Dashboard</h1>
-        <p id="adminHeaderSubtitle">Academic Grievance Triage, Blind Remarking Assignments &amp; Registrar Grade Endorsements</p>
+        <p id="adminHeaderSubtitle">Check new complaints, send them to the teacher concerned, and endorse grade changes.</p>
       </div>
 
       <div class="quick-links" id="adminQuickActions">
-        <h3>Institutional Navigation</h3>
-        <a href="admin_dashboard.html" id="linkHodView" style="font-weight: 700;">📘 Academic Track (HoD)</a>
-        <a href="admin_dashboard.html?view=gender" id="linkGenderView">⚖️ Gender Safe Harbor</a>
-        <a href="admin_all_complaints.html">All System Complaints</a>
-        <a href="committee_dashboard.html">ASDC Hearing Docket</a>
+        <h3>Go to</h3>
+        <a href="admin_dashboard.html" id="linkHodView" style="font-weight: 700;">Academic Queue</a>
+        <a href="admin_all_complaints.html" id="linkAllComplaints">All Academic Complaints</a>
       </div>
 
       <div class="stats-row">
         <div class="stat-card">
           <h2 id="statTotalAll">0</h2>
-          <p id="statTotalLabel">Total Department Docket</p>
+          <p id="statTotalLabel">All open complaints</p>
         </div>
         <div class="stat-card">
-          <h2 id="statAdminPending" style="color: #b45309;">0</h2>
+          <h2 id="statAdminPending">0</h2>
           <p id="statPendingLabel">Pending Triage</p>
         </div>
         <div class="stat-card">
-          <h2 id="statAdminProgress" style="color: #2563EB;">0</h2>
+          <h2 id="statAdminProgress">0</h2>
           <p id="statProgressLabel">Faculty / Panel Review</p>
         </div>
         <div class="stat-card">
-          <h2 id="statAdminConfirm" style="color: #7c3aed;">0</h2>
-          <p id="statConfirmLabel">Awaiting Registrar Sign-Off</p>
+          <h2 id="statAdminConfirm">0</h2>
+          <p id="statConfirmLabel">Waiting for your endorsement</p>
         </div>
         <div class="stat-card">
-          <h2 id="statAdminEscalated" style="color: #dc2626;">0</h2>
-          <p id="statEscalatedLabel">Referred to ASDC &amp; Council</p>
+          <h2 id="statAdminEscalated">0</h2>
+          <p id="statEscalatedLabel">Withdrawn by Student</p>
         </div>
         <div class="stat-card">
-          <h2 id="statAdminResolved" style="color: #059669;">0</h2>
+          <h2 id="statAdminResolved">0</h2>
           <p id="statResolvedLabel">Formally Resolved</p>
         </div>
       </div>
@@ -133,40 +131,50 @@
         return;
       }
 
-      const isGenderView = window.location.search.includes('view=gender') || user.role === 'gender';
-      const all = window.AmboCMS.getComplaints();
-
+      // The Gender Directorate uses this page read-only. The HoD never gets a gender or Disciplinary Committee view:
+      // disciplinary cases go straight to Disciplinary Committee and are not the HoD's business.
+      const isGenderView = user.role === 'gender';
+      const filtered = window.AmboCMS.getComplaintsForUser(user);
       if (isGenderView) {
-        document.getElementById('adminHeaderTitle').textContent = 'Gender Directorate & Safe Harbor Portal';
-        document.getElementById('adminHeaderSubtitle').textContent = 'Confidential Misconduct Intake, Interim Anti-Retaliation Orders & Joint Council/ASDC Referrals';
-        document.getElementById('linkGenderView').style.fontWeight = '700';
-        document.getElementById('linkHodView').style.fontWeight = '400';
-        document.getElementById('tableCardTitle').textContent = 'Sensitive Misconduct Cases Requiring Safe Harbor Action';
+        document.getElementById('adminHeaderTitle').textContent = 'Gender Directorate';
+        document.getElementById('adminHeaderSubtitle').textContent = 'Read-only view of gender-related disciplinary cases. Disciplinary Committee runs the case; you can follow it and advise.';
+        document.getElementById('adminQuickActions').style.display = 'none';
+        document.getElementById('tableCardTitle').textContent = 'Gender-Related Cases (read-only)';
+        document.getElementById('statTotalLabel').textContent = 'Gender-Related Cases';
+        document.getElementById('statPendingLabel').textContent = 'Received by Disciplinary Committee';
+        document.getElementById('statProgressLabel').textContent = 'Disciplinary Committee Hearing';
+        document.getElementById('statConfirmLabel').textContent = 'With the President';
+        document.getElementById('statEscalatedLabel').textContent = 'Declined';
+        document.getElementById('statResolvedLabel').textContent = 'Decided';
       }
-
-      const filtered = isGenderView
-        ? all.filter(c => c.track === 'misconduct' || c.category === 'Severe Misconduct / Harassment' || c.severity === 'serious')
-        : all.filter(c => c.track !== 'misconduct');
-
+      const count = (pred) => filtered.filter(pred).length;
       document.getElementById('statTotalAll').textContent = filtered.length;
-      document.getElementById('statAdminPending').textContent = filtered.filter(c => c.status === 'pending').length;
-      document.getElementById('statAdminProgress').textContent = filtered.filter(c => c.status === 'in_progress' || c.status === 'assigned' || c.status === 'remark_panel').length;
-      document.getElementById('statAdminConfirm').textContent = filtered.filter(c => c.status === 'needs_confirmation' || c.status === 'gender_triaged').length;
-      document.getElementById('statAdminEscalated').textContent = filtered.filter(c => c.status === 'joint_docket' || c.status === 'asdc_hearing' || c.status === 'sanction_recommended' || c.status === 'escalated').length;
-      document.getElementById('statAdminResolved').textContent = filtered.filter(c => c.status === 'resolved').length;
-
-      const actionable = filtered.filter(c => c.status === 'pending' || c.status === 'needs_confirmation' || c.status === 'gender_triaged' || c.status === 'remark_panel');
+      if (isGenderView) {
+        document.getElementById('statAdminPending').textContent = count(c => c.status === 'dc_intake');
+        document.getElementById('statAdminProgress').textContent = count(c => c.status === 'dc_hearing');
+        document.getElementById('statAdminConfirm').textContent = count(c => c.status === 'sanction_recommended' || c.status === 'president_review');
+        document.getElementById('statAdminEscalated').textContent = count(c => c.status === 'declined');
+      } else {
+        document.getElementById('statAdminPending').textContent = count(c => c.status === 'pending');
+        document.getElementById('statAdminProgress').textContent = count(c => ['assigned', 'in_progress', 'remark_panel'].includes(c.status));
+        document.getElementById('statAdminConfirm').textContent = count(c => c.status === 'needs_confirmation');
+        document.getElementById('statAdminEscalated').textContent = count(c => c.status === 'withdrawn');
+      }
+      document.getElementById('statAdminResolved').textContent = count(c => c.status === 'resolved');
+      const actionable = isGenderView
+        ? filtered.filter(c => !['resolved', 'declined'].includes(c.status))
+        : filtered.filter(c => ['pending', 'needs_confirmation', 'remark_panel'].includes(c.status));
       const tbody = document.getElementById('actionRequiredTableBody');
 
       if (actionable.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 28px; color: var(--text-muted);">🎉 All cases in this queue have been triaged and processed!</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" style="text-align:center; padding: 28px; color: var(--text-muted);">${isGenderView ? 'No open gender-related cases.' : 'Nothing waiting for you. Every case in this queue has been handled.'}</td></tr>`;
         return;
       }
 
       tbody.innerHTML = actionable.map(c => {
         let statusBadge = `<span class="status-badge status-${c.status}">${window.AmboCMS.getStatusLabel(c.status, user.role)}</span>`;
         let urgencyBadge = `<span class="urgency-badge urgency-${c.urgency}">${c.urgency}</span>`;
-        let trackBadge = c.track === 'misconduct'
+        let trackBadge = c.track === 'disciplinary'
           ? '<span class="badge-track badge-track-misconduct">Misconduct</span>'
           : '<span class="badge-track badge-track-academic">Academic</span>';
 
@@ -175,24 +183,13 @@
           studentCol = `<div>${c.studentName}</div><span class="badge-sealed">🔒 Sealed</span>`;
         }
 
-        let actionBtns = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">Dossier</a>`;
+        let actionBtns = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">${isGenderView ? 'Read' : 'Case File'}</a>`;
 
-        if (isGenderView) {
+        if (!isGenderView) {
           if (c.status === 'pending') {
             actionBtns += `
-              <a href="complaint_details.html?id=${c.id}" class="action-btn-a action-assign-a" title="Issue Anti-Retaliation Order">Protect</a>
-            `;
-          }
-          if (c.status === 'pending' || c.status === 'gender_triaged') {
-            actionBtns += `
-              <a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="Joint Referral to ASDC & Council">Refer</a>
-            `;
-          }
-        } else {
-          if (c.status === 'pending') {
-            actionBtns += `
-              <a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a">${c.isIdentitySealed ? 'Blind Assign' : 'Assign'}</a>
-              <a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="Refer Misconduct to Gender & ASDC">Refer</a>
+              <a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a" title="Check the teacher the student named and send it on">Check &amp; Send</a>
+              <a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="This is really a disciplinary matter">Refer to Disciplinary Committee</a>
             `;
           } else if (c.status === 'needs_confirmation' || c.status === 'remark_panel') {
             actionBtns += `
@@ -200,7 +197,6 @@
             `;
           }
         }
-
         return `
           <tr>
             <td><strong>${c.id}</strong></td>

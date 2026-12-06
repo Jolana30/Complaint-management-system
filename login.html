@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="theme-color" content="#0B427A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -83,7 +83,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -109,9 +109,9 @@
       <div class="login-wrapper">
         <div class="card" style="padding: 32px 28px;">
           <div style="text-align: center; margin-bottom: 24px;">
-            <img src="assets/images/logo.png" alt="Ambo University" style="width: 64px; height: 64px; border-radius: 12px; margin-bottom: 12px; box-shadow: var(--shadow-sm);">
-            <h1 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 4px;">Sign in to CMS</h1>
-            <p style="color: var(--text-muted); font-size: 0.9rem;">Select your institutional role to continue</p>
+            <img src="assets/images/logo.png" alt="Ambo University" width="64" height="64" style="width: 64px; height: 64px; border-radius: 12px; margin-bottom: 12px; box-shadow: none;">
+            <h1 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 4px;">Sign in (demo)</h1>
+            <p style="color: var(--text-muted); font-size: 0.9rem;">This demo has no real accounts yet. Choose a role to see the system as that person. In the live system, your role comes from your university account.</p>
           </div>
 
           <form id="loginForm">
@@ -129,15 +129,16 @@
             </div>
 
             <div class="form-group">
-              <label for="userRole">Login as Role <span class="required">*</span></label>
+              <label for="userRole">Demo role <span class="required">*</span></label>
               <select id="userRole" name="role" required>
-                <option value="" disabled selected>-- Select your institutional role --</option>
+                <option value="" disabled selected>-- Choose a role --</option>
                 <option value="student">Student (Complainant)</option>
                 <option value="teacher">Course Teacher / Faculty</option>
-                <option value="admin">Department Head (HoD)</option>
-                <option value="gender">Gender Directorate (Safe Harbor)</option>
-                <option value="committee">Disciplinary Committee (ASDC)</option>
+                <option value="hod">Department Head (HoD)</option>
+                <option value="gender">Gender Directorate (read-only)</option>
+                <option value="dc">Disciplinary Committee</option>
                 <option value="president">University President & Academic Affairs</option>
+                <option value="sysadmin">System Administrator (ICT)</option>
               </select>
             </div>
 
@@ -152,7 +153,7 @@
           </form>
 
           <div class="demo-accounts">
-            <span style="font-size: 0.82rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Quick 1-Click Demo Login (All 6 Actors)</span>
+            <span style="font-size: 0.82rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Or open the demo as</span>
             <div class="demo-buttons">
               <button type="button" class="btn btn-secondary btn-sm" id="demoStudentBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
@@ -168,15 +169,18 @@
               </button>
               <button type="button" class="btn btn-secondary btn-sm" id="demoGenderBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                <span>Gender Office</span>
+                <span>Gender Directorate</span>
               </button>
               <button type="button" class="btn btn-secondary btn-sm" id="demoCommitteeBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                <span>ASDC Panel</span>
+                <span>Disciplinary Committee</span>
               </button>
               <button type="button" class="btn btn-secondary btn-sm" id="demoPresidentBtn">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>
-                <span>President</span>
+                <span>President / VPAA</span>
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="demoSysadminBtn">
+                <span>System Administrator</span>
               </button>
             </div>
           </div>
@@ -199,7 +203,9 @@
       const pwdToggle = document.getElementById('pwdToggle');
       const roleSelect = document.getElementById('userRole');
       const preRole = new URLSearchParams(window.location.search).get('role');
-      if (preRole && roleSelect) roleSelect.value = preRole;
+      // Old bookmarks may still say role=admin or role=committee.
+      const legacy = { admin: 'hod', committee: 'dc', asdc: 'dc' };
+      if (preRole && roleSelect) roleSelect.value = legacy[preRole] || preRole;
 
       const eyeOpenIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
       const eyeOffIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
@@ -220,7 +226,7 @@
       });
 
       document.getElementById('demoAdminBtn').addEventListener('click', () => {
-        window.AmboCMS.switchDemoRole('admin');
+        window.AmboCMS.switchDemoRole('hod');
       });
 
       document.getElementById('demoGenderBtn').addEventListener('click', () => {
@@ -228,11 +234,14 @@
       });
 
       document.getElementById('demoCommitteeBtn').addEventListener('click', () => {
-        window.AmboCMS.switchDemoRole('committee');
+        window.AmboCMS.switchDemoRole('dc');
       });
 
       document.getElementById('demoPresidentBtn').addEventListener('click', () => {
         window.AmboCMS.switchDemoRole('president');
+      });
+      document.getElementById('demoSysadminBtn').addEventListener('click', () => {
+        window.AmboCMS.switchDemoRole('sysadmin');
       });
 
       loginForm.addEventListener('submit', (e) => {

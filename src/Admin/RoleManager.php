@@ -1,0 +1,322 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AmboCMS\Admin;
+
+use AmboCMS\Security\AuthMiddleware;
+use DomainException;
+use PDO;
+
+/**
+ * Accounts and roles, run by the system administrator (University ICT). Decided 5 Dec 2026:
+ *  - Only a sysadmin manages accounts. A sysadmin never reads complaints.
+ *  - Granting dc, president or sysadmin needs a second sysadmin to approve.
+ *    Taking a role away applies at once (removing access is the safe direction).
+ *  - Nobody changes their own role or deactivates their own account.
+ *  - The last active sysadmin can't be removed, so the university can't lock itself out.
+ *  - Every action is written to the admin log.
+ */
+final class RoleManager
+{
+    /** Roles that judge or administer: granting one needs a second sysadmin. */
+    public const SENSITIVE_ROLES = ['dc', 'president', 'sysadmin'];
+
+    public function __construct(private readonly PDO $pdo)
+    {
+    }
+
+    /**
+     * @param array<string, mixed> $actor
+     * @return array<int, array<string, mixed>>
+     */
+    public function listAccounts(array $actor): array
+    {
+        self::requireSysadmin($actor);
+        $stmt = $this->pdo->query(
+            'SELECT id, full_name, institutional_id, role, department, email, is_active, created_at FROM profiles ORDER BY role, full_name'
+        );
+        return $stmt ? ($stmt->fetchAll() ?: []) : [];
+    }
+
+    /**
+     * Create an account with a non-sensitive role. A sensitive role is then requested
+     * separately, so creating an account can never skip the second approval.
+     *
+     * @param array<string, mixed> $actor
+     * @param array<string, mixed> $input full_name, institutional_id, email, role, department
+     * @return array<string, mixed>
+     */
+    public function createAccount(array $actor, array $input, AccountProvisioner $provisioner): array
+    {
+        self::requireSysadmin($actor);
+        $name = trim((string) ($input['full_name'] ?? ''));
+        $staffId = trim((string) ($input['institutional_id'] ?? ''));
+        $email = trim((string) ($input['email'] ?? ''));
+        $role = AuthMiddleware::normalizeRole((string) ($input['role'] ?? ''));
+        $department = trim((string) ($input['department'] ?? ''));
+
+        if ($name === '' || mb_strlen($name) > 120) {
+            throw new DomainException('Enter the person\'s full name.', 422);
+        }
+        if ($staffId === '' || mb_strlen($staffId) > 40) {
+            throw new DomainException('Enter the staff or student ID.', 422);
+        }
+        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new DomainException('Enter a valid email address. The invitation is sent there.', 422);
+        }
+        if (!in_array($role, AuthMiddleware::VALID_ROLES, true)) {
+            throw new DomainException('Choose a valid role.', 422);
+        }
+        if (in_array($role, self::SENSITIVE_ROLES, true)) {
+            throw new DomainException('Create the account with another role first, then request this role. A second system administrator must approve it.', 422);
+        }
+        if ($department === '') {
+            throw new DomainException('Enter the department.', 422);
+        }
+        $dup = $this->pdo->prepare('SELECT 1 FROM profiles WHERE lower(institutional_id) = lower(:sid) LIMIT 1');
+        $dup->execute(['sid' => $staffId]);
+        if ($dup->fetch()) {
+            throw new DomainException('An account with this ID already exists.', 422);
+        }
+
+        $id = $provisioner->invite($email, ['full_name' => $name, 'institutional_id' => $staffId, 'department' => $department]);
+
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO profiles (id, full_name, institutional_id, role, department, email, is_active)
+                 VALUES (:id, :name, :sid, :role, :dept, :email, :active)'
+            );
+            $stmt->execute(['id' => $id, 'name' => $name, 'sid' => $staffId, 'role' => $role, 'dept' => $department, 'email' => $email, 'active' => 'true']);
+            AdminLog::append($this->pdo, $actor, 'account_created', 'profile', $id, ['role' => $role, 'institutional_id' => $staffId, 'department' => $department]);
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+        return $this->profile($id);
+    }
+
+    /**
+     * @param array<string, mixed> $actor
+     * @return array{status: string, request_id?: string, profile: array<string, mixed>}
+     */
+    public function changeRole(array $actor, string $targetId, string $newRole, string $reason): array
+    {
+        self::requireSysadmin($actor);
+        $newRole = AuthMiddleware::normalizeRole($newRole);
+        $reason = trim($reason);
+        $target = $this->profile($targetId);
+
+        if ($targetId === (string) $actor['id']) {
+            throw new DomainException('You cannot change your own role. Ask another system administrator.', 403);
+        }
+        if (!in_array($newRole, AuthMiddleware::VALID_ROLES, true)) {
+            throw new DomainException('Choose a valid role.', 422);
+        }
+        $current = AuthMiddleware::normalizeRole((string) $target['role']);
+        if ($current === $newRole) {
+            throw new DomainException('This account already has that role.', 422);
+        }
+        if ($reason === '') {
+            throw new DomainException('Give a reason for the change (e.g. the appointment letter).', 422);
+        }
+        if ($current === 'sysadmin') {
+            $this->assertNotLastSysadmin($targetId);
+        }
+
+        if (in_array($newRole, self::SENSITIVE_ROLES, true)) {
+            $pending = $this->pdo->prepare("SELECT 1 FROM role_change_requests WHERE target_uuid = :t AND status = 'pending' LIMIT 1");
+            $pending->execute(['t' => $targetId]);
+            if ($pending->fetch()) {
+                throw new DomainException('This account already has a role change waiting for approval.', 422);
+            }
+            $requestId = self::uuid();
+            $this->pdo->beginTransaction();
+            try {
+                $stmt = $this->pdo->prepare(
+                    "INSERT INTO role_change_requests (id, target_uuid, from_role, to_role, reason, status, requested_by, requested_at)
+                     VALUES (:id, :t, :from, :to, :reason, 'pending', :by, :at)"
+                );
+                $stmt->execute(['id' => $requestId, 't' => $targetId, 'from' => $current, 'to' => $newRole,
+                    'reason' => mb_substr($reason, 0, 500), 'by' => $actor['id'], 'at' => gmdate('Y-m-d\TH:i:s\Z')]);
+                AdminLog::append($this->pdo, $actor, 'role_change_requested', 'profile', $targetId, ['from' => $current, 'to' => $newRole, 'reason' => $reason, 'request_id' => $requestId]);
+                $this->pdo->commit();
+            } catch (\Throwable $e) {
+                $this->pdo->rollBack();
+                throw $e;
+            }
+            return ['status' => 'pending', 'request_id' => $requestId, 'profile' => $target];
+        }
+
+        $this->applyRole($actor, $targetId, $current, $newRole, $reason, null);
+        return ['status' => 'applied', 'profile' => $this->profile($targetId)];
+    }
+
+    /**
+     * @param array<string, mixed> $actor
+     * @return array<int, array<string, mixed>>
+     */
+    public function pendingRequests(array $actor): array
+    {
+        self::requireSysadmin($actor);
+        $stmt = $this->pdo->query(
+            "SELECT r.*, p.full_name AS target_name, p.institutional_id AS target_staff_id, q.full_name AS requested_by_name
+             FROM role_change_requests r
+             JOIN profiles p ON p.id = r.target_uuid
+             LEFT JOIN profiles q ON q.id = r.requested_by
+             WHERE r.status = 'pending' ORDER BY r.requested_at"
+        );
+        return $stmt ? ($stmt->fetchAll() ?: []) : [];
+    }
+
+    /**
+     * @param array<string, mixed> $actor
+     * @return array<string, mixed> the decided request
+     */
+    public function decideRequest(array $actor, string $requestId, bool $approve, string $note = ''): array
+    {
+        self::requireSysadmin($actor);
+        $stmt = $this->pdo->prepare('SELECT * FROM role_change_requests WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $requestId]);
+        $req = $stmt->fetch();
+        if (!is_array($req) || $req['status'] !== 'pending') {
+            throw new DomainException('This request is no longer waiting for a decision.', 404);
+        }
+        if ((string) $req['requested_by'] === (string) $actor['id']) {
+            throw new DomainException('A different system administrator must approve this. You made the request.', 403);
+        }
+        if ((string) $req['target_uuid'] === (string) $actor['id']) {
+            throw new DomainException('You cannot decide a request about your own account.', 403);
+        }
+
+        $target = $this->profile((string) $req['target_uuid']);
+        $stillCurrent = AuthMiddleware::normalizeRole((string) $target['role']) === (string) $req['from_role'];
+        $outcome = ($approve && $stillCurrent) ? 'approved' : 'rejected';
+
+        $this->pdo->beginTransaction();
+        try {
+            $upd = $this->pdo->prepare('UPDATE role_change_requests SET status = :s, decided_by = :by, decided_at = :at WHERE id = :id');
+            $upd->execute(['s' => $outcome, 'by' => $actor['id'], 'at' => gmdate('Y-m-d\TH:i:s\Z'), 'id' => $requestId]);
+            if ($outcome === 'approved') {
+                $this->applyRole($actor, (string) $req['target_uuid'], (string) $req['from_role'], (string) $req['to_role'], (string) $req['reason'], $requestId, inTransaction: true);
+            } else {
+                AdminLog::append($this->pdo, $actor, 'role_change_rejected', 'profile', (string) $req['target_uuid'], [
+                    'request_id' => $requestId, 'to' => $req['to_role'],
+                    'note' => $approve && !$stillCurrent ? 'The account\'s role changed since the request was made.' : $note,
+                ]);
+            }
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+        if ($approve && !$stillCurrent) {
+            throw new DomainException('The account\'s role changed since this request was made, so it was rejected. Make a new request if it is still needed.', 409);
+        }
+        $req['status'] = $outcome;
+        return $req;
+    }
+
+    /**
+     * @param array<string, mixed> $actor
+     * @return array<string, mixed>
+     */
+    public function setActive(array $actor, string $targetId, bool $active, string $reason): array
+    {
+        self::requireSysadmin($actor);
+        $target = $this->profile($targetId);
+        if ($targetId === (string) $actor['id']) {
+            throw new DomainException('You cannot deactivate your own account.', 403);
+        }
+        if (trim($reason) === '') {
+            throw new DomainException('Give a reason (e.g. left the university).', 422);
+        }
+        if (!$active && AuthMiddleware::normalizeRole((string) $target['role']) === 'sysadmin') {
+            $this->assertNotLastSysadmin($targetId);
+        }
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare('UPDATE profiles SET is_active = :a WHERE id = :id');
+            $stmt->execute(['a' => $active ? 'true' : 'false', 'id' => $targetId]);
+            AdminLog::append($this->pdo, $actor, $active ? 'account_reactivated' : 'account_deactivated', 'profile', $targetId, ['reason' => trim($reason)]);
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+        return $this->profile($targetId);
+    }
+
+    /**
+     * @param array<string, mixed> $actor
+     */
+    private function applyRole(array $actor, string $targetId, string $from, string $to, string $reason, ?string $requestId, bool $inTransaction = false): void
+    {
+        $run = function () use ($actor, $targetId, $from, $to, $reason, $requestId): void {
+            $stmt = $this->pdo->prepare('UPDATE profiles SET role = :r WHERE id = :id');
+            $stmt->execute(['r' => $to, 'id' => $targetId]);
+            AdminLog::append($this->pdo, $actor, 'role_changed', 'profile', $targetId, array_filter([
+                'from' => $from, 'to' => $to, 'reason' => $reason, 'approved_request' => $requestId,
+            ], static fn ($v) => $v !== null));
+        };
+        if ($inTransaction) {
+            $run();
+            return;
+        }
+        $this->pdo->beginTransaction();
+        try {
+            $run();
+            $this->pdo->commit();
+        } catch (\Throwable $e) {
+            $this->pdo->rollBack();
+            throw $e;
+        }
+    }
+
+    private function assertNotLastSysadmin(string $targetId): void
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT COUNT(*) AS n FROM profiles WHERE role = 'sysadmin' AND id <> :id AND CAST(is_active AS TEXT) IN ('true', 't', '1')"
+        );
+        $stmt->execute(['id' => $targetId]);
+        if ((int) ($stmt->fetch()['n'] ?? 0) < 1) {
+            throw new DomainException('This is the last active system administrator. Appoint another one first.', 422);
+        }
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function profile(string $id): array
+    {
+        $stmt = $this->pdo->prepare('SELECT id, full_name, institutional_id, role, department, email, is_active FROM profiles WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        if (!is_array($row)) {
+            throw new DomainException('Account not found.', 404);
+        }
+        return $row;
+    }
+
+    /**
+     * @param array<string, mixed> $actor
+     */
+    public static function requireSysadmin(array $actor): void
+    {
+        if (AuthMiddleware::normalizeRole((string) ($actor['role'] ?? '')) !== 'sysadmin') {
+            throw new DomainException('Only a system administrator can do this.', 403);
+        }
+    }
+
+    public static function uuid(): string
+    {
+        $b = random_bytes(16);
+        $b[6] = chr((ord($b[6]) & 0x0f) | 0x40);
+        $b[8] = chr((ord($b[8]) & 0x3f) | 0x80);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
+    }
+}

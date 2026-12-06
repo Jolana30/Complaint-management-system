@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
   <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
-  <title>Committee Case Dossier - Ambo University CMS</title>
+  <title>Case File - Ambo University CMS</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -25,7 +25,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -49,10 +49,10 @@
   <main class="main-content">
     <div class="container" style="max-width: 920px;">
       
-      <div class="page-header" style="background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%); padding: 24px 20px; text-align: left; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+      <div class="page-header" style="background: var(--danger-fill); padding: 24px 20px; text-align: left; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
         <div>
-          <span class="header-badge" id="complaintIdBadge" style="background: rgba(255, 255, 255, 0.22);">CMP-105</span>
-          <h1 id="complaintTitle" style="font-size: 1.6rem; margin-top: 4px; margin-bottom: 0;">Case Dossier</h1>
+          <span class="header-badge" id="complaintIdBadge">CMP-105</span>
+          <h1 id="complaintTitle" style="font-size: 1.6rem; margin-top: 4px; margin-bottom: 0;">Case File</h1>
         </div>
         <div id="statusBadgeContainer">
           
@@ -60,7 +60,7 @@
       </div>
 
       <div class="card">
-        <h2 class="sr-only">Disciplinary Hearing Evidence & Dossier Details</h2>
+        <h2 class="sr-only">Case details</h2>
         <div class="meta-grid">
           <div class="meta-item">
             <span class="meta-label">Complainant Student</span>
@@ -111,7 +111,7 @@
               <line x1="12" y1="17" x2="12.01" y2="17"></line>
             </svg>
             <div>
-              <strong>Department Head Referral Rationale:</strong>
+              <strong>Why the Head of Department referred it:</strong>
               <div id="valAdminRemark" style="margin-top: 4px;">-</div>
             </div>
           </div>
@@ -134,14 +134,14 @@
         </div>
 
         <div style="margin-top: 32px;">
-          <h3 style="font-size: 1.15rem; margin-bottom: 14px;">Procedural Case Timeline</h3>
+          <h3 style="font-size: 1.15rem; margin-bottom: 14px;">Case history</h3>
           <div class="timeline" id="timelineList">
             
           </div>
         </div>
 
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border-color); flex-wrap: wrap;" id="dossierActionButtons">
-          <a href="committee_dashboard.html" class="btn btn-secondary">Back to Committee Docket</a>
+          <a href="committee_dashboard.html" class="btn btn-secondary">Back to Dashboard</a>
         </div>
       </div>
     </div>
@@ -160,12 +160,12 @@
       const complaint = window.AmboCMS.getComplaintById(complaintId);
       const user = window.AmboCMS.getCurrentUser();
 
-      if (!complaint) {
+      if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint)) {
         document.querySelector('.container').innerHTML = `
           <div class="card" style="text-align: center; padding: 48px;">
             <h2>Case File Not Found</h2>
-            <p style="color: var(--text-muted); margin: 12px 0 24px;">Case record "${complaintId}" does not exist on the committee docket.</p>
-            <a href="committee_dashboard.html" class="btn">Return to Docket</a>
+            <p style="color: var(--text-muted); margin: 12px 0 24px;">Case record "${complaintId}" was not found.</p>
+            <a href="committee_dashboard.html" class="btn">Back to Dashboard</a>
           </div>
         `;
         return;

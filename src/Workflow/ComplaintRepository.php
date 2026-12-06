@@ -1,0 +1,779 @@
+<?php
+
+declare(strict_types=1);
+
+namespace AmboCMS\Workflow;
+
+use AmboCMS\Discipline\StudentWarnings;
+use AmboCMS\Security\AccessPolicy;
+use AmboCMS\Security\AuditLogger;
+use DomainException;
+use PDO;
+
+/**
+ * Persistence and query layer for complaints, timelines, attachments, and outbox rows.
+ */
+final class ComplaintRepository
+{
+    public function __construct(private readonly PDO $pdo)
+    {
+    }
+
+    /**
+     * List complaints scoped by viewer role and redact sealed identities for teachers.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function listForUser(array $user): array
+    {
+        $role = (string) $user['role'];
+        if ($role === 'student') {
+            $stmt = $this->pdo->prepare(
+                'SELECT * FROM complaints WHERE student_uuid = :uid OR student_id = :sid ORDER BY created_at DESC'
+            );
+            $stmt->execute(['uid' => $user['id'], 'sid' => $user['institutional_id']]);
+        } elseif ($role === 'teacher') {
+            $stmt = $this->pdo->prepare(
+                "SELECT * FROM complaints
+                 WHERE (assigned_teacher_uuid = :uid OR assigned_teacher = :tname)
+                   AND track <> 'disciplinary' AND severity <> 'serious'
+                   AND status IN ('assigned', 'in_progress', 'needs_confirmation', 'remark_panel', 'academic_appeal', 'resolved')
+                 ORDER BY created_at DESC"
+            );
+            $stmt->execute(['uid' => $user['id'], 'tname' => $user['name']]);
+        } elseif ($role === 'gender') {
+            $stmt = $this->pdo->query(
+                "SELECT * FROM complaints WHERE (track = 'disciplinary' OR severity = 'serious') AND is_gender_related = true ORDER BY created_at DESC"
+            );
+        } elseif ($role === 'hod') {
+            $stmt = $this->pdo->query(
+                "SELECT * FROM complaints WHERE track <> 'disciplinary' AND severity <> 'serious' ORDER BY created_at DESC"
+            );
+        } elseif ($role === 'dc') {
+            $stmt = $this->pdo->query(
+                "SELECT * FROM complaints
+                 WHERE track = 'disciplinary'
+                    OR status IN ('dc_intake', 'joint_docket', 'dc_hearing', 'sanction_recommended', 'council_decided', 'escalated', 'committee_review', 'flagged_investigation')
+                 ORDER BY created_at DESC"
+            );
+        } elseif ($role === 'president') {
+            $stmt = $this->pdo->query('SELECT * FROM complaints ORDER BY created_at DESC');
+        } else {
+            return [];
+        }
+
+        $rows = $stmt ? $stmt->fetchAll() : [];
+        // Defence in depth: the SQL scopes above must agree with AccessPolicy.
+        $rows = array_values(array_filter($rows, static fn (array $row): bool => AccessPolicy::canView($user, $row)));
+        return array_map(
+            static fn (array $row): array => ComplaintStateMachine::redactForRole($row, $role),
+            $rows
+        );
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    public function findById(string $id, ?string $viewerRole = null): ?array
+    {
+        $stmt = $this->pdo->prepare('SELECT * FROM complaints WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $id]);
+        $row = $stmt->fetch();
+        if (!is_array($row)) {
+            return null;
+        }
+
+        $timelineStmt = $this->pdo->prepare('SELECT * FROM complaint_timeline WHERE complaint_id = :id ORDER BY id ASC');
+        $timelineStmt->execute(['id' => $id]);
+        $row['timeline'] = $timelineStmt->fetchAll() ?: [];
+
+        $attStmt = $this->pdo->prepare('SELECT id, original_filename, mime_type, size_bytes, uploader_role, created_at FROM complaint_attachments WHERE complaint_id = :id ORDER BY created_at ASC');
+        $attStmt->execute(['id' => $id]);
+        $row['attachments'] = $attStmt->fetchAll() ?: [];
+
+        if ($viewerRole !== null) {
+            $row = ComplaintStateMachine::redactForRole($row, $viewerRole);
+        }
+
+        return $row;
+    }
+
+    /**
+     * Fetch one complaint for a user, or null if it doesn't exist OR the user may not see it.
+     * Both cases look identical to the caller, so IDs can't be probed for existence.
+     *
+     * @param array<string, mixed> $user
+     * @return array<string, mixed>|null
+     */
+    public function findForUser(string $id, array $user): ?array
+    {
+        $row = $this->findById($id);
+        if ($row === null || !AccessPolicy::canView($user, $row)) {
+            return null;
+        }
+        return ComplaintStateMachine::redactForRole($row, (string) $user['role']);
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function getNotificationsForComplaint(string $complaintId): array
+    {
+        $stmt = $this->pdo->prepare(
+            'SELECT id, channel, event_type, recipient_target_masked, status, provider_message_id, sent_at, created_at
+             FROM notification_outbox WHERE complaint_id = :cid ORDER BY created_at DESC LIMIT 25'
+        );
+        $stmt->execute(['cid' => $complaintId]);
+        return $stmt->fetchAll() ?: [];
+    }
+
+    /**
+     * Create a new complaint inside a transaction and write its genesis audit entry.
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function create(array $user, array $input): array
+    {
+        $track = ($input['track'] ?? '') === 'disciplinary' || ($input['severity'] ?? '') === 'serious'
+            ? ComplaintStateMachine::TRACK_DISCIPLINARY
+            : ComplaintStateMachine::TRACK_ACADEMIC;
+        $isSealed = !empty($input['is_identity_sealed']);
+        $severity = $track === 'disciplinary' ? 'serious' : (($input['severity'] ?? 'normal') === 'serious' ? 'serious' : 'normal');
+        $urgency = (string) ($input['urgency'] ?? ($track === 'disciplinary' ? 'critical' : 'medium'));
+        // Disciplinary complaints go straight to Disciplinary Committee; academic ones wait for the Head of Department.
+        $initialStatus = $track === ComplaintStateMachine::TRACK_DISCIPLINARY ? 'dc_intake' : 'pending';
+        $isGenderRelated = !empty($input['is_gender_related'])
+            || stripos((string) ($input['category'] ?? ''), 'gender') !== false
+            || stripos((string) ($input['category'] ?? ''), 'sexual') !== false;
+        $slaDueAt = ComplaintStateMachine::computeSlaDueAt($track, $initialStatus);
+        // The student names the teacher concerned (a course can have more than one).
+        // The HoD checks or corrects the name in triage; the teacher sees nothing until then.
+        $teacherUuidInput = trim((string) ($input['teacher_uuid'] ?? ''));
+        if ($teacherUuidInput !== '') {
+            // The student picked from this semester's roster: check the pick by account ID.
+            [$teacherUuid, $teacherName] = $this->teacherFromRoster(
+                $teacherUuidInput,
+                (string) ($input['department'] ?? $user['department']),
+                (string) ($input['course'] ?? '')
+            );
+        } else {
+            // Legacy: name typed by the student (the prototype screens). Remove once every
+            // form sends teacher_uuid, because matching by name can pick the wrong person.
+            $teacherName = trim((string) ($input['teacher_name'] ?? $input['assigned_teacher'] ?? ''));
+            $teacherName = $teacherName === '' ? null : mb_substr($teacherName, 0, 120);
+            $teacherUuid = $teacherName !== null ? $this->resolveTeacherUuid($teacherName) : null;
+        }
+
+        // Nobody handles a complaint about themselves: one naming the department's own HoD goes to the VPAA.
+        $handlerRole = $this->handlerFor($teacherUuid, (string) ($input['department'] ?? $user['department']));
+
+        $this->pdo->beginTransaction();
+        try {
+            $seq = $this->pdo->query("SELECT nextval('public.complaint_id_seq') AS n")->fetch();
+            $num = (int) ($seq['n'] ?? random_int(200, 999));
+            $id = "CMP-{$num}";
+            $trackingPin = 'AM' . strtoupper(bin2hex(random_bytes(2)));
+
+            $stmt = $this->pdo->prepare(
+                'INSERT INTO complaints (
+                    id, tracking_pin, student_uuid, student_name, student_id, department, course,
+                    category, track, is_identity_sealed, is_gender_related, severity, urgency, title, message,
+                    status, admin_remark, attachment_name, submitted_date, incident_date, sla_due_at,
+                    assigned_teacher, assigned_teacher_uuid, handler_role
+                 ) VALUES (
+                    :id, :pin, :suid, :sname, :sid, :dept, :course,
+                    :cat, :track, :sealed, :gender, :sev, :urg, :title, :msg,
+                    :status, :remark, :att, current_date, :inc_date, :sla,
+                    :tname, :tuuid, :handler
+                 )'
+            );
+            $stmt->execute([
+                'id' => $id,
+                'pin' => $trackingPin,
+                'suid' => $user['id'],
+                'sname' => $user['name'],
+                'sid' => $user['institutional_id'] ?: ($input['student_id'] ?? 'ugr/00000/16'),
+                'dept' => (string) ($input['department'] ?? $user['department']),
+                'course' => (string) ($input['course'] ?? 'General'),
+                'cat' => (string) ($input['category'] ?? 'Assessment & Grading'),
+                'track' => $track,
+                'sealed' => $isSealed ? 'true' : 'false',
+                'gender' => ($track === ComplaintStateMachine::TRACK_DISCIPLINARY && $isGenderRelated) ? 'true' : 'false',
+                'sev' => $severity,
+                'urg' => $urgency,
+                'title' => trim((string) $input['title']),
+                'msg' => trim((string) $input['message']),
+                'status' => $initialStatus,
+                'remark' => $track === 'disciplinary'
+                    ? 'Received directly by the Disciplinary Committee. The course teacher is not informed.'
+                    : null,
+                'att' => $input['attachment_name'] ?? null,
+                'inc_date' => (string) ($input['incident_date'] ?? gmdate('Y-m-d')),
+                'sla' => $slaDueAt,
+                'tname' => $teacherName,
+                'tuuid' => $teacherUuid,
+                'handler' => $handlerRole,
+            ]);
+
+            $submitText = $isSealed
+                ? 'Submitted with a sealed identity. The teacher will not see who sent it.'
+                : "Complaint registered by {$user['name']}.";
+            AuditLogger::append($this->pdo, $id, $user['id'], $user['role'], 'Complaint Submitted', $submitText);
+
+            $triageTitle = $track === 'disciplinary' ? 'Received by Disciplinary Committee' : 'Pending Department Review';
+            $triageText = $track === 'disciplinary'
+                ? 'Routed directly to the Disciplinary Committee. The course teacher is not informed.'
+                : 'Awaiting triage by the Department Head.';
+            AuditLogger::append($this->pdo, $id, null, 'system', $triageTitle, $triageText);
+
+            $this->pdo->commit();
+            return $this->findById($id, $user['role']) ?? [];
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Edit a complaint only while in `pending` status and owned by the student.
+     *
+     * @param array<string, mixed> $updates
+     * @return array<string, mixed>
+     */
+    public function updatePending(string $id, array $user, array $updates): array
+    {
+        $existing = $this->findById($id);
+        if ($existing === null || !AccessPolicy::canView($user, $existing)) {
+            throw new DomainException('Complaint not found.', 404);
+        }
+        if ($user['role'] !== 'student' || ($existing['student_uuid'] !== $user['id'] && $existing['student_id'] !== $user['institutional_id'])) {
+            throw new DomainException('Only the owning student may edit this complaint.', 403);
+        }
+        if ($existing['status'] !== 'pending') {
+            throw new DomainException('Complaints can only be edited while in Pending status.', 422);
+        }
+
+        // The track is fixed at filing. A student who filed on the wrong track withdraws
+        // (academic) or the HoD refers it to Disciplinary Committee; an edit never moves it.
+        $track = (string) $existing['track'];
+        $teacherName = array_key_exists('teacher_name', $updates)
+            ? (trim((string) $updates['teacher_name']) === '' ? null : mb_substr(trim((string) $updates['teacher_name']), 0, 120))
+            : ($existing['assigned_teacher'] ?? null);
+        $sealed = isset($updates['is_identity_sealed']) ? (bool) $updates['is_identity_sealed'] : (bool) $existing['is_identity_sealed'];
+
+        $this->pdo->beginTransaction();
+        try {
+            $stmt = $this->pdo->prepare(
+                'UPDATE complaints
+                 SET department = :dept, course = :course, category = :cat, track = :track,
+                     is_identity_sealed = :sealed, urgency = :urg, title = :title,
+                     message = :msg, incident_date = :inc_date, attachment_name = :att,
+                     assigned_teacher = :tname, assigned_teacher_uuid = :tuuid
+                 WHERE id = :id'
+            );
+            $stmt->execute([
+                'dept' => (string) ($updates['department'] ?? $existing['department']),
+                'course' => (string) ($updates['course'] ?? $existing['course']),
+                'cat' => (string) ($updates['category'] ?? $existing['category']),
+                'track' => $track,
+                'sealed' => $sealed ? 'true' : 'false',
+                'urg' => (string) ($updates['urgency'] ?? $existing['urgency']),
+                'title' => trim((string) ($updates['title'] ?? $existing['title'])),
+                'msg' => trim((string) ($updates['message'] ?? $existing['message'])),
+                'inc_date' => (string) ($updates['incident_date'] ?? $existing['incident_date']),
+                'att' => $updates['attachment_name'] ?? $existing['attachment_name'],
+                'tname' => $teacherName,
+                'tuuid' => $teacherName !== null ? $this->resolveTeacherUuid((string) $teacherName) : null,
+                'id' => $id,
+            ]);
+
+            AuditLogger::append($this->pdo, $id, $user['id'], $user['role'], 'Edited by Student', 'Student updated complaint details during pending triage window.');
+            $this->pdo->commit();
+            return $this->findById($id, $user['role']) ?? [];
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Execute a validated state-machine transition and append a tamper-evident timeline entry.
+     *
+     * @param array<string, mixed> $payload
+     * @return array<string, mixed>
+     */
+    public function transition(string $id, array $user, string $action, array $payload): array
+    {
+        $existing = $this->findById($id);
+        if ($existing === null || !AccessPolicy::canView($user, $existing)) {
+            throw new DomainException('Complaint not found.', 404);
+        }
+        if ($action === 'assign_teacher' && AccessPolicy::isDisciplinary($existing)) {
+            throw new DomainException('Disciplinary cases are never assigned to a teacher.', 422);
+        }
+
+        $this->assertMayAct($existing, $user, $action, $payload);
+
+        $targetStatus = ComplaintStateMachine::resolveTargetStatus(
+            $action,
+            (string) $user['role'],
+            (string) $existing['status'],
+            (string) $existing['track'],
+            isset($payload['teacher_status']) ? (string) $payload['teacher_status'] : null
+        );
+
+        $nextTrack = match ($action) {
+            'refer_to_dc' => ComplaintStateMachine::TRACK_DISCIPLINARY,
+            'return_to_hod' => ComplaintStateMachine::TRACK_ACADEMIC,
+            default => (string) $existing['track'],
+        };
+        $slaDueAt = ComplaintStateMachine::computeSlaDueAt($nextTrack, $targetStatus);
+        $appealDeadline = ComplaintStateMachine::computeAppealDeadline($targetStatus);
+
+        $fields = [
+            'status' => $targetStatus,
+            'track' => $nextTrack,
+            'sla_due_at' => $slaDueAt,
+            'appeal_deadline_at' => $appealDeadline,
+        ];
+
+        $afterUpdate = [];
+        $eventTitle = 'Workflow Updated';
+        $eventText = "Action {$action} executed by {$user['name']}.";
+
+        switch ($action) {
+            case 'assign_teacher':
+                // Confirms the teacher the student named, or corrects it.
+                $teacher = trim((string) ($payload['assigned_teacher'] ?? $existing['assigned_teacher'] ?? ''));
+                if ($teacher === '') {
+                    throw new DomainException('Name the teacher concerned before sending the case on.', 422);
+                }
+                $corrected = $teacher !== (string) ($existing['assigned_teacher'] ?? '');
+                $blind = !empty($payload['blind_review']);
+                $fields['assigned_teacher'] = $teacher;
+                $fields['assigned_teacher_uuid'] = $this->resolveTeacherUuid($teacher);
+                $fields['handler_role'] = $this->handlerFor($fields['assigned_teacher_uuid'], (string) $existing['department']);
+                if ($fields['handler_role'] !== AccessPolicy::handlerRole($existing)) {
+                    $eventNote = $fields['handler_role'] === 'president'
+                        ? ' The teacher named is this department\'s Head, so the VPAA now handles the complaint.'
+                        : ' The Head of Department handles the complaint again.';
+                }
+                $fields['admin_remark'] = trim((string) ($payload['admin_remark'] ?? 'Assigned to course teacher for academic review.'))
+                    . ($blind ? ' [Blind Review Protocol Active: Student details redacted]' : '');
+                $who = $user['role'] === 'president' ? 'The VPAA' : 'Department Head';
+                $eventTitle = $blind ? 'Assigned for Blind Remarking' : 'Assigned to Instructor';
+                $eventText = ($corrected
+                        ? "{$who} corrected the teacher concerned to {$teacher} and sent the case on."
+                        : "{$who} confirmed {$teacher} as the teacher concerned and sent the case on.")
+                    . ($blind ? ' Exam script redacted for blind evaluation.' : '')
+                    . ($eventNote ?? '');
+                break;
+
+            case 'convene_remark_panel':
+                $notes = trim((string) ($payload['notes'] ?? 'Neutral 3-member faculty evaluation convened by Department Head.'));
+                $fields['admin_remark'] = "3-Member Neutral Panel Convened: \"{$notes}\"";
+                $eventTitle = 'Neutral Remark Panel Convened';
+                $eventText = 'Department Head convened a 3-member neutral faculty panel for binding blind evaluation.';
+                break;
+
+            case 'endorse_grade':
+                $remark = trim((string) ($payload['remark'] ?? 'Department Head signed grade correction slip to Registrar.'));
+                $fields['admin_remark'] = "Official Grade Amendment Endorsed: {$remark}";
+                $eventTitle = 'Grade Amendment Endorsed to Registrar';
+                $eventText = 'Department Head signed official grade correction slip. Transmitted to University Registrar. Case resolved.';
+                break;
+
+            case 'escalate_vpaa':
+                $reason = trim((string) ($payload['reason'] ?? 'Departmental grade impasse escalated for academic arbitration.'));
+                $fields['admin_remark'] = "Escalated to Academic Affairs (VPAA): \"{$reason}\"";
+                $eventTitle = 'Escalated to Academic Affairs (VPAA)';
+                $eventText = "Case escalated to Vice President for Academic Affairs. Rationale: \"{$reason}\"";
+                break;
+
+            case 'decline_complaint':
+                // "Not upheld": made in good faith but not supported. Every decline states its facts.
+                $facts = self::requireFacts($payload);
+                $type = (string) ($payload['decline_reason_type'] ?? 'not_upheld');
+                if (!in_array($type, ['not_upheld', 'out_of_scope', 'insufficient_evidence'], true)) {
+                    throw new DomainException('Choose why the complaint is declined: not upheld, outside our scope, or not enough evidence. For a complaint the student knew was untrue, use "False complaint".', 422);
+                }
+                $fields['decline_reason'] = $facts;
+                $fields['decline_reason_type'] = $type;
+                $eventTitle = match ($user['role']) {
+                    'dc' => 'Declined by the Disciplinary Committee',
+                    'president' => 'Declined by the VPAA',
+                    default => 'Declined by the Head of Department',
+                };
+                $eventText = "Facts: {$facts}";
+                break;
+
+            case 'mark_false_complaint':
+                // The student knew it was untrue. Needs the facts AND proof, and gives a warning.
+                if (AccessPolicy::isDisciplinary($existing)) {
+                    throw new DomainException('A disciplinary complaint is decided by the Disciplinary Committee.', 422);
+                }
+                $facts = self::requireFacts($payload);
+                $proofId = trim((string) ($payload['proof_attachment_id'] ?? ''));
+                $this->assertProofAttachment($id, $proofId);
+                if (empty($existing['student_uuid'])) {
+                    throw new DomainException('This complaint has no student account to warn.', 422);
+                }
+                $fields['decline_reason'] = $facts;
+                $fields['decline_reason_type'] = 'false_complaint';
+                $eventTitle = 'Found to Be a False Complaint';
+                $eventText = "Facts: {$facts} Proof is attached to the case. The student has been given a warning and may appeal to the VPAA within 7 days.";
+                $afterUpdate[] = function () use ($id, $existing, $user, $facts, $proofId): void {
+                    (new StudentWarnings($this->pdo))->issue($id, (string) $existing['student_uuid'], (string) $user['id'], $facts, $proofId);
+                };
+                break;
+
+            case 'request_revision':
+                $note = trim((string) ($payload['reason'] ?? 'Please revise assessment response with marking rubric.'));
+                $fields['admin_remark'] = "Revision requested: {$note}";
+                $eventTitle = 'Revision Requested by HoD';
+                $eventText = "Department Head requested faculty revisions: \"{$note}\"";
+                break;
+
+            case 'teacher_respond':
+                $reply = trim((string) ($payload['teacher_reply'] ?? ''));
+                $fields['teacher_reply'] = $reply;
+                $fields['assigned_teacher'] = (string) $user['name'];
+                $fields['assigned_teacher_uuid'] = (string) $user['id'];
+                if (!empty($payload['teacher_attachment'])) {
+                    $fields['teacher_attachment'] = (string) $payload['teacher_attachment'];
+                }
+                $eventTitle = match ($targetStatus) {
+                    'needs_confirmation' => 'Proposed Resolution Submitted to HoD',
+                    'remark_panel' => 'Neutral Remark Panel Requested',
+                    default => 'Teacher Progress Update',
+                };
+                $eventText = "Instructor {$user['name']} submitted response: \"" . mb_substr($reply, 0, 120) . '"';
+                break;
+
+            case 'refer_to_dc':
+
+                $reason = trim((string) ($payload['reason'] ?? 'Department Head referred the case as a disciplinary matter.'));
+
+                $fields['severity'] = 'serious';
+                // Only a gender-related case opens the file to the Gender Directorate (read-only).
+                $fields['is_gender_related'] = !empty($payload['is_gender_related']) ? 'true' : 'false';
+
+                $fields['admin_remark'] = "Referred to the Disciplinary Committee: {$reason}";
+
+                $eventTitle = 'Referred to Disciplinary Committee';
+
+                $eventText = 'Department Head referred the case to the Disciplinary Committee. The course teacher no longer has access.';
+
+                break;
+
+
+            case 'return_to_hod':
+
+                $reason = trim((string) ($payload['reason'] ?? 'Disciplinary Committee found this to be an academic matter.'));
+
+                $fields['severity'] = 'normal';
+
+                $fields['admin_remark'] = "Returned to the Department Head by Disciplinary Committee: {$reason}";
+
+                $eventTitle = 'Returned to Department Head';
+
+                $eventText = 'The Disciplinary Committee returned the case to the academic track.';
+
+                break;
+
+
+            case 'schedule_hearing':
+                $hearing = trim((string) ($payload['hearing_date'] ?? ''));
+                $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $hearing);
+                if ($parsed === false || $parsed->format('Y-m-d') !== $hearing) {
+                    throw new DomainException('Choose the hearing date (YYYY-MM-DD).', 422);
+                }
+                if ($hearing < gmdate('Y-m-d')) {
+                    throw new DomainException('The hearing date cannot be in the past.', 422);
+                }
+                // The hearing date is the next deadline: end of that day, Ethiopian time.
+                $fields['hearing_date'] = $hearing;
+                $fields['sla_due_at'] = $hearing . 'T20:59:59Z';
+                $again = (string) $existing['status'] === 'dc_hearing';
+                $fields['admin_remark'] = "Disciplinary Committee hearing scheduled for {$hearing}.";
+                $eventTitle = $again ? 'New Hearing Date Set' : 'Disciplinary Committee Hearing Scheduled';
+                $eventText = "The Disciplinary Committee scheduled a hearing for {$hearing}. The case is due by the end of that day.";
+                break;
+
+            case 'submit_dc_recommendation':
+                $actionRec = trim((string) ($payload['action_recommended'] ?? 'Formal Written Warning'));
+                $decisionText = trim((string) ($payload['decision_text'] ?? ''));
+                $ruling = trim((string) ($payload['finding_ruling'] ?? 'Substantiated'));
+                $hearingDate = trim((string) ($payload['hearing_date'] ?? gmdate('Y-m-d')));
+                $fields['committee_decision'] = $decisionText;
+                $fields['dc_recommended_penalty'] = mb_substr($actionRec, 0, 200);
+                $fields['admin_remark'] = "Disciplinary Committee Hearing Completed: Recommendation ({$actionRec}) sent to the University Council.";
+                $eventTitle = 'Disciplinary Committee Penalty Recommended to the University Council';
+                $eventText = "Hearing concluded on {$hearingDate}. Finding: \"{$ruling}\". Recommended Penalty: \"{$actionRec}\".";
+                break;
+
+            case 'record_council_resolution':
+                $council = CouncilResolution::validate($payload, $existing);
+                $this->assertMinutesAttachment($id, $council['minutes_attachment_id']);
+                $fields['council_meeting_date'] = $council['meeting_date'];
+                $fields['council_resolution_ref'] = $council['resolution_ref'];
+                $fields['council_decision'] = $council['decision'];
+                $fields['council_final_penalty'] = $council['final_penalty'];
+                $fields['council_reason'] = $council['reason'];
+                $fields['council_minutes_attachment_id'] = $council['minutes_attachment_id'];
+                $fields['admin_remark'] = 'University Council ' . CouncilResolution::verb($council['decision'])
+                    . " the penalty: {$council['final_penalty']}. Awaiting the President's endorsement.";
+                $eventTitle = CouncilResolution::eventTitle($council['decision']);
+                $eventText = CouncilResolution::eventText($council, (string) ($existing['dc_recommended_penalty'] ?? ''));
+                break;
+
+            case 'promulgate_decree':
+                // The decree endorses the Council's final penalty. After an appeal
+                // (president_review) the President may set a new one with reasons.
+                $finalPenalty = trim((string) ($existing['council_final_penalty'] ?? ''));
+                if ((string) $existing['status'] === 'president_review' && trim((string) ($payload['appeal_penalty'] ?? '')) !== '') {
+                    $finalPenalty = mb_substr(trim((string) $payload['appeal_penalty']), 0, 200);
+                }
+                if ($finalPenalty === '') {
+                    throw new DomainException('No University Council resolution is on file. Record the Council\'s decision before the decree.', 422);
+                }
+                $decreeNote = trim((string) ($payload['decree_text'] ?? ''));
+                $decreeText = $finalPenalty . ($decreeNote !== '' ? " — {$decreeNote}" : '');
+                $ref = trim((string) ($existing['council_resolution_ref'] ?? ''));
+                $fields['presidential_decree'] = $decreeText;
+                $fields['final_penalty'] = $finalPenalty;
+                $fields['admin_remark'] = "Presidential Decree Promulgated: {$finalPenalty}";
+                $eventTitle = 'Presidential Decree Promulgated';
+                $eventText = "The President endorsed the final penalty: \"{$finalPenalty}\""
+                    . ($ref !== '' ? " (University Council resolution {$ref})" : '')
+                    . '. The teacher concerned has been notified of the decision. 7-day appeal window opened.';
+                break;
+
+            case 'remand_dc':
+                // The President picks a reason from the list, or "Other" and writes it.
+                $code = (string) ($payload['reason_code'] ?? '');
+                if (!array_key_exists($code, ComplaintStateMachine::REMAND_REASONS)) {
+                    throw new DomainException('Choose why the case is sent back.', 422);
+                }
+                $note = trim((string) ($payload['reason_text'] ?? $payload['reason'] ?? ''));
+                if ($code === 'other' && mb_strlen($note) < 20) {
+                    throw new DomainException('Write the reason for sending the case back (at least 20 characters).', 422);
+                }
+                $reason = $code === 'other'
+                    ? $note
+                    : ComplaintStateMachine::REMAND_REASONS[$code] . ($note !== '' ? ". {$note}" : '');
+                $fields['remand_reason_code'] = $code;
+                $fields['remand_reason_text'] = $note === '' ? null : mb_substr($note, 0, 2000);
+                $fields['hearing_date'] = null;
+                // The Committee has 48 hours to set the new hearing date.
+                $fields['sla_due_at'] = gmdate('Y-m-d\TH:i:s\Z', time() + 48 * 3600);
+                // A re-hearing produces a new recommendation, which goes back to the Council.
+                foreach (CouncilResolution::COLUMNS as $col) {
+                    $fields[$col] = null;
+                }
+                // A fresh deadline comes with the new status; remands are counted so repeats show.
+                $fields['remand_count'] = (string) (((int) ($existing['remand_count'] ?? 0)) + 1);
+                $fields['admin_remark'] = "Sent back to the Disciplinary Committee by the President: \"{$reason}\"";
+                $eventTitle = 'Sent Back for a New Hearing';
+                $eventText = "The President sent the case back to the Disciplinary Committee for a new hearing. Reason: \"{$reason}\". The Committee has 48 hours to set the new hearing date.";
+                break;
+
+            case 'vpaa_determination':
+                $warnings = new StudentWarnings($this->pdo);
+                if ($warnings->warningUnderAppeal($id) !== null) {
+                    $decision = (string) ($payload['warning_decision'] ?? '');
+                    if (!in_array($decision, ['uphold', 'overturn'], true)) {
+                        throw new DomainException('This appeal includes a false-complaint warning. Decide whether the warning stands (uphold) or is removed (overturn).', 422);
+                    }
+                    $afterUpdate[] = function () use ($warnings, $id, $decision, $user): void {
+                        $warnings->decideAppeal($id, $decision === 'uphold', (string) $user['id']);
+                    };
+                    $warningNote = $decision === 'uphold' ? ' The false-complaint warning stands.' : ' The false-complaint warning is removed.';
+                }
+                $det = trim((string) ($payload['determination'] ?? 'Academic determination issued to Registrar.'));
+                $fields['academic_determination'] = $det;
+                $fields['admin_remark'] = "VPAA Determination: {$det}";
+                $eventTitle = 'VPAA Final Determination Issued';
+                $eventText = "Vice President for Academic Affairs concluded review: \"{$det}\". Registrar notified." . ($warningNote ?? '');
+                break;
+
+            case 'withdraw':
+                $reason = trim((string) ($payload['reason'] ?? ''));
+                $fields['admin_remark'] = 'Withdrawn by the student' . ($reason !== '' ? ": \"{$reason}\"" : '.');
+                $eventTitle = 'Withdrawn by Student';
+                $eventText = $reason !== '' ? "The student withdrew the complaint. Reason: \"{$reason}\"" : 'The student withdrew the complaint.';
+                break;
+
+            case 'file_appeal':
+                if ($user['role'] === 'president') {
+                    // Entered by the President's office for a teacher who appealed in person.
+                    if (!AccessPolicy::isDisciplinary($existing) || (string) $existing['status'] !== 'resolved') {
+                        throw new DomainException('The President\'s office enters appeals only for teachers, on decided disciplinary cases.', 422);
+                    }
+                    if (mb_strlen(trim((string) ($payload['grounds'] ?? ''))) < 20) {
+                        throw new DomainException('Write the teacher\'s grounds for appeal as they gave them.', 422);
+                    }
+                }
+                if ((string) ($existing['decline_reason_type'] ?? '') === 'false_complaint') {
+                    $afterUpdate[] = function () use ($id): void {
+                        (new StudentWarnings($this->pdo))->onAppealFiled($id);
+                    };
+                }
+                $grounds = trim((string) ($payload['grounds'] ?? 'Formal 7-day statutory appeal.'));
+                $targetBody = $nextTrack === 'disciplinary' ? 'University President' : 'Vice President for Academic Affairs (VPAA)';
+                $fields['admin_remark'] = "7-Day Appeal Filed to {$targetBody}. Grounds: \"{$grounds}\"";
+                $eventTitle = "7-Day Appeal Filed to {$targetBody}";
+                $eventText = ($user['role'] === 'president'
+                        ? "Appeal by the teacher concerned, entered by the President's office. "
+                        : "Appealed by {$user['name']}. ")
+                    . "Grounds: \"{$grounds}\"";
+                break;
+        }
+
+        $this->pdo->beginTransaction();
+        try {
+            $setClauses = [];
+            $params = ['id' => $id];
+            foreach ($fields as $col => $val) {
+                $setClauses[] = "{$col} = :{$col}";
+                $params[$col] = $val;
+            }
+
+            $sql = 'UPDATE complaints SET ' . implode(', ', $setClauses) . ' WHERE id = :id';
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+
+            AuditLogger::append($this->pdo, $id, $user['id'], (string) $user['role'], $eventTitle, $eventText);
+            foreach ($afterUpdate as $step) {
+                $step();
+            }
+            $this->pdo->commit();
+
+            return $this->findById($id, (string) $user['role']) ?? [];
+        } catch (\Throwable $e) {
+            if ($this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    /**
+     * Who may act on this complaint now. Nobody acts on a complaint about themselves
+     * (except answering it as the teacher concerned); the HoD's triage actions go to the
+     * VPAA on a complaint that names the department's own HoD (decided 6 Dec 2026).
+     *
+     * @param array<string, mixed> $existing
+     * @param array<string, mixed> $user
+     * @param array<string, mixed> $payload
+     */
+    private function assertMayAct(array $existing, array $user, string $action, array $payload): void
+    {
+        $role = (string) $user['role'];
+        if ($action === 'teacher_respond') {
+            if ($role === 'hod' && !AccessPolicy::namesUser($existing, $user)) {
+                throw new DomainException('Only the teacher named in the complaint can respond to it.', 403);
+            }
+            return;
+        }
+        if ($role !== 'student' && AccessPolicy::namesUser($existing, $user)) {
+            throw new DomainException('You cannot act on a complaint about yourself.', 403);
+        }
+        if (in_array($action, ComplaintStateMachine::HOD_ACTIONS, true) && in_array($role, ['hod', 'president'], true)) {
+            if (AccessPolicy::isDisciplinary($existing)) {
+                throw new DomainException('Disciplinary complaints are handled by the Disciplinary Committee.', 403);
+            }
+            if (AccessPolicy::handlerRole($existing) !== $role) {
+                throw new DomainException($role === 'president'
+                    ? 'The Head of Department handles this complaint.'
+                    : 'This complaint names the Head of Department, so the VPAA handles it.', 403);
+            }
+        }
+    }
+
+    /** 'president' (the VPAA) when the named teacher is this department's own HoD, else 'hod'. */
+    private function handlerFor(?string $teacherUuid, string $department): string
+    {
+        if ($teacherUuid === null || $teacherUuid === '') {
+            return 'hod';
+        }
+        $stmt = $this->pdo->prepare('SELECT role, department FROM profiles WHERE id = :id LIMIT 1');
+        $stmt->execute(['id' => $teacherUuid]);
+        $p = $stmt->fetch();
+        return (is_array($p) && $p['role'] === 'hod' && strcasecmp(trim((string) $p['department']), trim($department)) === 0)
+            ? 'president' : 'hod';
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private static function requireFacts(array $payload): string
+    {
+        $facts = trim((string) ($payload['facts'] ?? $payload['reason'] ?? ''));
+        if (mb_strlen($facts) < StudentWarnings::MIN_FACTS) {
+            throw new DomainException('State the facts the decision is based on (at least ' . StudentWarnings::MIN_FACTS . ' characters). The student reads them.', 422);
+        }
+        return mb_substr($facts, 0, 4000);
+    }
+
+    /** Proof for a false complaint: a file on this case, added by staff (not the student). */
+    private function assertProofAttachment(string $complaintId, string $attachmentId): void
+    {
+        if ($attachmentId === '') {
+            throw new DomainException('Attach the proof (for example the original exam paper) before marking a complaint as false.', 422);
+        }
+        $stmt = $this->pdo->prepare("SELECT uploader_role FROM complaint_attachments WHERE id = :a AND complaint_id = :c LIMIT 1");
+        $stmt->execute(['a' => $attachmentId, 'c' => $complaintId]);
+        $row = $stmt->fetch();
+        if (!is_array($row) || in_array((string) $row['uploader_role'], ['student', ''], true)) {
+            throw new DomainException('The proof must be a file attached to this case by the teacher, HoD or VPAA.', 422);
+        }
+    }
+
+    /**
+     * The Council's signed minutes must already be uploaded to this case by the Office of the President.
+     */
+    private function assertMinutesAttachment(string $complaintId, string $attachmentId): void
+    {
+        $stmt = $this->pdo->prepare(
+            "SELECT mime_type, original_filename FROM complaint_attachments
+             WHERE id = :aid AND complaint_id = :cid AND uploader_role = 'president' LIMIT 1"
+        );
+        $stmt->execute(['aid' => $attachmentId, 'cid' => $complaintId]);
+        $row = $stmt->fetch();
+        if (!is_array($row)) {
+            throw new DomainException('Upload the signed Council minutes to this case first.', 422);
+        }
+        $ext = strtolower(pathinfo((string) $row['original_filename'], PATHINFO_EXTENSION));
+        if (!in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+            throw new DomainException('The Council minutes must be a PDF or a scanned image (JPG or PNG).', 422);
+        }
+    }
+
+    /**
+     * @return array{0: string, 1: string} teacher UUID and display name
+     */
+    private function teacherFromRoster(string $teacherUuid, string $department, string $course): array
+    {
+        $roster = new \AmboCMS\Roster\RosterRepository($this->pdo);
+        foreach ($roster->teachersForCourse($department, $course) as $t) {
+            if (hash_equals((string) $t['id'], $teacherUuid)) {
+                return [(string) $t['id'], (string) $t['full_name']];
+            }
+        }
+        throw new DomainException('Choose the teacher from the list for this course. If they are missing, tell your Department Head.', 422);
+    }
+
+    private function resolveTeacherUuid(string $teacherName): ?string
+    {
+        $stmt = $this->pdo->prepare("SELECT id FROM profiles WHERE role IN ('teacher', 'hod') AND full_name = :name LIMIT 1");
+        $stmt->execute(['name' => $teacherName]);
+        $row = $stmt->fetch();
+        return is_array($row) ? (string) $row['id'] : null;
+    }
+}

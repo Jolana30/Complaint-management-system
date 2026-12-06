@@ -1,0 +1,20 @@
+{
+  "functions": {
+    "api/**/*.php": {
+      "runtime": "vercel-php@0.8.0",
+      "maxDuration": 10
+    }
+  },
+  "rewrites": [
+    { "source": "/src/(.*)", "destination": "/404.html" },
+    { "source": "/supabase/(.*)", "destination": "/404.html" },
+    { "source": "/scripts/(.*)", "destination": "/404.html" },
+    { "source": "/tests/(.*)", "destination": "/404.html" }
+  ],
+  "crons": [
+    {
+      "path": "/api/cron/daily_maintenance.php",
+      "schedule": "0 6 * * *"
+    }
+  ]
+}

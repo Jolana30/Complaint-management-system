@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="theme-color" content="#0B427A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -25,7 +25,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -68,14 +68,14 @@
           </div>
 
           <div style="display: flex; gap: 10px; align-items: center; flex: 1 1 300px; justify-content: flex-end; flex-wrap: wrap;">
-            <select id="departmentFilter" style="max-width: 180px; padding: 7px 10px; font-size: 0.88rem;">
+            <select id="departmentFilter" aria-label="Filter by department" style="max-width: 180px; padding: 7px 10px; font-size: 0.88rem;">
               <option value="all">All Departments</option>
               <option value="Information Technology">Information Technology</option>
               <option value="Computer Science">Computer Science</option>
               <option value="Electrical and Computer Engineering">Electrical & Computer Eng.</option>
               <option value="Mechanical Engineering">Mechanical Engineering</option>
             </select>
-            <input type="text" id="adminSearchInput" placeholder="Search ID, title, student..." style="max-width: 220px; padding: 7px 12px; font-size: 0.88rem;">
+            <input type="search" id="adminSearchInput" aria-label="Search complaints" placeholder="Search ID, title, student…" style="max-width: 220px; padding: 7px 12px; font-size: 0.88rem;">
           </div>
         </div>
       </div>
@@ -132,7 +132,7 @@
       }
 
       function render() {
-        const all = window.AmboCMS.getComplaints();
+        const all = window.AmboCMS.getComplaintsForUser(window.AmboCMS.getCurrentUser());
         let filtered = all;
 
         if (activeFilter !== 'all') {
@@ -145,8 +145,9 @@
               c.status === 'escalated' ||
               c.status === 'committee_review' ||
               c.status === 'joint_docket' ||
-              c.status === 'asdc_hearing' ||
+              c.status === 'dc_hearing' ||
               c.status === 'sanction_recommended' ||
+              c.status === 'council_decided' ||
               c.status === 'academic_appeal' ||
               c.status === 'president_review' ||
               c.status === 'flagged_investigation'
@@ -177,9 +178,9 @@
         }
 
         tbody.innerHTML = filtered.map(c => {
-          let statusBadge = `<span class="status-badge status-${c.status}">${window.AmboCMS.getStatusLabel(c.status, 'admin')}</span>`;
+          let statusBadge = `<span class="status-badge status-${c.status}">${window.AmboCMS.getStatusLabel(c.status, (window.AmboCMS.getCurrentUser() || {}).role)}</span>`;
           let teacherText = c.assignedTeacher || '<span style="color:var(--text-muted);">Unassigned</span>';
-          let trackBadge = c.track === 'misconduct'
+          let trackBadge = c.track === 'disciplinary'
             ? '<span class="badge-track badge-track-misconduct" style="font-size:0.68rem; margin-bottom:2px; display:inline-block;">Misconduct</span>'
             : '<span class="badge-track badge-track-academic" style="font-size:0.68rem; margin-bottom:2px; display:inline-block;">Academic</span>';
 
@@ -190,13 +191,16 @@
 
           let actions = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">View</a>`;
 
-          if (c.status === 'pending') {
-            actions += `<a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a">${c.isIdentitySealed ? 'Blind Assign' : 'Assign'}</a>`;
-            actions += `<a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="Refer Misconduct to ASDC">Refer</a>`;
-          } else if (c.status === 'needs_confirmation' || c.status === 'remark_panel') {
+          // Action buttons only for the office that handles this case: the HoD for their
+          // department, the VPAA (President's office) when the complaint names the HoD.
+          const me = window.AmboCMS.getCurrentUser();
+          const handles = c.track !== 'disciplinary' && me &&
+            (c.handlerRole || 'hod') === (me.role === 'president' ? 'president' : me.role);
+          if (handles && c.status === 'pending') {
+            actions += `<a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a">Check &amp; Send</a>`;
+            actions += `<a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a">Refer</a>`;
+          } else if (handles && (c.status === 'needs_confirmation' || c.status === 'remark_panel')) {
             actions += `<a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Endorse</a>`;
-          } else if (c.status === 'escalated' || c.status === 'joint_docket' || c.status === 'asdc_hearing' || c.status === 'sanction_recommended') {
-            actions += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">Dossier</a>`;
           }
 
           return `

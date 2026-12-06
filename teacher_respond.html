@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="theme-color" content="#0B427A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -25,7 +25,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -75,7 +75,7 @@
         <div id="adminRemarkCallout" style="display: none;" class="alert-box alert-info">
           <span>🛡️</span>
           <div>
-            <strong>Admin Note:</strong> <span id="valAdminRemark"></span>
+            <strong>Head of Department's note:</strong> <span id="valAdminRemark"></span>
           </div>
         </div>
       </div>
@@ -84,7 +84,7 @@
         <form id="respondForm">
           <div class="form-group">
             <label for="teacherResponse">Official Resolution / Explanation <span class="required">*</span></label>
-            <textarea id="teacherResponse" name="teacherResponse" rows="6" placeholder="Detail your findings (e.g. mark sheet correction, rescheduled session, policy clarification) to resolve this complaint..." required></textarea>
+            <textarea id="teacherResponse" name="teacherResponse" rows="6" placeholder="Detail your findings (e.g. mark sheet correction, rescheduled session, policy clarification) to resolve this complaint…" required></textarea>
           </div>
 
           <div class="form-group">
@@ -128,7 +128,7 @@
       const complaint = window.AmboCMS.getComplaintById(complaintId);
       const user = window.AmboCMS.getCurrentUser();
 
-      if (!complaint) {
+      if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint)) {
         alert('Complaint record not found');
         window.location.href = 'teacher_dashboard.html';
         return;

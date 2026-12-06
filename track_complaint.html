@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="theme-color" content="#0B427A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -22,7 +22,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -46,29 +46,23 @@
   <main class="main-content">
     <div class="container" style="max-width: 960px;">
       <div class="page-header">
-        <span class="header-badge">Real-Time Tracking &amp; SLA Verification</span>
-        <h1>Live Complaint &amp; Appeal Tracker</h1>
-        <p>Enter your Tracking Reference ID (e.g. <strong>CMP-101</strong>) and optional PIN to inspect stage progress, SLA countdown, tamper-evident audit hashes, and Telegram/Email/SMS delivery status.</p>
+        <span class="header-badge">Student Tracking</span>
+        <h1>Track Your Complaint</h1>
+        <p>Enter your complaint's reference number and tracking PIN to see which step it is at and its next deadline. Signed in? You don't need the PIN for your own complaints.</p>
       </div>
 
       <div class="card" style="margin-bottom: 24px;">
-        <form id="trackSearchForm" style="display: grid; grid-template-columns: 1fr 180px auto; gap: 12px; align-items: end;">
+        <form id="trackSearchForm" class="track-form">
           <div class="form-group" style="margin-bottom: 0;">
-            <label for="trackIdInput">Complaint Tracking ID <span class="required">*</span></label>
-            <input type="text" id="trackIdInput" placeholder="e.g. CMP-101, CMP-105, CMP-108" required style="text-transform: uppercase; font-family: monospace; font-weight: 700;">
+            <label for="trackIdInput">Reference number <span class="required">*</span></label>
+            <input type="text" id="trackIdInput" placeholder="e.g. CMP-123" required style="text-transform: uppercase; font-family: monospace; font-weight: 700;">
           </div>
           <div class="form-group" style="margin-bottom: 0;">
-            <label for="trackPinInput">Tracking PIN (Optional if signed in)</label>
-            <input type="text" id="trackPinInput" placeholder="e.g. AM101X" maxlength="12" style="text-transform: uppercase; font-family: monospace;">
+            <label for="trackPinInput">Tracking PIN</label>
+            <input type="text" id="trackPinInput" placeholder="6 characters" maxlength="12" style="text-transform: uppercase; font-family: monospace;">
           </div>
           <button type="submit" class="btn btn-primary" style="height: 44px;">Track Case</button>
         </form>
-        <div style="margin-top: 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
-          <span style="font-size: 0.78rem; color: var(--text-muted); font-weight: 600;">Quick Samples:</span>
-          <button type="button" class="btn btn-secondary btn-sm quick-sample-btn" data-id="CMP-101" data-pin="AM101X">CMP-101 (Pending Academic)</button>
-          <button type="button" class="btn btn-secondary btn-sm quick-sample-btn" data-id="CMP-107" data-pin="AM107P">CMP-107 (Remark Panel)</button>
-          <button type="button" class="btn btn-secondary btn-sm quick-sample-btn" data-id="CMP-108" data-pin="AM108M">CMP-108 (Misconduct ASDC)</button>
-        </div>
       </div>
 
       <div id="trackResultContainer" style="display: none;">
@@ -79,7 +73,7 @@
                 <span id="trkIdBadge" style="font-family: monospace; font-weight: 800; font-size: 1.05rem; color: var(--primary);">CMP-101</span>
                 <span id="trkTrackBadge"></span>
                 <span id="trkSealedBadge" style="display: none;" class="badge-sealed">&#128274; Sealed Identity</span>
-                <span id="trkSourceBadge" class="sla-pill ok">Synced</span>
+                
               </div>
               <h2 id="trkMetaTitle" style="font-size: 1.25rem; margin: 0; color: var(--text-main);">Case Progress</h2>
               <p id="trkDeptCourse" style="font-size: 0.88rem; color: var(--text-muted); margin: 4px 0 0;">-</p>
@@ -95,31 +89,22 @@
 
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding-top: 16px; border-top: 1px solid var(--border-color); margin-top: 18px;">
             <div style="font-size: 0.82rem; color: var(--text-muted);">
-              <strong>Audit Integrity:</strong> <span id="trkAuditStatus">SHA-256 Chain Verified</span>
+              <strong>Case history:</strong> <span id="trkAuditStatus">checked, unchanged</span>
             </div>
             <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-              <button type="button" id="copyTrackUrlBtn" class="btn btn-secondary btn-sm">Copy Shareable Tracking Link</button>
-              <a id="openFullDossierBtn" href="complaint_details.html" class="btn btn-primary btn-sm">Open Full Dossier</a>
+              <a id="openFullDossierBtn" href="complaint_details.html" class="btn btn-primary btn-sm">Open My Complaint</a>
             </div>
           </div>
         </div>
 
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px;">
-          <div class="card">
-            <h3 style="font-size: 1rem; margin: 0 0 14px;">Chronological Stage Timeline</h3>
-            <div class="timeline" id="trkTimeline"></div>
-          </div>
-
-          <div class="card">
-            <h3 style="font-size: 1rem; margin: 0 0 8px;">Multi-Channel Delivery Log</h3>
-            <p style="font-size: 0.82rem; color: var(--text-muted); margin: 0 0 14px;">Tracks automated alerts sent via Telegram Bot, Brevo Email, and AfroMessage / Africa's Talking SMS.</p>
-            <div id="trkNotifications"></div>
-          </div>
+        <div class="card">
+          <h3 style="font-size: 1rem; margin: 0 0 14px;">Steps So Far</h3>
+          <div class="timeline" id="trkTimeline"></div>
         </div>
       </div>
 
       <div id="trackErrorBox" class="card" style="display: none; border-left: 4px solid var(--danger);">
-        <h3 style="margin: 0 0 6px; color: var(--danger);">Unable to Locate Case</h3>
+        <h3 style="margin: 0 0 6px; color: var(--danger);">Not Recognised</h3>
         <p id="trackErrorText" style="margin: 0; color: var(--text-muted);">-</p>
       </div>
     </div>
@@ -168,28 +153,27 @@
         const role = user ? user.role : 'student';
 
         document.getElementById('trkIdBadge').textContent = t.id;
-        document.getElementById('trkTrackBadge').innerHTML = t.track === 'misconduct'
+        document.getElementById('trkTrackBadge').innerHTML = t.track === 'disciplinary'
           ? '<span class="badge-track badge-track-misconduct">Misconduct Track</span>'
           : '<span class="badge-track badge-track-academic">Academic Track</span>';
         document.getElementById('trkSealedBadge').style.display = t.is_identity_sealed ? 'inline-flex' : 'none';
-        document.getElementById('trkSourceBadge').textContent = res.source === 'api' ? 'Supabase Live' : 'Local Demo Cache';
-        document.getElementById('trkMetaTitle').textContent = t.title || `${t.category || 'Statutory Case'} (${t.id})`;
-        document.getElementById('trkDeptCourse').textContent = `${t.department || 'Ambo University'} • Course: ${t.course || 'General'} • Logged: ${t.submitted_date || '-'}`;
+        document.getElementById('trkMetaTitle').textContent = t.title || `${t.category || 'Complaint'} (${t.id})`;
+        document.getElementById('trkDeptCourse').textContent = `${t.department || 'Ambo University'} • Course: ${t.course || 'General'} • Submitted: ${t.submitted_date || '-'}`;
         document.getElementById('trkStatusBadge').innerHTML = `<span class="status-badge status-${t.status}">${window.AmboCMS.getStatusLabel(t.status, role)}</span>`;
 
         const slaEl = document.getElementById('trkSlaBadge');
         if (t.status === 'resolved' || t.status === 'declined') {
           slaEl.className = 'sla-pill ok';
-          slaEl.textContent = 'SLA Completed';
+          slaEl.textContent = 'Closed';
         } else {
-          const sla = formatCountdown(t.sla_due_at, 'SLA');
+          const sla = formatCountdown(t.sla_due_at, 'Next deadline');
           slaEl.className = `sla-pill ${sla.cls}`;
           slaEl.textContent = sla.text;
         }
 
         const appealEl = document.getElementById('trkAppealBadge');
         if (t.appeal_deadline_at) {
-          const appInfo = formatCountdown(t.appeal_deadline_at, '7-Day Appeal');
+          const appInfo = formatCountdown(t.appeal_deadline_at, 'Appeal window');
           appealEl.style.display = 'inline-flex';
           appealEl.className = `sla-pill ${appInfo.cls}`;
           appealEl.textContent = appInfo.text;
@@ -198,8 +182,8 @@
         }
 
         document.getElementById('trkAuditStatus').textContent = t.audit_chain_valid === false
-          ? 'Warning: Audit hash mismatch detected'
-          : 'SHA-256 Hash Chain Verified';
+          ? 'Could not be confirmed. Please contact the office handling your complaint.'
+          : 'checked, unchanged';
 
         const stages = Array.isArray(t.stages) ? t.stages : window.AmboCMS.buildTrackingStages(t.track, t.status);
         document.getElementById('trkStepper').innerHTML = stages.map((s, idx) => `
@@ -219,26 +203,11 @@
                     <span class="timeline-title">${item.title}</span>
                     <span class="timeline-time">${item.time || (item.created_at || '').slice(0, 16).replace('T', ' ')}</span>
                   </div>
-                  <p class="timeline-text">${item.text || item.description || (item.actor_role ? 'Recorded by ' + item.actor_role.toUpperCase() : '')}</p>
+                  <p class="timeline-text">${item.text || item.description || ''}</p>
                 </div>
               </div>
             `).join('')
-          : '<p style="color: var(--text-muted); font-size: 0.88rem;">No timeline events logged yet.</p>';
-
-        const notifs = Array.isArray(t.notifications) ? t.notifications : [];
-        document.getElementById('trkNotifications').innerHTML = notifs.length
-          ? notifs.map(n => `
-              <div class="notif-log-row">
-                <div>
-                  <div style="font-weight: 600; font-size: 0.86rem;">${n.channel.toUpperCase()} &bull; ${n.event_type}</div>
-                  <div style="font-size: 0.76rem; color: var(--text-muted);">${n.recipient_target_masked || 'Authorized recipient'}</div>
-                </div>
-                <span class="notif-chip ${n.status}">${n.status}</span>
-              </div>
-            `).join('')
-          : `<div style="padding: 14px; border-radius: 8px; background: var(--surface-alt); font-size: 0.84rem; color: var(--text-muted);">
-               No outbound dispatches recorded yet in this view. Link <strong>@AmboCMSBot</strong> in your profile menu to receive live Telegram, Brevo Email, and SMS alerts.
-             </div>`;
+          : '<p style="color: var(--text-muted); font-size: 0.88rem;">Nothing recorded yet.</p>';
 
         document.getElementById('openFullDossierBtn').href = `complaint_details.html?id=${encodeURIComponent(t.id)}`;
         resultBox.style.display = 'block';
@@ -249,32 +218,11 @@
         runTrack(idInput.value.trim(), pinInput.value.trim());
       });
 
-      document.querySelectorAll('.quick-sample-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          idInput.value = btn.dataset.id;
-          pinInput.value = btn.dataset.pin || '';
-          runTrack(idInput.value, pinInput.value);
-        });
-      });
-
-      document.getElementById('copyTrackUrlBtn').addEventListener('click', () => {
-        const id = document.getElementById('trkIdBadge').textContent;
-        const pin = pinInput.value.trim();
-        const url = `${window.location.origin}${window.location.pathname}?id=${encodeURIComponent(id)}${pin ? '&pin=' + encodeURIComponent(pin) : ''}`;
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(url).then(() => window.AmboCMS.showToast('Tracking link copied!', 'success'));
-        } else {
-          window.AmboCMS.showToast(url, 'info', 4500);
-        }
-      });
-
       const params = new URLSearchParams(window.location.search);
       const initialId = params.get('id');
-      const initialPin = params.get('pin') || '';
       if (initialId) {
         idInput.value = initialId;
-        pinInput.value = initialPin;
-        runTrack(initialId, initialPin);
+        if (window.AmboCMS.getCurrentUser()) runTrack(initialId, '');
       }
     });
   </script>

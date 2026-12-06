@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="theme-color" content="#0B427A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -25,7 +25,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -50,8 +50,8 @@
     <div class="container" style="max-width: 860px;">
       <div class="page-header" style="padding: 24px 20px;">
         <span class="header-badge">Registrar Endorsement</span>
-        <h1>Endorse Resolution &amp; Transmit to Registrar</h1>
-        <p>Review the teacher's proposed adjustment, endorse the official grade amendment slip, and sign off to the University Registrar.</p>
+        <h1>Endorse the Teacher's Fix</h1>
+        <p>Check what the teacher proposes. If it is right, endorse it: the case closes and the Registrar is told about any grade change.</p>
       </div>
 
       <div class="card" style="margin-bottom: 24px;">
@@ -69,7 +69,7 @@
 
         <div>
           <h4 style="font-size: 0.95rem; color: var(--purple); margin-bottom: 6px;">TEACHER'S PROPOSED RESOLUTION</h4>
-          <div style="background: var(--purple-subtle); padding: 16px; border-radius: var(--radius-sm); border: 1px solid rgba(124, 58, 237, 0.25); font-size: 0.94rem; line-height: 1.6; color: var(--text-main);" id="valTeacherReply">
+          <div style="background: var(--purple-subtle); padding: 16px; border-radius: var(--radius-sm); border: 1px solid var(--rule); font-size: 0.94rem; line-height: 1.6; color: var(--text-main);" id="valTeacherReply">
             -
           </div>
         </div>
@@ -78,14 +78,14 @@
       <div class="card">
         <form id="confirmForm">
           <div class="form-group">
-            <label for="adminClosingRemark">Final Administrative Remark / Resolution Endorsement</label>
-            <textarea id="adminClosingRemark" name="adminClosingRemark" rows="4" placeholder="e.g. Verified with department head. Registrar ledger corrected and case closed."></textarea>
+            <label for="adminClosingRemark">Your note (the student will read it)</label>
+            <textarea id="adminClosingRemark" name="adminClosingRemark" rows="4" placeholder="e.g. Checked the exam paper; the mark is corrected to 78."></textarea>
           </div>
 
           <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
             <a href="admin_all_complaints.html" class="btn btn-secondary">Cancel</a>
-            <button type="button" class="btn btn-secondary" id="requestRevisionBtn">Request Teacher Revision</button>
-            <button type="submit" class="btn btn-purple">Endorse to Registrar &amp; Close Case</button>
+            <button type="button" class="btn btn-secondary" id="requestRevisionBtn">Ask Teacher to Revise</button>
+            <button type="submit" class="btn btn-purple">Endorse &amp; Close Case</button>
           </div>
         </form>
       </div>
@@ -105,7 +105,7 @@
       const complaintId = urlParams.get('id') || 'CMP-103';
       const complaint = window.AmboCMS.getComplaintById(complaintId);
 
-      if (!complaint) {
+      if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint)) {
         alert('Complaint record not found');
         window.location.href = 'admin_all_complaints.html';
         return;
@@ -122,7 +122,7 @@
 
         window.AmboCMS.endorseGradeToRegistrar(complaint.id, closingRemark);
 
-        window.AmboCMS.showToast(`Complaint ${complaint.id} grade amendment endorsed to Registrar!`, 'success');
+        window.AmboCMS.showToast(`Complaint ${complaint.id} closed. The Registrar is told about any grade change.`, 'success');
         setTimeout(() => {
           window.location.href = 'admin_all_complaints.html';
         }, 500);
