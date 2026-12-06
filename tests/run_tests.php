@@ -198,7 +198,6 @@ assertTrue($unauthorizedCaught, 'HoD must be blocked from promulgating President
 // 2. Server-Side Sealed Identity Redaction
 $sealedComplaint = [
     'id' => 'CMP-102',
-    'tracking_pin' => 'AM102S',
     'student_uuid' => '00000000-0000-4000-8000-000000000001',
     'student_name' => 'Seladin Bergecho',
     'student_id' => 'ugr/14298/16',
@@ -210,7 +209,20 @@ $sealedComplaint = [
 $teacherView = ComplaintStateMachine::redactForRole($sealedComplaint, 'teacher');
 assertSame('Verified Enrolled Student (Sealed)', $teacherView['student_name'], 'Teacher cannot see sealed student name');
 assertSame('Hidden (sealed identity)', $teacherView['student_id'], 'Teacher cannot see sealed student ID');
-assertTrue(!isset($teacherView['tracking_pin']), 'Teacher cannot see tracking PIN');
+
+// Random case references (decided 6 Dec 2026: no PIN; the reference is the key)
+$refs = [];
+for ($i = 0; $i < 500; $i++) {
+    $r = ComplaintStateMachine::newReference();
+    assertTrue(ComplaintStateMachine::isRandomReference($r), "New reference {$r} has the AMB-XXXX-XXXX shape");
+    $refs[$r] = true;
+}
+assertSame(500, count($refs), '500 new references are all different');
+assertTrue(!preg_match('/[ILOU]/', implode('', array_map(static fn ($r) => substr($r, 4), array_keys($refs)))), 'References never use I, L, O or U');
+assertSame('AMB-7K3Q-X9PD', ComplaintStateMachine::normalizeReference(' amb 7k3q x9pd '), 'Typed reference is tidied: case and spaces');
+assertSame('AMB-7K30-X91D', ComplaintStateMachine::normalizeReference('AMB7K3OX9LD'), 'O is read as 0 and L as 1');
+assertSame('CMP-101', ComplaintStateMachine::normalizeReference('cmp-101'), 'Old references are left in their own format');
+assertTrue(!ComplaintStateMachine::isRandomReference('CMP-101'), 'An old reference is not a random one (needs a login to track)');
 
 $hodView = ComplaintStateMachine::redactForRole($sealedComplaint, 'hod');
 assertSame('Seladin Bergecho', $hodView['student_name'], 'HoD retains complainant verification identity');
@@ -338,7 +350,7 @@ foreach (AccessPolicy::TEACHER_STATUSES as $shownStatus) {
 if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('CREATE TABLE complaints (id TEXT PRIMARY KEY, track TEXT, severity TEXT, status TEXT, student_uuid TEXT, student_id TEXT,
-        student_name TEXT, assigned_teacher_uuid TEXT, assigned_teacher TEXT, is_identity_sealed INTEGER DEFAULT 0, is_gender_related INTEGER DEFAULT 0, tracking_pin TEXT, created_at TEXT,
+        student_name TEXT, assigned_teacher_uuid TEXT, assigned_teacher TEXT, is_identity_sealed INTEGER DEFAULT 0, is_gender_related INTEGER DEFAULT 0, created_at TEXT,
         sla_due_at TEXT, appeal_deadline_at TEXT, admin_remark TEXT, department TEXT DEFAULT \'Information Technology\',
         handler_role TEXT DEFAULT \'hod\', remand_count INTEGER DEFAULT 0, decline_reason TEXT, decline_reason_type TEXT, teacher_reply TEXT, teacher_attachment TEXT, academic_determination TEXT,
         remand_reason_code TEXT, remand_reason_text TEXT, hearing_date TEXT)');

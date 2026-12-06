@@ -2409,7 +2409,7 @@ p.form-hint:has(+ .penalty-readout) {
 }
 
 /* Tracker search: three fields in a row, stacked on phones. */
-.track-form { display: grid; grid-template-columns: 1fr 180px auto; gap: 12px; align-items: end; }
+.track-form { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
 @media (max-width: 640px) {
   .track-form { grid-template-columns: 1fr; }
   .track-form .btn { width: 100%; justify-content: center; }

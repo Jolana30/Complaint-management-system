@@ -16,6 +16,16 @@ final class ComplaintStateMachine
     public const TRACK_DISCIPLINARY = 'disciplinary';
 
     /**
+     * Case references are random, e.g. AMB-7K3Q-X9PD, and are the only thing needed to
+     * track a case without signing in (decided 6 Dec 2026; the separate PIN was dropped).
+     * 8 characters from Crockford's base-32 alphabet give about 1.1 trillion codes, so they
+     * cannot be guessed or counted through. No I, L, O or U: nothing to misread.
+     * Old references in order (CMP-101) still work, but only for people signed in.
+     */
+    public const REFERENCE_PREFIX = 'AMB';
+    public const REFERENCE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+
+    /**
      * Academic triage actions. The HoD takes them, except on a complaint that names the
      * department's own HoD: that one is handled by the VPAA (the 'president' account),
      * because nobody handles a complaint about themselves (decided 6 Dec 2026).
@@ -214,14 +224,42 @@ final class ComplaintStateMachine
             $complaint['student_name'] = 'Verified Enrolled Student (Sealed)';
             $complaint['student_id'] = 'Hidden (sealed identity)';
             $complaint['student_uuid'] = null;
-            unset($complaint['tracking_pin']);
-        }
-
-        if ($viewerRole !== 'student' && $viewerRole !== 'hod' && $viewerRole !== 'gender') {
-            unset($complaint['tracking_pin']);
         }
 
         return $complaint;
+    }
+
+    public static function newReference(): string
+    {
+        $chars = '';
+        for ($i = 0; $i < 8; $i++) {
+            $chars .= self::REFERENCE_ALPHABET[random_int(0, 31)];
+        }
+        return self::REFERENCE_PREFIX . '-' . substr($chars, 0, 4) . '-' . substr($chars, 4, 4);
+    }
+
+    /**
+     * Tidy what a person typed: any case, spaces or dashes anywhere, and the letters
+     * people confuse with digits (O for 0, I or L for 1). "amb 7k3q x9pd" -> "AMB-7K3Q-X9PD".
+     * Anything that is not a new-style reference comes back upper-cased and trimmed.
+     */
+    public static function normalizeReference(string $raw): string
+    {
+        $upper = strtoupper(trim($raw));
+        $compact = preg_replace('/[\s\-_]+/', '', $upper) ?? '';
+        if (str_starts_with($compact, self::REFERENCE_PREFIX) && strlen($compact) === strlen(self::REFERENCE_PREFIX) + 8) {
+            $body = strtr(substr($compact, strlen(self::REFERENCE_PREFIX)), ['O' => '0', 'I' => '1', 'L' => '1']);
+            $candidate = self::REFERENCE_PREFIX . '-' . substr($body, 0, 4) . '-' . substr($body, 4, 4);
+            if (self::isRandomReference($candidate)) {
+                return $candidate;
+            }
+        }
+        return $upper;
+    }
+
+    public static function isRandomReference(string $ref): bool
+    {
+        return preg_match('/^AMB-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/', $ref) === 1;
     }
 
     public static function computeSlaDueAt(string $track, string $status): ?string

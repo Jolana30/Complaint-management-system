@@ -48,18 +48,14 @@
       <div class="page-header">
         <span class="header-badge">Student Tracking</span>
         <h1>Track Your Complaint</h1>
-        <p>Enter your complaint's reference number and tracking PIN to see which step it is at and its next deadline. Signed in? You don't need the PIN for your own complaints.</p>
+        <p>Enter the reference you were given when you submitted, like <span style="font-family: monospace; white-space: nowrap;">AMB-7K3Q-X9PD</span>, to see which step your complaint is at and its next deadline.</p>
       </div>
 
       <div class="card" style="margin-bottom: 24px;">
         <form id="trackSearchForm" class="track-form">
           <div class="form-group" style="margin-bottom: 0;">
-            <label for="trackIdInput">Reference number <span class="required">*</span></label>
-            <input type="text" id="trackIdInput" placeholder="e.g. CMP-123" required style="text-transform: uppercase; font-family: monospace; font-weight: 700;">
-          </div>
-          <div class="form-group" style="margin-bottom: 0;">
-            <label for="trackPinInput">Tracking PIN</label>
-            <input type="text" id="trackPinInput" placeholder="6 characters" maxlength="12" style="text-transform: uppercase; font-family: monospace;">
+            <label for="trackIdInput">Reference <span class="required">*</span></label>
+            <input type="text" id="trackIdInput" name="reference" placeholder="AMB-XXXX-XXXX" required maxlength="20" autocomplete="off" autocapitalize="characters" spellcheck="false" style="text-transform: uppercase; font-family: monospace; font-weight: 700;">
           </div>
           <button type="submit" class="btn btn-primary" style="height: 44px;">Track Case</button>
         </form>
@@ -121,7 +117,6 @@
     document.addEventListener('DOMContentLoaded', () => {
       const form = document.getElementById('trackSearchForm');
       const idInput = document.getElementById('trackIdInput');
-      const pinInput = document.getElementById('trackPinInput');
       const resultBox = document.getElementById('trackResultContainer');
       const errorBox = document.getElementById('trackErrorBox');
 
@@ -137,10 +132,12 @@
         return { text: `${prefix}: ${label}`, cls: hrs <= 12 ? 'warn' : 'ok' };
       }
 
-      async function runTrack(id, pin) {
+      async function runTrack(rawId) {
+        const id = window.AmboCMS.normalizeReference(rawId);
         if (!id) return;
+        idInput.value = id;
         errorBox.style.display = 'none';
-        const res = await window.AmboCMS.trackComplaint(id.toUpperCase(), pin.toUpperCase());
+        const res = await window.AmboCMS.trackComplaint(id);
         if (!res.ok || !res.tracking) {
           resultBox.style.display = 'none';
           errorBox.style.display = 'block';
@@ -215,14 +212,13 @@
 
       form.addEventListener('submit', (e) => {
         e.preventDefault();
-        runTrack(idInput.value.trim(), pinInput.value.trim());
+        runTrack(idInput.value);
       });
 
       const params = new URLSearchParams(window.location.search);
       const initialId = params.get('id');
       if (initialId) {
-        idInput.value = initialId;
-        if (window.AmboCMS.getCurrentUser()) runTrack(initialId, '');
+        runTrack(initialId);
       }
     });
   </script>

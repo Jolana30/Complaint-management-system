@@ -289,9 +289,35 @@
     localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(complaints));
   }
 
+  // Case references are random, e.g. AMB-7K3Q-X9PD, and are all a person needs to track a
+  // case (decided 6 Dec 2026: no separate PIN). Same rules as ComplaintStateMachine.php:
+  // Crockford base-32, no I, L, O or U. Old references (CMP-101) still work when signed in.
+  const REFERENCE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const RANDOM_REFERENCE = /^AMB-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
+
+  function newReference() {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    const chars = Array.from(bytes, b => REFERENCE_ALPHABET[b % 32]).join('');
+    return `AMB-${chars.slice(0, 4)}-${chars.slice(4)}`;
+  }
+
+  // "amb 7k3q x9pd" -> "AMB-7K3Q-X9PD"; O is read as 0, I and L as 1.
+  function normalizeReference(raw) {
+    const upper = String(raw || '').trim().toUpperCase();
+    const compact = upper.replace(/[\s\-_]+/g, '');
+    if (compact.startsWith('AMB') && compact.length === 11) {
+      const body = compact.slice(3).replace(/O/g, '0').replace(/[IL]/g, '1');
+      const candidate = `AMB-${body.slice(0, 4)}-${body.slice(4)}`;
+      if (RANDOM_REFERENCE.test(candidate)) return candidate;
+    }
+    return upper;
+  }
+
   function getComplaintById(id) {
     const list = getComplaints();
-    return list.find(c => c.id === id) || null;
+    const ref = normalizeReference(id);
+    return list.find(c => c.id === ref) || null;
   }
 
   function isDisciplinary(c) {
@@ -701,8 +727,8 @@
 
   function addComplaint(data) {
     const list = getComplaints();
-    const nextNumber = 100 + list.length + 1;
-    const newId = `CMP-${nextNumber}`;
+    let newId = newReference();
+    while (list.some(c => c.id === newId)) newId = newReference();
     const now = new Date();
     const dateStr = now.toISOString().split('T')[0];
     const timeStr = now.toISOString().replace('T', ' ').substring(0, 16);
@@ -2067,20 +2093,22 @@
     }
   }
 
-  async function trackComplaint(id, pin = '') {
-    const query = `api/complaints/track.php?id=${encodeURIComponent(id)}${pin ? '&pin=' + encodeURIComponent(pin) : ''}`;
+  async function trackComplaint(rawId) {
+    const id = normalizeReference(rawId);
+    const query = `api/complaints/track.php?id=${encodeURIComponent(id)}`;
     const apiRes = await apiRequest(query, { method: 'GET' });
     if (apiRes.ok && apiRes.tracking) {
       return { ok: true, source: 'api', tracking: apiRes.tracking };
     }
 
-    // Demo fallback: without the server there is no PIN to check, so only a
-    // signed-in person allowed to see the case gets an answer. Same message
-    // either way, so it never confirms which reference numbers exist.
-    const notRecognised = 'That reference number and PIN do not match a complaint. Check both and try again.';
+    // Demo fallback, same rule as the server: a random reference opens the case on its
+    // own; an old one (CMP-101) only for a signed-in person allowed to see it. One
+    // message for every miss, so it never confirms which references exist.
+    const notRecognised = 'That reference does not match a complaint. Check it and try again.';
     const local = getComplaintById(id);
     const viewer = getCurrentUser();
-    if (!local || !viewer || !canView(viewer, local)) {
+    const opensWithoutLogin = !!local && RANDOM_REFERENCE.test(local.id);
+    if (!local || (!opensWithoutLogin && !(viewer && canView(viewer, local)))) {
       return { ok: false, error: apiRes.error || notRecognised };
     }
 
@@ -2176,6 +2204,7 @@
     buildTrackingStages,
     apiRequest,
     trackComplaint,
+    normalizeReference,
     requestTelegramLink,
     saveNotificationPrefs,
     getCurrentUser,
