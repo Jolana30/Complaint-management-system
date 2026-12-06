@@ -41,6 +41,8 @@ final class NotificationDispatcher
         $id = (string) ($complaint['id'] ?? 'CMP-000');
         $track = (string) ($complaint['track'] ?? 'academic');
         $status = (string) ($complaint['status'] ?? 'pending');
+        // People see words, never internal keys like "dc_intake" (see StatusText).
+        $statusText = htmlspecialchars(StatusText::status($status, $recipientRole), ENT_QUOTES, 'UTF-8');
         $course = (string) ($complaint['course'] ?? 'General');
         $isSealed = !empty($complaint['is_identity_sealed']) || ($complaint['severity'] ?? '') === 'serious';
         $appUrl = rtrim(Env::get('APP_URL', 'https://ambo-cms.vercel.app'), '/');
@@ -52,10 +54,10 @@ final class NotificationDispatcher
             $subject = "Ambo CMS Safe Harbor Update: {$id}";
             $telegramHtml = "🛡️ <b>Confidential Safe Harbor Notice ({$id})</b>\n"
                 . "Event: <b>{$eventLabel}</b>\n"
-                . "Status: <code>" . strtoupper($status) . "</code>\n"
+                . "Status: <b>{$statusText}</b>\n"
                 . "Open the secure portal to view details.";
             $emailBody = "<p>A confidential Safe Harbor update (<strong>{$eventLabel}</strong>) has been logged for case <strong>{$id}</strong>.</p>"
-                . "<p>Current Status: <strong>" . strtoupper($status) . "</strong>. Please sign in to the Ambo CMS portal to inspect details.</p>";
+                . "<p>Current status: <strong>{$statusText}</strong>. Please sign in to the Ambo CMS portal to inspect details.</p>";
             $smsText = "Ambo CMS: Confidential Safe Harbor update on {$id} ({$eventLabel}). Open portal to view.";
         } else {
             $identityNote = ($recipientRole === 'teacher' && $isSealed)
@@ -64,13 +66,13 @@ final class NotificationDispatcher
 
             $subject = "Ambo CMS [{$id}]: {$eventLabel}";
             $telegramHtml = "📘 <b>{$id} — {$eventLabel}</b>\n"
-                . "Course: <code>{$course}</code> | Status: <b>" . strtoupper($status) . "</b>\n"
+                . "Course: <code>{$course}</code> | Status: <b>{$statusText}</b>\n"
                 . ($recipientRole === 'teacher' && $isSealed ? "Complainant: 🔒 <i>Sealed Identity (Blind Review)</i>\n" : '')
                 . "Track anytime: {$trackUrl}";
             $emailBody = "<p><strong>{$eventLabel}</strong> for course <strong>{$course}</strong>.</p>"
                 . "<p>Complainant: <strong>" . htmlspecialchars($identityNote, ENT_QUOTES, 'UTF-8') . "</strong><br>"
-                . "Current Status: <strong>" . strtoupper($status) . "</strong></p>";
-            $smsText = "Ambo CMS {$id}: {$eventLabel}. Status: {$status}. Track: {$trackUrl}";
+                . "Current status: <strong>{$statusText}</strong></p>";
+            $smsText = "Ambo CMS {$id}: {$eventLabel}. Status: " . StatusText::status($status, $recipientRole) . ". Track: {$trackUrl}";
         }
 
         return [

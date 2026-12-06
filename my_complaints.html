@@ -394,7 +394,7 @@
 
           return `
             <tr>
-              <td><span style="font-family: monospace; font-weight: 700; color: var(--primary);">${c.id}</span></td>
+              <td><span class="ref-with-copy"><span style="font-family: monospace; font-weight: 700; color: var(--primary);">${c.id}</span>${window.AmboCMS.copyRefButton(c.id)}</span></td>
               <td>
                 <div style="margin-bottom: 2px;">${trackTag}</div>
                 <a href="complaint_details.html?id=${c.id}" class="table-link">${c.title}</a>

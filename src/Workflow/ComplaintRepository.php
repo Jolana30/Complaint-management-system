@@ -74,8 +74,23 @@ final class ComplaintRepository
     /**
      * @return array<string, mixed>|null
      */
+    /** A fresh random reference. A clash is about one in a trillion, but check anyway. */
+    private function unusedReference(): string
+    {
+        $check = $this->pdo->prepare('SELECT 1 FROM complaints WHERE id = :id');
+        for ($i = 0; $i < 5; $i++) {
+            $id = ComplaintStateMachine::newReference();
+            $check->execute(['id' => $id]);
+            if ($check->fetch() === false) {
+                return $id;
+            }
+        }
+        throw new \RuntimeException('Could not create a case reference. Please try again.');
+    }
+
     public function findById(string $id, ?string $viewerRole = null): ?array
     {
+        $id = ComplaintStateMachine::normalizeReference($id);
         $stmt = $this->pdo->prepare('SELECT * FROM complaints WHERE id = :id LIMIT 1');
         $stmt->execute(['id' => $id]);
         $row = $stmt->fetch();
@@ -170,19 +185,16 @@ final class ComplaintRepository
 
         $this->pdo->beginTransaction();
         try {
-            $seq = $this->pdo->query("SELECT nextval('public.complaint_id_seq') AS n")->fetch();
-            $num = (int) ($seq['n'] ?? random_int(200, 999));
-            $id = "CMP-{$num}";
-            $trackingPin = 'AM' . strtoupper(bin2hex(random_bytes(2)));
+            $id = $this->unusedReference();
 
             $stmt = $this->pdo->prepare(
                 'INSERT INTO complaints (
-                    id, tracking_pin, student_uuid, student_name, student_id, department, course,
+                    id, student_uuid, student_name, student_id, department, course,
                     category, track, is_identity_sealed, is_gender_related, severity, urgency, title, message,
                     status, admin_remark, attachment_name, submitted_date, incident_date, sla_due_at,
                     assigned_teacher, assigned_teacher_uuid, handler_role
                  ) VALUES (
-                    :id, :pin, :suid, :sname, :sid, :dept, :course,
+                    :id, :suid, :sname, :sid, :dept, :course,
                     :cat, :track, :sealed, :gender, :sev, :urg, :title, :msg,
                     :status, :remark, :att, current_date, :inc_date, :sla,
                     :tname, :tuuid, :handler
@@ -190,7 +202,6 @@ final class ComplaintRepository
             );
             $stmt->execute([
                 'id' => $id,
-                'pin' => $trackingPin,
                 'suid' => $user['id'],
                 'sname' => $user['name'],
                 'sid' => $user['institutional_id'] ?: ($input['student_id'] ?? 'ugr/00000/16'),

@@ -1,4 +1,6 @@
 -- Ambo University CMS - Canonical Seed Dataset (6 Institutional Roles + CMP-101..CMP-108)
+-- These demo cases keep their old-style references, so they can be tracked only when signed in.
+-- Cases created through the app get random references (AMB-XXXX-XXXX). See migration 009.
 
 insert into public.profiles (id, full_name, institutional_id, role, department, email, phone_e164)
 values
@@ -11,20 +13,20 @@ values
 on conflict (id) do nothing;
 
 insert into public.complaints (
-  id, tracking_pin, student_uuid, student_name, student_id, department, course, category,
+  id, student_uuid, student_name, student_id, department, course, category,
   track, is_identity_sealed, severity, urgency, title, message, status,
   assigned_teacher_uuid, assigned_teacher, admin_remark, teacher_reply, decline_reason,
   committee_decision, submitted_date, incident_date, sla_due_at, appeal_deadline_at
 ) values
 (
-  'CMP-101', 'AM101X', '00000000-0000-4000-8000-000000000001', 'Abebe Kebede', 'ugr/12345/16',
+  'CMP-101', '00000000-0000-4000-8000-000000000001', 'Abebe Kebede', 'ugr/12345/16',
   'Information Technology', 'SAD', 'Assessment & Grading', 'academic', false, 'normal', 'high',
   'Unfair Grading on Mid-Exam Question 4',
   'My final answer was mathematically correct according to the reference slides, but points were deducted without explanation. I request an objective departmental re-evaluation.',
   'pending', null, null, null, null, null, null, '2026-10-12', '2026-10-12', now() + interval '72 hours', null
 ),
 (
-  'CMP-102', 'AM102S', null, 'Seladin Bergecho', 'ugr/14298/16',
+  'CMP-102', null, 'Seladin Bergecho', 'ugr/14298/16',
   'Information Technology', 'IP', 'Communication', 'academic', true, 'normal', 'medium',
   'Lab Project Submission Schedule Not Communicated',
   'The deadline for Project Milestone 2 was changed without prior notice in the lecture hall, affecting students commuting from distant campuses.',
@@ -33,7 +35,7 @@ insert into public.complaints (
   null, null, null, '2026-10-08', '2026-10-08', now() + interval '48 hours', null
 ),
 (
-  'CMP-103', 'AM103A', null, 'Adane Girma', 'ugr/11054/16',
+  'CMP-103', null, 'Adane Girma', 'ugr/11054/16',
   'Electrical and Computer Engineering', 'DSA', 'Attendance Policy', 'academic', false, 'normal', 'medium',
   'Irregular Attendance Records During Field Trip',
   'Students on an official university visit were marked absent for the Monday lab session.',
@@ -43,7 +45,7 @@ insert into public.complaints (
   null, null, '2026-10-05', '2026-10-05', now() + interval '24 hours', null
 ),
 (
-  'CMP-104', 'AM104R', null, 'Degu Debebe', 'ugr/15670/16',
+  'CMP-104', null, 'Degu Debebe', 'ugr/15670/16',
   'Computer Science', 'OS', 'Assessment & Grading', 'academic', false, 'normal', 'high',
   'Missing Lab Assessment Result in Portal',
   'My Lab Exam score of 15% was not submitted to the central database.',
@@ -53,7 +55,7 @@ insert into public.complaints (
   null, null, '2026-09-28', '2026-09-28', null, now() + interval '7 days'
 ),
 (
-  'CMP-105', 'AM105J', null, 'Kenenisa Tola', 'ugr/16789/16',
+  'CMP-105', null, 'Kenenisa Tola', 'ugr/16789/16',
   'Computer Science', 'OS', 'Severe Misconduct / Harassment', 'disciplinary', true, 'serious', 'critical',
   'Intimidation and Retaliatory Grading Threat',
   'Complainant reports direct threats of academic penalty after raising concerns regarding unauthorized textbook sales in class.',
@@ -62,7 +64,7 @@ insert into public.complaints (
   null, null, null, '2026-10-14', '2026-10-14', now() + interval '48 hours', null
 ),
 (
-  'CMP-106', 'AM106D', null, 'Tigist Alemu', 'ugr/18901/16',
+  'CMP-106', null, 'Tigist Alemu', 'ugr/18901/16',
   'Information Technology', 'SAD', 'Other', 'academic', false, 'normal', 'low',
   'Library Study Space Insufficient Heating',
   'Study cubicles in the engineering library branch lack functional power outlets and heating in the evening hours.',
@@ -71,7 +73,7 @@ insert into public.complaints (
   null, '2026-10-15', '2026-10-15', null, now() + interval '7 days'
 ),
 (
-  'CMP-107', 'AM107P', null, 'Chala Gutema', 'ugr/17551/16',
+  'CMP-107', null, 'Chala Gutema', 'ugr/17551/16',
   'Information Technology', 'SAD', 'Assessment & Grading', 'academic', true, 'normal', 'high',
   'Disputed Midterm Exam Grading & Impasse',
   'Student and instructor could not agree on marking criteria for System Design Case Study. Student requested neutral faculty review.',
@@ -81,7 +83,7 @@ insert into public.complaints (
   null, null, '2026-10-11', '2026-10-11', now() + interval '48 hours', null
 ),
 (
-  'CMP-108', 'AM108M', null, 'Hawine Tolessa', 'ugr/19220/16',
+  'CMP-108', null, 'Hawine Tolessa', 'ugr/19220/16',
   'Electrical and Computer Engineering', 'General', 'Severe Misconduct / Harassment', 'disciplinary', true, 'serious', 'critical',
   'Extortion and Sexual Coercion Allegation',
   'Complainant submitted documented voice notes and messages demonstrating coercion in exchange for passing grade in practical laboratory.',

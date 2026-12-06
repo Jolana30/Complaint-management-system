@@ -888,7 +888,7 @@
 
           return `
             <tr>
-              <td><strong style="color: var(--primary); font-family: monospace;">${c.id}</strong></td>
+              <td><span class="ref-with-copy"><strong style="color: var(--primary); font-family: monospace;">${c.id}</strong>${window.AmboCMS.copyRefButton(c.id)}</span></td>
               <td>
                 <div style="font-weight: 700; color: var(--text-main); margin-bottom: 2px;">
                   <a href="complaint_details.html?id=${c.id}" style="color: inherit; text-decoration: none;">${c.title}</a>

@@ -460,7 +460,7 @@
           <div class="tracking-box-outer">
             <span class="tracking-box-label">Reference Number</span>
             <div class="tracking-number-row">
-              <span class="tracking-number-val" id="generatedTrackingId">CMP-100</span>
+              <span class="tracking-number-val" id="generatedTrackingId">AMB-XXXX-XXXX</span>
               <button type="button" class="copy-tracking-btn" id="copyTrackingBtn" title="Copy tracking ID to clipboard">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
@@ -469,7 +469,7 @@
                 <span>Copy Reference</span>
               </button>
             </div>
-            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Follow its progress in My Complaints on your dashboard.</p>
+            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Keep this reference. With it you can follow your complaint on the Track page, even without signing in. Share it only with people you trust: it shows the steps and deadlines, never your name or what you wrote.</p>
           </div>
 
           <div class="success-details-summary">
@@ -857,7 +857,7 @@
           const trackPortalBtn = document.getElementById('trackPortalBtn');
           viewDetailsBtn.href = `complaint_details.html?id=${created.id}`;
           if (trackPortalBtn) {
-            trackPortalBtn.href = `track_complaint.html?id=${encodeURIComponent(created.id)}${created.tracking_pin ? '&pin=' + encodeURIComponent(created.tracking_pin) : ''}`;
+            trackPortalBtn.href = `track_complaint.html?id=${encodeURIComponent(created.id)}`;
           }
 
           if (created.track === 'disciplinary') {

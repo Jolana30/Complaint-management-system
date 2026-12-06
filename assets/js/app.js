@@ -289,9 +289,82 @@
     localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(complaints));
   }
 
+  // Case references are random, e.g. AMB-7K3Q-X9PD, and are all a person needs to track a
+  // case (decided 6 Dec 2026: no separate PIN). Same rules as ComplaintStateMachine.php:
+  // Crockford base-32, no I, L, O or U. Old references (CMP-101) still work when signed in.
+  const REFERENCE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
+  const RANDOM_REFERENCE = /^AMB-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/;
+
+  function newReference() {
+    const bytes = new Uint8Array(8);
+    crypto.getRandomValues(bytes);
+    const chars = Array.from(bytes, b => REFERENCE_ALPHABET[b % 32]).join('');
+    return `AMB-${chars.slice(0, 4)}-${chars.slice(4)}`;
+  }
+
+  // "amb 7k3q x9pd" -> "AMB-7K3Q-X9PD"; O is read as 0, I and L as 1.
+  function normalizeReference(raw) {
+    const upper = String(raw || '').trim().toUpperCase();
+    const compact = upper.replace(/[\s\-_]+/g, '');
+    if (compact.startsWith('AMB') && compact.length === 11) {
+      const body = compact.slice(3).replace(/O/g, '0').replace(/[IL]/g, '1');
+      const candidate = `AMB-${body.slice(0, 4)}-${body.slice(4)}`;
+      if (RANDOM_REFERENCE.test(candidate)) return candidate;
+    }
+    return upper;
+  }
+
+  // A small copy button for a case reference. Markup only: one listener on the page
+  // (below) handles every button, including ones in tables drawn later.
+  const COPY_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+  const COPIED_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+
+  function copyRefButton(ref) {
+    const safe = String(ref || '').replace(/[^A-Za-z0-9-]/g, '');
+    return `<button type="button" class="copy-ref-btn" data-ref="${safe}" title="Copy reference" aria-label="Copy reference ${safe}">${COPY_ICON}</button>`;
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      // Older phones, or a page not served over HTTPS.
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+      area.remove();
+      return ok;
+    }
+  }
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest && e.target.closest('.copy-ref-btn');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation(); // don't also open the row or card it sits in
+    const ref = btn.dataset.ref || '';
+    if (!ref) return;
+    if (await copyText(ref)) {
+      btn.classList.add('copied');
+      btn.innerHTML = COPIED_ICON;
+      showToast(`Reference ${ref} copied`, 'success', 2000);
+      setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = COPY_ICON; }, 1600);
+    } else {
+      showToast('Could not copy. Select the reference and copy it yourself.', 'error', 3500);
+    }
+  });
+
   function getComplaintById(id) {
     const list = getComplaints();
-    return list.find(c => c.id === id) || null;
+    const ref = normalizeReference(id);
+    return list.find(c => c.id === ref) || null;
   }
 
   function isDisciplinary(c) {
@@ -701,8 +774,8 @@
 
   function addComplaint(data) {
     const list = getComplaints();
-    const nextNumber = 100 + list.length + 1;
-    const newId = `CMP-${nextNumber}`;
+    let newId = newReference();
+    while (list.some(c => c.id === newId)) newId = newReference();
     const now = new Date();
     const dateStr = now.toISOString().split('T')[0];
     const timeStr = now.toISOString().replace('T', ' ').substring(0, 16);
@@ -2067,20 +2140,22 @@
     }
   }
 
-  async function trackComplaint(id, pin = '') {
-    const query = `api/complaints/track.php?id=${encodeURIComponent(id)}${pin ? '&pin=' + encodeURIComponent(pin) : ''}`;
+  async function trackComplaint(rawId) {
+    const id = normalizeReference(rawId);
+    const query = `api/complaints/track.php?id=${encodeURIComponent(id)}`;
     const apiRes = await apiRequest(query, { method: 'GET' });
     if (apiRes.ok && apiRes.tracking) {
       return { ok: true, source: 'api', tracking: apiRes.tracking };
     }
 
-    // Demo fallback: without the server there is no PIN to check, so only a
-    // signed-in person allowed to see the case gets an answer. Same message
-    // either way, so it never confirms which reference numbers exist.
-    const notRecognised = 'That reference number and PIN do not match a complaint. Check both and try again.';
+    // Demo fallback, same rule as the server: a random reference opens the case on its
+    // own; an old one (CMP-101) only for a signed-in person allowed to see it. One
+    // message for every miss, so it never confirms which references exist.
+    const notRecognised = 'That reference does not match a complaint. Check it and try again.';
     const local = getComplaintById(id);
     const viewer = getCurrentUser();
-    if (!local || !viewer || !canView(viewer, local)) {
+    const opensWithoutLogin = !!local && RANDOM_REFERENCE.test(local.id);
+    if (!local || (!opensWithoutLogin && !(viewer && canView(viewer, local)))) {
       return { ok: false, error: apiRes.error || notRecognised };
     }
 
@@ -2176,6 +2251,8 @@
     buildTrackingStages,
     apiRequest,
     trackComplaint,
+    normalizeReference,
+    copyRefButton,
     requestTelegramLink,
     saveNotificationPrefs,
     getCurrentUser,

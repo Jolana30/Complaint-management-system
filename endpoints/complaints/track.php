@@ -16,8 +16,8 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     JsonResponse::error('Method not allowed.', 405);
 }
 
-$id = strtoupper(trim((string) ($_GET['id'] ?? '')));
-$pin = strtoupper(trim((string) ($_GET['pin'] ?? '')));
+// The random reference is the only key (decided 6 Dec 2026: no separate PIN).
+$id = ComplaintStateMachine::normalizeReference((string) ($_GET['id'] ?? ''));
 
 if ($id === '') {
     JsonResponse::error('Enter your reference number.', 400);
@@ -29,20 +29,17 @@ try {
     $repo = new ComplaintRepository($pdo);
     $complaint = $repo->findById($id);
 
-    // Same answer for "no such reference" and "wrong PIN", so nobody can
-    // find out which reference numbers exist by guessing.
-    $notRecognised = 'That reference number and PIN do not match a complaint. Check both and try again.';
+    // One answer for every miss, so nobody learns which references exist.
+    $notRecognised = 'That reference does not match a complaint. Check it and try again.';
     if ($complaint === null) {
         JsonResponse::error($notRecognised, 404);
     }
 
+    // Without signing in, only a random reference opens a case. Old references in
+    // order (CMP-101, CMP-102...) can be counted through, so they need a login.
     $isAuthorizedUser = $user !== null && AccessPolicy::canView($user, $complaint);
-
-    if (!$isAuthorizedUser) {
-        $expectedPin = strtoupper((string) ($complaint['tracking_pin'] ?? ''));
-        if ($pin === '' || !hash_equals($expectedPin, $pin)) {
-            JsonResponse::error($notRecognised, 404);
-        }
+    if (!$isAuthorizedUser && !ComplaintStateMachine::isRandomReference((string) $complaint['id'])) {
+        JsonResponse::error($notRecognised, 404);
     }
 
     $timeline = is_array($complaint['timeline'] ?? null) ? $complaint['timeline'] : [];

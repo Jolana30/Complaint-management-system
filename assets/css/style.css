@@ -1916,6 +1916,51 @@ textarea {
   border-color: var(--success-fill);
 }
 
+/* Small copy button next to a case reference (AmboCMS.copyRefButton). */
+.ref-with-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+
+.copy-ref-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  flex: none;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+@media (hover: hover) {
+  .copy-ref-btn:hover {
+    background: var(--surface-alt);
+    border-color: var(--border-color);
+    color: var(--text-main);
+  }
+}
+
+.copy-ref-btn:focus-visible {
+  outline: 2px solid var(--action-bg);
+  outline-offset: 1px;
+}
+
+.copy-ref-btn.copied {
+  color: var(--success-fill);
+}
+
+@media (pointer: coarse) {
+  .copy-ref-btn { width: 40px; height: 40px; }
+}
+
 .success-details-summary {
   background: var(--surface-alt);
   border: 1px solid var(--border-color);
@@ -2409,7 +2454,7 @@ p.form-hint:has(+ .penalty-readout) {
 }
 
 /* Tracker search: three fields in a row, stacked on phones. */
-.track-form { display: grid; grid-template-columns: 1fr 180px auto; gap: 12px; align-items: end; }
+.track-form { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
 @media (max-width: 640px) {
   .track-form { grid-template-columns: 1fr; }
   .track-form .btn { width: 100%; justify-content: center; }
