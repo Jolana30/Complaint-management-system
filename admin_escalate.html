@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="theme-color" content="#0B427A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -25,7 +25,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -49,9 +49,9 @@
   <main class="main-content">
     <div class="container container-narrow">
       <div class="page-header">
-        <span class="header-badge">Statutory Escalation</span>
-        <h1>Escalate Complaint to Disciplinary Committee</h1>
-        <p>Transfer jurisdiction of severe misconduct, ethics violations, or retaliatory grading to the University Disciplinary Committee.</p>
+        <span class="header-badge">Refer a Case</span>
+        <h1>Refer or Escalate</h1>
+        <p>Refer a disciplinary matter to the Disciplinary Committee, or escalate an academic deadlock to Academic Affairs (VPAA).</p>
       </div>
 
       <div class="card" style="margin-bottom: 24px;">
@@ -88,21 +88,27 @@
       </div>
 
       <div class="card">
-        <h2 class="sr-only">Committee Escalation Protocol Form</h2>
+        <h2 class="sr-only">Referral form</h2>
         <form id="escalateForm">
           <div class="form-group">
-            <label for="escalationAuthority">Target Statutory Body <span class="required">*</span></label>
+            <label for="escalationAuthority">Send to <span class="required">*</span></label>
             <select id="escalationAuthority" name="escalationAuthority" required>
-              <option value="joint_asdc_council" selected>Joint Referral: Disciplinary Committee (ASDC) &amp; University Council (Severe Misconduct)</option>
-              <option value="academic_affairs">Academic Affairs (VPAA) &amp; Academic Commission (Grade Deadlock / Exam Impasse)</option>
-              <option value="gender_directorate">Gender Directorate (Safe Harbor Intake &amp; Anti-Retaliation)</option>
+              <option value="joint_dc_council" selected>Disciplinary Committee: disciplinary matter</option>
+              <option value="academic_affairs">Vice President for Academic Affairs (academic deadlock)</option>
             </select>
-            <span class="form-hint">Department mediation will pause; the case is transferred to the designated institutional docket.</span>
+            <span class="form-hint" id="authorityHint">Referring to the Disciplinary Committee takes the case off the academic track: you and the teacher lose access, and the Disciplinary Committee decides what happens next.</span>
+          </div>
+
+          <div class="form-group" id="genderFlagWrap">
+            <label class="checkbox-label" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
+              <input type="checkbox" id="genderRelated" style="margin-top: 3px;">
+              <span>Gender-related (sexual harassment or gender-based abuse). The Gender Directorate will be able to read the file; it cannot act on it.</span>
+            </label>
           </div>
 
           <div class="form-group">
             <label for="escalationReason">Administrative Escalation Briefing & Justification <span class="required">*</span></label>
-            <textarea id="escalationReason" name="escalationReason" rows="5" placeholder="Detail why this complaint exceeds department-level mediation (e.g. allegations of severe intimidation, harassment, bribery, or persistent code of conduct breach)..." required></textarea>
+            <textarea id="escalationReason" name="escalationReason" rows="5" placeholder="Detail why this complaint exceeds department-level mediation (e.g. allegations of severe intimidation, harassment, bribery, or persistent code of conduct breach)…" required></textarea>
             <span class="form-hint">This justification is officially transmitted to the Committee Chair and logged in the tamper-evident audit history.</span>
           </div>
 
@@ -135,10 +141,10 @@
   <script src="assets/js/app.js"></script>
   <script>    document.addEventListener('DOMContentLoaded', () => {
       const urlParams = new URLSearchParams(window.location.search);
-      const complaintId = urlParams.get('id') || 'CMP-105';
+      const complaintId = urlParams.get('id') || 'CMP-101';
       const complaint = window.AmboCMS.getComplaintById(complaintId);
 
-      if (!complaint) {
+      if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint)) {
         alert('Complaint record not found');
         window.location.href = 'admin_all_complaints.html';
         return;
@@ -148,8 +154,22 @@
       document.getElementById('valStudent').textContent = complaint.studentName;
       document.getElementById('valDepartment').textContent = complaint.department;
       document.getElementById('valCategory').textContent = complaint.category;
-      document.getElementById('valStatus').textContent = window.AmboCMS.getStatusLabel(complaint.status, 'admin');
+      document.getElementById('valStatus').textContent = window.AmboCMS.getStatusLabel(complaint.status, 'hod');
       document.getElementById('valMessage').textContent = complaint.message;
+
+      // VPAA escalation only exists once the case is under review; Disciplinary Committee referral works until then too.
+      const authoritySel = document.getElementById('escalationAuthority');
+      const vpaaOpt = authoritySel.querySelector('option[value="academic_affairs"]');
+      if (vpaaOpt && !['in_progress', 'needs_confirmation', 'remark_panel'].includes(complaint.status)) vpaaOpt.remove();
+      const genderWrap = document.getElementById('genderFlagWrap');
+      const hint = document.getElementById('authorityHint');
+      authoritySel.addEventListener('change', () => {
+        const toDc = authoritySel.value !== 'academic_affairs';
+        genderWrap.style.display = toDc ? '' : 'none';
+        hint.textContent = toDc
+          ? 'Referring to the Disciplinary Committee takes the case off the academic track: you and the teacher lose access, and the Disciplinary Committee decides what happens next.'
+          : 'The VPAA reviews the deadlock and issues the final academic determination.';
+      });
 
       const form = document.getElementById('escalateForm');
       form.addEventListener('submit', (e) => {
@@ -160,12 +180,9 @@
         if (authority === 'academic_affairs') {
           window.AmboCMS.escalateToAcademicAffairs(complaint.id, reason);
           window.AmboCMS.showToast(`Complaint ${complaint.id} escalated to Academic Affairs (VPAA)!`, 'success');
-        } else if (authority === 'gender_directorate') {
-          window.AmboCMS.issueAntiRetaliationOrder(complaint.id, reason);
-          window.AmboCMS.showToast(`Complaint ${complaint.id} routed to Gender Directorate Safe Harbor!`, 'success');
         } else {
-          window.AmboCMS.jointReferralToASDCandCouncil(complaint.id, reason);
-          window.AmboCMS.showToast(`Complaint ${complaint.id} jointly referred to ASDC & University Council!`, 'success');
+          window.AmboCMS.jointReferralToDCandCouncil(complaint.id, reason, document.getElementById('genderRelated').checked);
+          window.AmboCMS.showToast(`Complaint ${complaint.id} referred to Disciplinary Committee. The course teacher no longer has access.`, 'success');
         }
 
         setTimeout(() => {

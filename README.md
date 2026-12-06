@@ -1,4 +1,4 @@
-# 🏛️ Ambo University - Student to Teacher Complaint Management System (Ambo CMS)
+ 🏛️ Ambo University - Student to Teacher Complaint Management System (Ambo CMS)
 
 ![HTML5](https://img.shields.io/badge/-HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
 ![CSS3](https://img.shields.io/badge/-CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
@@ -84,18 +84,22 @@ CMS_PHP/
 
 ---
 
-## 💻 Quick Start & Running Locally
+## 💻 Quick Start & Cloud Architecture (Vercel + PHP 8 + Supabase)
 
-1. Clone the repository:
+1. **Database & Storage (Supabase)**:
+   * Run `supabase/migrations/001_initial_schema.sql`, `supabase/migrations/002_rls_storage_realtime.sql`, and `supabase/seed.sql` in the Supabase SQL Editor.
+   * Copy your **Session Pooler** DSN (`postgresql://...`), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_JWT_SECRET` into `.env` (or Vercel Project Environment Variables).
+2. **Notifications (Zero-Cost Setup)**:
+   * **Telegram (`@AmboCMSBot`)**: Create a bot via `@BotFather`, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`, and register `https://<your-app>.vercel.app/api/telegram/webhook.php`. For local testing without HTTPS, run `php scripts/telegram_poll.php`.
+   * **Email (Brevo)**: Create a free Brevo account (300 emails/day, no domain purchase required) and set `BREVO_API_KEY`.
+   * **SMS (`Africa's Talking Sandbox` / `AfroMessage`)**: Use `SMS_PROVIDER=africastalking_sandbox` for unlimited free simulator testing, or `SMS_PROVIDER=afromessage` with your free signup trial token from `app.afromessage.com` for live `+251` Ethiopian SMS.
+3. **Live Case Tracking Portal**:
+   * Open `track_complaint.html` (or click **Track Case** in the navbar) to track any `CMP-XXX` dossier with stage stepper, SLA countdown, SHA-256 audit verification, and multi-channel delivery logs.
+4. **Local Static Preview**:
    ```bash
-   git clone https://github.com/Jolana30/Complaint-management-system.git
-   ```
-2. Open `index.html` in your web browser, or serve locally with any static web server:
-   ```bash
-   # Using Python:
    python -m http.server 8055 --bind 127.0.0.1
    ```
-3. Navigate to `http://127.0.0.1:8055/` in your browser.
+   Or deploy directly to **Vercel** using the included `vercel.json` (`vercel-php@0.8.0`).
 
 ---
 

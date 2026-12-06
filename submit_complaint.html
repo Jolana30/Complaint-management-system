@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="theme-color" content="#0B427A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -21,35 +21,23 @@
   <link rel="stylesheet" href="assets/css/nav.css">
   <style>
     :root {
-      --ambo-brand-navy: #1e3a8a;
-      --ambo-brand-blue: #2563eb;
-      --ambo-brand-cobalt: #1e40af;
-      --ambo-brand-amber: #f59e0b;
-      --ambo-brand-amber-hover: #d97706;
-      --ambo-brand-amber-subtle: rgba(245, 158, 11, 0.15);
-      --ambo-brand-subtle: #eff6ff;
       --ease-cinematic: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .submit-header-banner {
-      background: radial-gradient(circle at 85% 25%, rgba(37, 99, 235, 0.35) 0%, transparent 60%), linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
-      border-radius: 20px;
-      padding: 30px 34px;
-      color: #ffffff;
-      margin: 16px 0 28px;
+      background: var(--surface);
+      border: 1px solid var(--rule);
+      border-top: 3px solid var(--ambo-navy);
+      border-radius: var(--radius-lg);
+      color: var(--ink);
+      margin: var(--space-4) 0 var(--space-8);
       position: relative;
       overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow: 0 20px 40px -10px rgba(30, 58, 138, 0.35);
+      padding: var(--space-8) var(--space-6);
+
     }
     .submit-header-banner::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 4px;
-      background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 50%, #f59e0b 100%);
+      content: none;
     }
 
     .submit-kicker {
@@ -61,30 +49,32 @@
       letter-spacing: 0.08em;
       text-transform: uppercase;
       margin-bottom: 10px;
-      color: var(--ambo-brand-amber);
+      color: var(--link);
     }
     .kicker-dot {
-      width: 7px;
-      height: 7px;
+      width: 6px;
+      height: 6px;
       border-radius: 50%;
-      background: var(--ambo-brand-amber);
-      box-shadow: 0 0 10px rgba(245, 158, 11, 0.9);
+      background: var(--link);
       flex-shrink: 0;
     }
 
     .submit-header-banner h1 {
-      font-size: 1.85rem;
-      font-weight: 800;
-      color: #ffffff;
-      margin: 0 0 8px;
-      letter-spacing: -0.02em;
+      font-family: var(--font-serif);
+      font-size: clamp(var(--text-headline), 4vw, var(--text-display));
+      font-weight: 600;
+      color: var(--ink);
+      margin: 0 0 var(--space-2);
+      letter-spacing: -0.01em;
+      line-height: 1.15;
+
     }
     .submit-header-banner p {
-      font-size: 0.92rem;
-      color: rgba(255, 255, 255, 0.9);
+      font-size: var(--text-body);
+      color: var(--ink-muted);
       max-width: 680px;
-      margin: 0 0 20px;
-      line-height: 1.55;
+      margin: 0;
+      line-height: 1.6;
     }
 
     .submit-stepper-row {
@@ -99,33 +89,34 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      background: rgba(255, 255, 255, 0.1);
-      border: 1px solid rgba(255, 255, 255, 0.2);
-      padding: 5px 12px;
-      border-radius: 999px;
-      font-size: 0.76rem;
+      background: var(--paper);
+      border: 1px solid var(--rule);
+      padding: 4px 12px 4px 6px;
+      border-radius: var(--radius-pill);
+      font-size: var(--text-caption);
       font-weight: 600;
-      color: #ffffff;
+      color: var(--ink-muted);
     }
     .step-chip.active {
-      background: rgba(245, 158, 11, 0.25);
-      border-color: rgba(245, 158, 11, 0.6);
-      color: #fef3c7;
+      background: var(--ambo-navy-tint);
+      border-color: transparent;
+      color: var(--link);
     }
     .step-chip-num {
       width: 18px;
       height: 18px;
       border-radius: 50%;
-      background: rgba(255, 255, 255, 0.2);
+      background: var(--rule);
+      color: var(--ink);
       display: flex;
       align-items: center;
       justify-content: center;
-      font-size: 0.70rem;
-      font-weight: 800;
+      font-size: var(--text-caption);
+      font-weight: 600;
     }
     .step-chip.active .step-chip-num {
-      background: var(--ambo-brand-amber);
-      color: #1e3a8a;
+      background: var(--action-bg);
+      color: var(--action-fg);
     }
 
     .card-elevated {
@@ -133,7 +124,7 @@
       border: 1px solid var(--border-color);
       border-radius: 18px;
       padding: 34px 32px;
-      box-shadow: 0 10px 30px -5px rgba(0, 0, 0, 0.05), var(--shadow-sm);
+      box-shadow: none;
     }
     @media (max-width: 640px) {
       .card-elevated {
@@ -142,16 +133,16 @@
     }
 
     .whistleblower-plate {
-      background: rgba(56, 189, 248, 0.06);
-      border: 1px solid rgba(56, 189, 248, 0.25);
+      background: var(--ambo-navy-tint);
+      border: 1px solid var(--rule);
       border-radius: 12px;
       padding: 14px 18px;
       margin-bottom: 22px;
-      transition: all 0.2s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .whistleblower-plate:hover {
-      border-color: rgba(56, 189, 248, 0.45);
-      background: rgba(56, 189, 248, 0.09);
+      border-color: var(--link);
+      background: var(--ambo-navy-tint);
     }
 
     .checkbox-grid {
@@ -171,16 +162,16 @@
       align-items: center;
       gap: 10px;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .checkbox-label:hover {
-      border-color: var(--ambo-brand-blue);
-      background: rgba(37, 99, 235, 0.04);
+      border-color: var(--link);
+      background: var(--ambo-navy-tint);
     }
 
     .btn-submit-action {
-      background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
-      color: #ffffff;
+      background: var(--action-bg);
+      color: var(--action-fg);
       font-weight: 700;
       padding: 12px 24px;
       border-radius: 8px;
@@ -189,14 +180,14 @@
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      box-shadow: 0 4px 14px rgba(30, 58, 138, 0.25);
-      transition: all 0.2s ease;
+      box-shadow: none;
+      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
       font-size: 0.92rem;
     }
     .btn-submit-action:hover {
-      background: linear-gradient(135deg, #1e40af 0%, #2563eb 100%);
+      background: var(--action-bg);
       transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(30, 58, 138, 0.35);
+      box-shadow: none;
     }
   </style>
 </head>
@@ -205,7 +196,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -232,15 +223,15 @@
       <section class="submit-header-banner">
         <div class="submit-kicker">
           <span class="kicker-dot"></span>
-          <span>Academic Appeals Office &bull; Senate Protected Intake</span>
+          <span>Student Portal</span>
         </div>
-        <h1>Formal Academic &amp; Assessment Appeal</h1>
-        <p>Register continuous assessment discrepancies, exam mark arithmetic errors, or departmental grievances. Submissions are auditable and protected under Senate anti-retaliation rules.</p>
+        <h1>File a Complaint</h1>
+        <p>Marking errors, missing assessment marks, attendance problems, or misconduct by a teacher. Every step of your complaint is recorded in its case history.</p>
         
         <div class="submit-stepper-row">
           <div class="step-chip active">
             <span class="step-chip-num">1</span>
-            <span>Appeal Details &amp; Category</span>
+            <span>Complaint Details</span>
           </div>
           <div class="step-chip">
             <span class="step-chip-num">2</span>
@@ -248,7 +239,7 @@
           </div>
           <div class="step-chip">
             <span class="step-chip-num">3</span>
-            <span>Faculty &amp; Registrar Review</span>
+            <span>Review &amp; Submit</span>
           </div>
         </div>
       </section>
@@ -271,7 +262,7 @@
           <div class="form-group" style="margin-bottom: 20px;">
             <label style="font-weight: 700; font-size: 0.95rem; margin-bottom: 8px; display: block;">Select Complaint Track <span class="required">*</span></label>
             <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px;">
-              <label class="checkbox-label" id="trackAcademicLabel" style="border: 2px solid var(--primary); background: rgba(37, 99, 235, 0.05); padding: 14px 16px; border-radius: 10px; cursor: pointer; display: flex; align-items: flex-start; gap: 12px;">
+              <label class="checkbox-label" id="trackAcademicLabel" style="border: 2px solid var(--primary); background: var(--ambo-navy-tint); padding: 14px 16px; border-radius: 10px; cursor: pointer; display: flex; align-items: flex-start; gap: 12px;">
                 <input type="radio" name="complaintTrack" id="trackAcademic" value="academic" checked style="margin-top: 3px; accent-color: var(--primary);">
                 <div>
                   <div style="font-weight: 700; color: var(--text-main); font-size: 0.92rem; margin-bottom: 2px;">📘 Academic &amp; Assessment Track</div>
@@ -279,10 +270,10 @@
                 </div>
               </label>
               <label class="checkbox-label" id="trackMisconductLabel" style="border: 1px solid var(--border-color); background: var(--surface-alt); padding: 14px 16px; border-radius: 10px; cursor: pointer; display: flex; align-items: flex-start; gap: 12px;">
-                <input type="radio" name="complaintTrack" id="trackMisconduct" value="misconduct" style="margin-top: 3px; accent-color: #dc2626;">
+                <input type="radio" name="complaintTrack" id="trackMisconduct" value="disciplinary" style="margin-top: 3px; accent-color: var(--danger);">
                 <div>
-                  <div style="font-weight: 700; color: #dc2626; font-size: 0.92rem; margin-bottom: 2px;">⚖️ Ethics &amp; Misconduct Track</div>
-                  <div style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4;">Harassment, intimidation, extortion, retaliatory grading threats. Routed to <strong>Gender Directorate Safe Harbor</strong>.</div>
+                  <div style="font-weight: 700; color: var(--danger); font-size: 0.92rem; margin-bottom: 2px;">⚖️ Ethics &amp; Misconduct Track</div>
+                  <div style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.4;">Harassment, sexual or gender-based abuse, intimidation, extortion, retaliatory grading threats. Goes <strong>straight to the Disciplinary Committee</strong>; the teacher is not told.</div>
                 </div>
               </label>
             </div>
@@ -292,13 +283,13 @@
           <div class="whistleblower-plate">
             <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
               <label for="anonymousToggle" style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0; font-size: 0.88rem; font-weight: 700; color: var(--text-main);">
-                <input type="checkbox" id="anonymousToggle" name="isIdentitySealed" style="width: 18px; height: 18px; cursor: pointer; accent-color: #0284c7;">
-                <span>🔒 Enable Sealed Complainant Identity (Senate Safe Harbor Protocol)</span>
+                <input type="checkbox" id="anonymousToggle" name="isIdentitySealed" style="width: 18px; height: 18px; cursor: pointer; accent-color: var(--link);">
+                <span>🔒 Seal my identity</span>
               </label>
-              <span class="badge-sealed">Senate Protected</span>
+              <span class="badge-sealed">Name hidden from the teacher</span>
             </div>
-            <div id="anonymousNotice" style="display: block; margin-top: 10px; font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; border-top: 1px dashed rgba(56, 189, 248, 0.3); padding-top: 8px;">
-              <strong>Anti-Retaliation Protection:</strong> You are securely logged in, but the <strong>accused instructor will NEVER see your name or student ID</strong>. For academic complaints, the Department Head redacts your script for <em>Blind Remarking</em>. For misconduct complaints, your identity key is guarded strictly by the Gender Directorate.
+            <div id="anonymousNotice" style="display: block; margin-top: 10px; font-size: 0.82rem; color: var(--text-muted); line-height: 1.5; border-top: 1px dashed var(--link); padding-top: 8px;">
+              <strong>Sealed identity:</strong> you are still signed in, but the <strong>teacher concerned will not see your name or student ID</strong>. For academic complaints, the Department Head redacts your script for <em>Blind Remarking</em>. For disciplinary complaints, only the Disciplinary Committee and the President see your identity; for gender-related cases the Gender Directorate can also read the file.
             </div>
           </div>
 
@@ -320,14 +311,21 @@
               <label for="courseName">Course Name / Code <span class="required">*</span></label>
               <select id="courseName" name="course" required>
                 <option value="" disabled selected>-- Select Course --</option>
-                <option value="SAD">System Analysis & Design (SAD) — Mr. Eyuel</option>
-                <option value="IP">Internet Programming (IP) — Mr. Eyuel</option>
-                <option value="DSA">Data Structures & Algorithms (DSA) — Dr. Daniel</option>
-                <option value="FDBS">Fundamentals of Database Systems (FDBS) — Dept Faculty</option>
-                <option value="OS">Operating Systems (OS) — Mr. Bekele</option>
-                <option value="Discrete Maths">Discrete Mathematics — Dr. Worku</option>
+                <option value="SAD">System Analysis & Design (SAD)</option>
+                <option value="IP">Internet Programming (IP)</option>
+                <option value="DSA">Data Structures & Algorithms (DSA)</option>
+                <option value="FDBS">Fundamentals of Database Systems (FDBS)</option>
+                <option value="OS">Operating Systems (OS)</option>
+                <option value="Discrete Maths">Discrete Mathematics</option>
                 <option value="Other">Other Academic Subject</option>
               </select>
+            </div>
+
+            <div class="form-group">
+              <label for="teacherName">Teacher Concerned <span class="required">*</span></label>
+              <input type="text" id="teacherName" name="teacherName" list="teacherOptions" autocomplete="off" maxlength="120" required placeholder="Pick from the list or type the name">
+              <datalist id="teacherOptions"></datalist>
+              <small id="teacherHint" style="display: block; margin-top: 4px; color: var(--text-muted); font-size: 0.78rem;">Some courses have more than one teacher. Name the one this complaint is about; the Department Head checks it.</small>
             </div>
 
             <div class="form-group">
@@ -368,8 +366,8 @@
               </svg>
             </div>
             <div class="directive-content">
-              <h4>Severe Misconduct Track Activated</h4>
-              <p>Under university regulations, severe allegations undergo preliminary <strong>Administrative Screening</strong> before formal referral to the Disciplinary Committee. Verifiable supporting evidence is mandatory.</p>
+              <h4>Disciplinary Track</h4>
+              <p>This complaint goes <strong>straight to the Disciplinary Committee</strong>, not to the Department Head, and the teacher is not told. Supporting evidence is mandatory. A disciplinary complaint <strong>cannot be withdrawn</strong> once filed.</p>
             </div>
           </div>
 
@@ -395,6 +393,9 @@
                 <input type="radio" name="category" value="Severe Misconduct / Harassment"> Severe Misconduct / Ethics
               </label>
               <label class="checkbox-label">
+                <input type="radio" name="category" value="Sexual Harassment / Gender-Based"> Sexual Harassment / Gender-Based
+              </label>
+              <label class="checkbox-label">
                 <input type="radio" name="category" value="Other"> Other Academic Issue
               </label>
             </div>
@@ -405,7 +406,7 @@
               <label for="complaintMessage" style="margin-bottom: 0;">Detailed Complaint Description <span class="required">*</span></label>
               <span id="charCountLabel" style="font-size: 0.78rem; color: var(--text-muted); font-variant-numeric: tabular-nums;">0 / 50 min characters</span>
             </div>
-            <textarea id="complaintMessage" name="message" rows="6" minlength="50" placeholder="Provide factual details, incident dates, question numbers, or syllabus references to support your complaint (minimum 50 characters required)..." required></textarea>
+            <textarea id="complaintMessage" name="message" rows="6" minlength="50" placeholder="Provide factual details, incident dates, question numbers, or syllabus references to support your complaint (minimum 50 characters required)…" required></textarea>
           </div>
 
           <div class="form-group">
@@ -426,22 +427,22 @@
                 </svg>
               </div>
               <div>
-                <h4>Institutional Submission Guidelines</h4>
-                <p>All complaints are officially recorded and linked to your student credentials. Under Ambo University student conduct regulations and complaint policies, submitting false allegations, fabricating evidence, or filing defamatory claims against faculty members is strictly prohibited and subject to institutional disciplinary review.</p>
+                <h4>Before You Submit</h4>
+                <p>Your complaint is linked to your student account and recorded in its case history. Only the people handling it can read it.</p>
               </div>
             </div>
 
             <div class="defamation-checkbox-wrap">
               <label class="defamation-check-label">
                 <input type="checkbox" id="defamationAckCheck" name="defamationAck" required>
-                <span><strong>Mandatory Declaration:</strong> I certify that this complaint is truthful, factual, and submitted in good faith. I understand that submitting false allegations or defamatory claims carries formal disciplinary consequences.</span>
+                <span><strong>Declaration:</strong> I confirm this complaint is true and made in good faith. A complaint I know to be false can lead to a penalty according to Ambo University's rules and the Ethiopian Higher Education Proclamation. A complaint that is honestly made but not upheld carries no penalty.</span>
               </label>
             </div>
           </div>
 
           <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
             <a href="student_dashboard.html" class="btn btn-secondary">Cancel</a>
-            <button type="submit" class="btn btn-submit-action"><span>Submit Academic Appeal &rarr;</span></button>
+            <button type="submit" class="btn btn-submit-action"><span>Submit Complaint &rarr;</span></button>
           </div>
         </form>
 
@@ -454,10 +455,10 @@
           </div>
 
           <h2 id="successHeading">Complaint Submitted Successfully</h2>
-          <p class="success-subtitle">Your complaint has been registered into the Ambo University CMS ledger and assigned an official tracking reference number.</p>
+          <p class="success-subtitle">Your complaint has been received and given a reference number.</p>
 
           <div class="tracking-box-outer">
-            <span class="tracking-box-label">Official Tracking Reference Number</span>
+            <span class="tracking-box-label">Reference Number</span>
             <div class="tracking-number-row">
               <span class="tracking-number-val" id="generatedTrackingId">CMP-100</span>
               <button type="button" class="copy-tracking-btn" id="copyTrackingBtn" title="Copy tracking ID to clipboard">
@@ -465,10 +466,10 @@
                   <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                   <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                 </svg>
-                <span>Copy Tracking ID</span>
+                <span>Copy Reference</span>
               </button>
             </div>
-            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Save this number to check status on the home page or in your student dashboard.</p>
+            <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Follow its progress in My Complaints on your dashboard.</p>
           </div>
 
           <div class="success-details-summary">
@@ -502,8 +503,7 @@
           </div>
 
           <div class="success-actions">
-            <a id="trackPortalBtn" href="track_complaint.html" class="btn btn-primary">Live Stage &amp; SLA Tracker</a>
-            <a id="viewDetailsBtn" href="#" class="btn btn-secondary">View Complaint Timeline</a>
+            <a id="viewDetailsBtn" href="#" class="btn btn-primary">View My Complaint</a>
             <a href="student_dashboard.html" class="btn btn-secondary">Go to Student Dashboard</a>
             <button type="button" id="submitAnotherBtn" class="btn btn-secondary" style="background: transparent; border-color: var(--border-color);">Submit Another Complaint</button>
           </div>
@@ -589,7 +589,7 @@
 
         if (attachmentInput && attachmentLabel) {
           if (isSevere) {
-            attachmentLabel.innerHTML = 'Supporting Document / Evidence <span class="required" style="color:#dc2626;">* (Mandatory for Severe Category)</span>';
+            attachmentLabel.innerHTML = 'Supporting Document / Evidence <span class="required" style="color:var(--danger);">* (Mandatory for Severe Category)</span>';
             attachmentInput.required = true;
             if (attachmentHint) attachmentHint.textContent = 'Mandatory: Attach exam script, marked paper, or verifiable record (PDF, JPG, PNG, DOCX).';
           } else {
@@ -604,6 +604,30 @@
         severityEl.addEventListener('change', updateSeverityRequirements);
         updateSeverityRequirements();
       }
+
+      // Teacher concerned: suggestions come from the course, but any name can be typed.
+      const courseSelect = document.getElementById('courseName');
+      const teacherInput = document.getElementById('teacherName');
+      const teacherList = document.getElementById('teacherOptions');
+      function refreshTeacherOptions() {
+        if (!teacherList || !courseSelect) return;
+        const forCourse = window.AmboCMS.getTeachersForCourse(courseSelect.value);
+        const names = forCourse.length ? forCourse : window.AmboCMS.ALL_TEACHERS;
+        teacherList.innerHTML = '';
+        names.forEach(n => {
+          const opt = document.createElement('option');
+          opt.value = n;
+          teacherList.appendChild(opt);
+        });
+        // One teacher on the course: fill it in, unless the student already typed something else.
+        if (teacherInput && forCourse.length === 1 && (!teacherInput.value || !forCourse.includes(teacherInput.value))) {
+          teacherInput.value = forCourse[0];
+        } else if (teacherInput && forCourse.length > 1 && !forCourse.includes(teacherInput.value)) {
+          teacherInput.value = '';
+        }
+      }
+      if (courseSelect) courseSelect.addEventListener('change', refreshTeacherOptions);
+      refreshTeacherOptions();
 
       if (editId) {
         editingComplaint = window.AmboCMS.getComplaintById(editId);
@@ -621,6 +645,8 @@
         if (idInput) idInput.value = editingComplaint.studentId || '';
         if (deptInput) deptInput.value = editingComplaint.department || '';
         document.getElementById('courseName').value = editingComplaint.course || '';
+        refreshTeacherOptions();
+        if (teacherInput) teacherInput.value = editingComplaint.assignedTeacher || '';
         document.getElementById('complaintTitle').value = editingComplaint.title || '';
         document.getElementById('urgency').value = editingComplaint.urgency || 'medium';
         if (anonToggle) {
@@ -628,7 +654,7 @@
         }
         const editTrackAcad = document.getElementById('trackAcademic');
         const editTrackMisc = document.getElementById('trackMisconduct');
-        if (editingComplaint.track === 'misconduct' && editTrackMisc) {
+        if (editingComplaint.track === 'disciplinary' && editTrackMisc) {
           editTrackMisc.checked = true;
         } else if (editTrackAcad) {
           editTrackAcad.checked = true;
@@ -642,6 +668,9 @@
 
         const radio = document.querySelector(`input[name="category"][value="${editingComplaint.category}"]`);
         if (radio) radio.checked = true;
+        // The track is fixed at filing. To change it, withdraw and file again.
+        if (editTrackAcad) editTrackAcad.disabled = true;
+        if (editTrackMisc) editTrackMisc.disabled = true;
 
         updateSeverityRequirements();
       }
@@ -651,6 +680,12 @@
       const trackMiscRadio = document.getElementById('trackMisconduct');
       const trackAcadLabel = document.getElementById('trackAcademicLabel');
       const trackMiscLabel = document.getElementById('trackMisconductLabel');
+
+      const MISCONDUCT_CATS = ['Severe Misconduct / Harassment', 'Sexual Harassment / Gender-Based'];
+      function selectedCategory() {
+        const el = document.querySelector('input[name="category"]:checked');
+        return el ? el.value : '';
+      }
 
       function syncTrackUi() {
         if (trackMiscRadio && trackMiscRadio.checked) {
@@ -663,8 +698,10 @@
             trackAcadLabel.style.backgroundColor = 'var(--surface-alt)';
           }
           if (severityEl) severityEl.value = 'serious';
-          const miscCat = document.querySelector('input[name="category"][value="Severe Misconduct / Harassment"]');
-          if (miscCat) miscCat.checked = true;
+          if (!MISCONDUCT_CATS.includes(selectedCategory())) {
+            const miscCat = document.querySelector('input[name="category"][value="Severe Misconduct / Harassment"]');
+            if (miscCat) miscCat.checked = true;
+          }
           updateSeverityRequirements();
         } else {
           if (trackAcadLabel) {
@@ -676,8 +713,10 @@
             trackMiscLabel.style.backgroundColor = 'var(--surface-alt)';
           }
           if (severityEl) severityEl.value = 'normal';
-          const defaultCat = document.querySelector('input[name="category"][value="Assessment & Grading"]');
-          if (defaultCat) defaultCat.checked = true;
+          if (MISCONDUCT_CATS.includes(selectedCategory())) {
+            const defaultCat = document.querySelector('input[name="category"][value="Assessment & Grading"]');
+            if (defaultCat) defaultCat.checked = true;
+          }
           updateSeverityRequirements();
         }
       }
@@ -685,6 +724,22 @@
       if (trackAcadRadio && trackMiscRadio) {
         trackAcadRadio.addEventListener('change', syncTrackUi);
         trackMiscRadio.addEventListener('change', syncTrackUi);
+        // Picking a disciplinary category moves the complaint to the disciplinary track, and back.
+        document.querySelectorAll('input[name="category"]').forEach(radio => {
+          radio.addEventListener('change', () => {
+            if (trackAcadRadio.disabled) return;
+            const wantsMisconduct = MISCONDUCT_CATS.includes(radio.value);
+            if (wantsMisconduct !== trackMiscRadio.checked) {
+              (wantsMisconduct ? trackMiscRadio : trackAcadRadio).checked = true;
+              syncTrackUi();
+            }
+          });
+        });
+        // A restored draft can bring back a disciplinary category with the academic track still ticked.
+        if (!trackAcadRadio.disabled && MISCONDUCT_CATS.includes(selectedCategory()) && !trackMiscRadio.checked) {
+          trackMiscRadio.checked = true;
+          syncTrackUi();
+        }
       }
 
       const form = document.getElementById('complaintForm');
@@ -695,6 +750,7 @@
         const studentId = idInput.value.trim();
         const department = deptInput.value;
         const course = document.getElementById('courseName').value;
+        const teacherName = teacherInput ? teacherInput.value.trim() : '';
         const incidentDate = incidentDateInput ? incidentDateInput.value : today;
         const title = document.getElementById('complaintTitle').value.trim();
         const urgency = document.getElementById('urgency').value;
@@ -702,8 +758,14 @@
         const selectedCatEl = document.querySelector('input[name="category"]:checked');
         const category = selectedCatEl ? selectedCatEl.value : 'General';
         const message = messageTextarea.value.trim();
-        const track = (trackMiscRadio && trackMiscRadio.checked) || severity === 'serious' ? 'misconduct' : 'academic';
+        const track = (trackMiscRadio && trackMiscRadio.checked) || severity === 'serious' || MISCONDUCT_CATS.includes(category) ? 'disciplinary' : 'academic';
         const isIdentitySealed = document.getElementById('anonymousToggle') ? document.getElementById('anonymousToggle').checked : false;
+
+        if (!teacherName) {
+          window.AmboCMS.showToast('Name the teacher this complaint is about.', 'warning');
+          if (teacherInput) teacherInput.focus();
+          return;
+        }
 
         if (message.length < 50) {
           window.AmboCMS.showToast('Please provide at least 50 characters in your detailed description.', 'warning');
@@ -723,7 +785,7 @@
             c.studentId === studentId &&
             c.course === course &&
             c.title.toLowerCase() === title.toLowerCase() &&
-            c.status !== 'resolved' && c.status !== 'declined'
+            !['resolved', 'declined', 'withdrawn'].includes(c.status)
           );
           if (duplicate) {
             window.AmboCMS.showToast(`Duplicate Detected: You already have an active complaint (${duplicate.id}) for ${course} with this title.`, 'warning', 5000);
@@ -741,9 +803,9 @@
             title,
             urgency,
             severity,
-            track,
             isIdentitySealed,
             category,
+            teacherName,
             message,
             attachmentName
           };
@@ -766,7 +828,9 @@
             severity,
             track,
             isIdentitySealed,
+            isGenderRelated: category === 'Sexual Harassment / Gender-Based',
             category,
+            teacherName,
             message,
             attachmentName
           };
@@ -778,7 +842,7 @@
           const titleEl = document.querySelector('.page-header h1');
           if (titleEl) titleEl.textContent = 'Complaint Registered';
           const descEl = document.querySelector('.page-header p');
-          if (descEl) descEl.textContent = 'Your official tracking reference has been generated. Use it to check review progress anytime.';
+          if (descEl) descEl.textContent = 'Your complaint has a reference number. Follow its progress in My Complaints.';
 
           form.style.display = 'none';
           document.getElementById('generatedTrackingId').textContent = created.id;
@@ -796,15 +860,17 @@
             trackPortalBtn.href = `track_complaint.html?id=${encodeURIComponent(created.id)}${created.tracking_pin ? '&pin=' + encodeURIComponent(created.tracking_pin) : ''}`;
           }
 
-          if (created.track === 'misconduct') {
-            document.getElementById('successHeading').textContent = 'Misconduct Complaint Queued in Safe Harbor';
+          if (created.track === 'disciplinary') {
+            document.getElementById('successHeading').textContent = 'Disciplinary Complaint Sent to Disciplinary Committee';
             routingBanner.className = 'success-routing-banner committee';
-            routingDesc.innerHTML = '<strong>Gender Directorate Safe Harbor Intake:</strong> Your sensitive grievance is protected. Gender Directorate will issue interim protective measures and notify the Disciplinary Committee & Council.';
-            window.AmboCMS.showToast(`Case ${created.id} received into Safe Harbor!`, 'success', 4500);
+            routingDesc.innerHTML = '<strong>Disciplinary Committee:</strong> Your complaint went straight to Disciplinary Committee. The Department Head and the teacher are not told.'
+              + (created.isGenderRelated ? ' Because it is gender-related, the Gender Directorate can also follow the case (read-only).' : '')
+              + ' Disciplinary Committee will either schedule a hearing or, if it is really an academic matter, return it to the Department Head.';
+            window.AmboCMS.showToast(`Case ${created.id} sent to the Disciplinary Committee.`, 'success', 4500);
           } else {
             document.getElementById('successHeading').textContent = 'Academic Complaint Submitted Successfully';
             routingBanner.className = 'success-routing-banner';
-            routingDesc.innerHTML = `<strong>Departmental Triage:</strong> This complaint is queued for review by Department Head Dr. Gemechu. ${created.isIdentitySealed ? '<strong>Blind Review is enabled</strong>: your name and student ID will be redacted for instructor review.' : ''}`;
+            routingDesc.innerHTML = `<strong>Departmental Triage:</strong> This complaint is queued for review by Department Head Dr. Gemechu, who checks the teacher you named before sending it on. ${created.isIdentitySealed ? '<strong>Blind Review is enabled</strong>: your name and student ID will be redacted for instructor review.' : ''}`;
             window.AmboCMS.showToast(`Complaint ${created.id} registered successfully!`, 'success', 3500);
           }
 
@@ -833,7 +899,7 @@
                     <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                     <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
                   </svg>
-                  <span>Copy Tracking ID</span>
+                  <span>Copy Reference</span>
                 `;
               }, 2000);
             }).catch(() => {

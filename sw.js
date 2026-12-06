@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ambo-cms-shell-v23';
+const CACHE_NAME = 'ambo-cms-shell-v24';
 
 const APP_ASSETS = [
   './',
@@ -16,6 +16,12 @@ const APP_ASSETS = [
   './admin_all_complaints.html',
   './admin_assign.html',
   './admin_confirm.html',
+  './admin_escalate.html',
+  './committee_dashboard.html',
+  './committee_decision.html',
+  './council_resolution.html',
+  './roster.html',
+  './sysadmin_dashboard.html',
   './assets/css/style.css',
   './assets/css/nav.css',
   './assets/js/app.js',

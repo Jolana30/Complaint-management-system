@@ -25,7 +25,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -48,10 +48,10 @@
 
   <main class="main-content">
     <div class="container container-narrow">
-      <div class="page-header" style="background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%);">
-        <span class="header-badge" style="background: rgba(255, 255, 255, 0.22);">Statutory Adjudication</span>
-        <h1>Register Committee Meeting Decision</h1>
-        <p>Register official findings, agreed resolutions, and corrective actions decided during the disciplinary committee meeting.</p>
+      <div class="page-header" style="background: var(--danger-fill);">
+        <span class="header-badge">Disciplinary Committee</span>
+        <h1>Record the Hearing Outcome</h1>
+        <p>Record what the Committee found at the hearing and the penalty it recommends. The University Council decides next.</p>
       </div>
 
       <div class="card" style="margin-bottom: 24px;">
@@ -74,13 +74,13 @@
             <span id="valCourse">-</span>
           </div>
           <div class="review-meta-item">
-            <strong>Referred Authority</strong>
-            <span>University Disciplinary Committee</span>
+            <strong>Handled by</strong>
+            <span>Disciplinary Committee</span>
           </div>
         </div>
 
         <div>
-          <h3 style="font-size: 0.88rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">Allegation Summary</h3>
+          <h3 style="font-size: 0.88rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px;">What the complaint says</h3>
           <div class="review-quote-box" id="valMessage">
             -
           </div>
@@ -88,53 +88,51 @@
       </div>
 
       <div class="card">
-        <h2 class="sr-only">Formal Hearing Adjudication Form</h2>
+        <h2 class="sr-only">Hearing outcome</h2>
         <form id="decisionForm">
           <div class="form-row">
             <div class="form-group">
-              <label for="hearingDate">Meeting Concluded Date <span class="required">*</span></label>
+              <label for="hearingDate">Hearing date <span class="required">*</span></label>
               <input type="date" id="hearingDate" name="hearingDate" required>
             </div>
             <div class="form-group">
-              <label for="findingRuling">Formal Committee Finding <span class="required">*</span></label>
+              <label for="findingRuling">Finding <span class="required">*</span></label>
               <select id="findingRuling" name="findingRuling" required>
-                <option value="Substantiated" selected>Substantiated (Violation Proven)</option>
-                <option value="Partially Substantiated">Partially Substantiated (Mitigated)</option>
-                <option value="Unsubstantiated">Unsubstantiated (Allegation Dismissed)</option>
-                <option value="Administrative Settlement">Administrative Settlement Reached</option>
+                <option value="Substantiated" selected>Upheld (the facts were proven)</option>
+                <option value="Partially Substantiated">Partly upheld</option>
+                <option value="Unsubstantiated">Not upheld (the facts were not proven)</option>
               </select>
             </div>
           </div>
 
           <div class="form-group">
-            <label for="actionRecommended">Statutory Sanction Recommended to President <span class="required">*</span></label>
+            <label for="actionRecommended">Penalty recommended to the University Council <span class="required">*</span></label>
             <select id="actionRecommended" name="actionRecommended" required>
               <option value="Formal Written Warning &amp; Personnel File Reprimand" selected>Formal Written Warning &amp; Personnel File Reprimand</option>
               <option value="1-Semester Suspension Without Pay">1-Semester Suspension Without Pay</option>
               <option value="1-Year Suspension &amp; Academic Demotion">1-Year Suspension &amp; Academic Demotion</option>
-              <option value="Statutory Dismissal / Employment Termination">Statutory Dismissal / Employment Termination (Executive Decree)</option>
-              <option value="Grade Re-evaluation by Neutral 3-Member Remark Panel">Grade Re-evaluation by Neutral 3-Member Remark Panel</option>
-              <option value="Case Dismissed - Allegation Unsubstantiated">Case Dismissed - Allegation Unsubstantiated</option>
+              <option value="Dismissal">Dismissal</option>
+              <option value="No penalty - complaint not upheld">No penalty (complaint not upheld)</option>
             </select>
-            <span class="form-hint">Under university statutes, ASDC formulates sanction recommendations; only the University President executes legal decrees.</span>
+            <span class="form-hint">The Council can keep, raise or lower this penalty; the President then endorses the Council's decision. Penalties follow the university's rules and the Ethiopian Higher Education Proclamation.</span>
           </div>
 
           <div class="form-group">
-            <label for="decisionText">Committee Adversary Hearing Minutes &amp; Evidentiary Findings <span class="required">*</span></label>
-            <textarea id="decisionText" name="decisionText" rows="6" placeholder="Detail witness testimonies examined, respondent teacher's written defense, digital evidence verified, and the statutory rationale for the recommended sanction..." required></textarea>
-            <span class="form-hint">This text will be officially sealed in the permanent audit dossier and transmitted to the University Council and President.</span>
+            <label for="decisionText">Facts found at the hearing <span class="required">*</span></label>
+            <textarea id="decisionText" name="decisionText" rows="6" placeholder="What witnesses said, the teacher's response, the evidence you checked, and why this penalty fits…" required></textarea>
+            <span class="form-hint">This is kept on the case file and goes to the University Council and the President.</span>
           </div>
 
           <div class="form-group">
             <label class="checkbox-label" style="display: flex; align-items: flex-start; gap: 10px; cursor: pointer;">
               <input type="checkbox" id="signoffCheck" name="signoffCheck" required style="margin-top: 4px;">
-              <span><strong>Institutional Sign-off:</strong> I certify as a designated Disciplinary Committee (ASDC) Member that this adversary inquiry was conducted with full due process and agreed upon by committee majority.</span>
+              <span>I confirm both sides were heard and the Committee agreed this outcome.</span>
             </label>
           </div>
 
           <div class="form-actions">
             <a href="committee_dashboard.html" class="btn btn-secondary">Cancel</a>
-            <button type="submit" class="btn btn-danger">Submit Finding &amp; Recommendation to President</button>
+            <button type="submit" class="btn btn-danger">Send to the University Council</button>
           </div>
         </form>
       </div>
@@ -153,7 +151,7 @@
       const complaintId = urlParams.get('id') || 'CMP-105';
       const complaint = window.AmboCMS.getComplaintById(complaintId);
 
-      if (!complaint) {
+      if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint)) {
         alert('Case file not found on committee docket.');
         window.location.href = 'committee_dashboard.html';
         return;
@@ -184,8 +182,8 @@
           decisionText: `[${findingRuling}] ${decisionText}`
         };
 
-        window.AmboCMS.submitAsdcRecommendation(complaint.id, decisionData);
-        window.AmboCMS.showToast(`Statutory finding sealed for ${complaint.id}. Transmitted to President for Executive Decree.`, 'success');
+        window.AmboCMS.submitDcRecommendation(complaint.id, decisionData);
+        window.AmboCMS.showToast(`Recommendation for ${complaint.id} sent to the University Council.`, 'success');
 
         setTimeout(() => {
           window.location.href = 'committee_dashboard.html';

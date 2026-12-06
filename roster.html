@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0B427A">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ambo CMS">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
+  <title>Course List - Ambo University CMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:wght@600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/nav.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+  <nav class="main-nav">
+    <div class="nav-container">
+      <a href="index.html" class="nav-brand">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
+        <div class="brand-info">
+          <span class="brand-title">Ambo University</span>
+          <span class="brand-subtitle">Complaint Management System</span>
+        </div>
+      </a>
+      <ul class="nav-menu" id="navLinks"></ul>
+      <div class="nav-actions">
+        <button class="theme-toggle-btn" type="button" aria-label="Toggle theme"><svg class="theme-switch-svg light" width="46" height="24" viewBox="0 0 46 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="0.5" y="0.5" width="45" height="23" rx="11.5" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/><path d="M34.5 7.5a4.5 4.5 0 0 0 4.2 4.2 5 5 0 1 1-4.2-4.2z" fill="#94a3b8" opacity="0.45"/><circle cx="38" cy="8.5" r="0.8" fill="#94a3b8" opacity="0.45"/><g filter="drop-shadow(0 2px 4px rgba(0,0,0,0.18))"><circle cx="12" cy="12" r="9.5" fill="#ffffff" /><circle cx="12" cy="12" r="4.2" fill="#f59e0b" /><path d="M12 4.8v1.4M12 17.8v1.4M4.8 12h1.4M17.8 12h1.4M6.9 6.9l1 1M16.1 16.1l1 1M6.9 17.1l1-1M16.1 7.9l1-1" stroke="#f59e0b" stroke-width="1.3" stroke-linecap="round"/></g></svg></button>
+        <div id="navUserBadge"></div>
+        <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-label="Open menu">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="3" y1="12" x2="21" y2="12"></line>
+            <line x1="3" y1="6" x2="21" y2="6"></line>
+            <line x1="3" y1="18" x2="21" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="main-content">
+    <div class="container">
+      <div class="page-header">
+        <span class="header-badge" id="scopeBadge">Department</span>
+        <h1>Course List</h1>
+        <p>Which teacher teaches which course this semester. Students choose the teacher from this list when they file a complaint. Teachers are matched by staff ID, not by name. Changing the list never changes existing complaints.</p>
+      </div>
+
+      <section class="card" aria-labelledby="listTitle">
+        <div class="card-title">
+          <h2 id="listTitle">Courses</h2>
+        </div>
+        <div class="form-row">
+          <div class="form-group" id="deptGroup">
+            <label for="department">Department</label>
+            <select id="department"></select>
+          </div>
+          <div class="form-group">
+            <label for="semester">Semester</label>
+            <input type="text" id="semester" maxlength="10" autocomplete="off" spellcheck="false" aria-describedby="semesterHint">
+            <span class="form-hint" id="semesterHint"></span>
+          </div>
+        </div>
+        <div class="error-summary" id="listError" role="alert" tabindex="-1"></div>
+        <p class="form-hint" id="rosterEmpty" hidden>No courses are listed for this semester yet. Import the Registrar's spreadsheet below.</p>
+        <div class="table-responsive" id="rosterTable">
+          <table class="data-table stack-on-phone">
+            <thead><tr><th scope="col">Course</th><th scope="col">Section</th><th scope="col">Teacher</th><th scope="col">Staff ID</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
+            <tbody id="rosterBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="importTitle">
+        <div class="card-title"><h2 id="importTitle">Import the Registrar's Spreadsheet</h2></div>
+        <p class="form-hint">In Excel choose <strong>File → Save As → CSV UTF-8</strong>. The first row needs the headings <strong>Course code</strong> and <strong>Staff ID</strong>; Course name, Section and Teacher name are optional. <a href="#" id="templateLink" download="course-list-template.csv">Download a template</a>.</p>
+        <div class="error-summary" id="importError" role="alert" tabindex="-1"></div>
+        <form id="importForm" novalidate>
+          <div class="form-group">
+            <label for="csvFile">Spreadsheet (CSV)</label>
+            <input type="file" id="csvFile" accept=".csv,text/csv">
+          </div>
+          <div class="form-actions-split">
+            <button type="submit" class="btn btn-secondary">Check the File</button>
+          </div>
+        </form>
+        <div id="previewArea" hidden>
+          <h3 class="subsection-title">Check before importing</h3>
+          <p class="import-summary" id="previewSummary"></p>
+          <ul class="issue-list is-error" id="previewErrors"></ul>
+          <ul class="issue-list" id="previewWarnings"></ul>
+          <div class="form-actions-split">
+            <button type="button" class="btn btn-secondary" id="cancelImport">Cancel</button>
+            <button type="button" class="btn btn-primary" id="confirmImport">Replace the Course List</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="addTitle">
+        <div class="card-title"><h2 id="addTitle">Add One Entry</h2></div>
+        <p class="form-hint">For a change during the semester, such as a teacher added to a course.</p>
+        <div class="error-summary" id="addError" role="alert" tabindex="-1"></div>
+        <form id="addForm" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="addCode">Course code <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="addCode" maxlength="20" autocomplete="off" spellcheck="false">
+            </div>
+            <div class="form-group">
+              <label for="addSection">Section</label>
+              <input type="text" id="addSection" maxlength="10" autocomplete="off" placeholder="A">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="addName">Course name</label>
+              <input type="text" id="addName" maxlength="160" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="addStaffId">Teacher's staff ID <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="addStaffId" maxlength="40" autocomplete="off" spellcheck="false" placeholder="e.g. FAC/4891/08">
+            </div>
+          </div>
+          <div class="form-actions-split">
+            <button type="submit" class="btn btn-primary">Add Entry</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <p>&copy; 2026 Ambo University Complaint Management System. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const A = window.AmboCMS;
+      const me = A.getCurrentUser();
+      if (!me || !['hod', 'sysadmin'].includes(me.role)) {
+        alert('Only a Head of Department or system administrator can open the course list.');
+        window.location.href = 'login.html';
+        return;
+      }
+      const el = id => document.getElementById(id);
+      const text = (tag, value, cls) => { const n = document.createElement(tag); n.textContent = value; if (cls) n.className = cls; return n; };
+      const current = A.getCurrentSemester();
+      let pendingCsv = null;
+
+      // HoD: own department only. Sysadmin: any department.
+      const depts = me.role === 'hod'
+        ? [me.department]
+        : [...new Set(A.getAccounts().filter(a => ['teacher', 'hod'].includes(a.role)).map(a => a.department))].sort();
+      depts.forEach(d => el('department').appendChild(new Option(d, d)));
+      el('department').disabled = me.role === 'hod';
+      el('scopeBadge').textContent = me.role === 'hod' ? me.department : 'All departments';
+      el('semester').value = current;
+      el('semesterHint').textContent = `The current semester is ${current}.`;
+
+      const scope = () => ({ dept: el('department').value, sem: el('semester').value.trim() });
+
+      function renderList() {
+        el('listError').textContent = '';
+        const body = el('rosterBody');
+        body.textContent = '';
+        let rows;
+        try { rows = A.getRoster(scope().dept, scope().sem); } catch (e) { el('listError').textContent = e.message; return; }
+        el('rosterEmpty').hidden = rows.length > 0;
+        el('rosterTable').hidden = rows.length === 0;
+        if (!rows.length) return;
+        rows.forEach(r => {
+          const tr = document.createElement('tr');
+          const course = document.createElement('td');
+          const courseText = document.createElement('span');
+          courseText.appendChild(text('span', r.courseCode, 'case-code'));
+          if (r.courseName) courseText.appendChild(text('span', ` ${r.courseName}`));
+          course.appendChild(courseText);
+          course.dataset.label = 'Course';
+          tr.appendChild(course);
+          // The class goes on an inner span so the phone label keeps the normal font.
+          const labelled = (value, label, cls) => { const td = document.createElement('td'); td.appendChild(text('span', value, cls)); td.dataset.label = label; return td; };
+          tr.appendChild(labelled(r.section, 'Section'));
+          tr.appendChild(labelled(r.teacherName + (r.teacherActive ? '' : ' (deactivated)'), 'Teacher'));
+          tr.appendChild(labelled(r.teacherStaffId, 'Staff ID', 'case-code'));
+          const act = document.createElement('td');
+          act.className = 'row-actions';
+          const rm = text('button', 'Remove', 'btn btn-secondary btn-compact');
+          rm.type = 'button';
+          rm.setAttribute('aria-label', `Remove ${r.teacherName} from ${r.courseCode} section ${r.section}`);
+          rm.onclick = () => {
+            if (!confirm(`Remove ${r.teacherName} from ${r.courseCode} section ${r.section}? Existing complaints are not affected.`)) return;
+            try { A.removeRosterEntry(r.id); A.showToast('Entry removed.', 'success'); renderList(); } catch (e) { A.showToast(e.message, 'danger'); }
+          };
+          act.appendChild(rm);
+          tr.appendChild(act);
+          body.appendChild(tr);
+        });
+      }
+
+      el('department').addEventListener('change', () => { hidePreview(); renderList(); });
+      el('semester').addEventListener('change', () => { hidePreview(); renderList(); });
+
+      function hidePreview() { el('previewArea').hidden = true; pendingCsv = null; }
+
+      el('importForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        el('importError').textContent = '';
+        hidePreview();
+        const file = el('csvFile').files[0];
+        if (!file) { el('importError').textContent = 'Choose the CSV file first.'; el('importError').focus(); return; }
+        if (!/\.csv$/i.test(file.name)) { el('importError').textContent = 'Save the spreadsheet as CSV first (File → Save As → CSV UTF-8).'; el('importError').focus(); return; }
+        const csv = await file.text();
+        let pv;
+        try { pv = A.previewRosterCsv(scope().dept, scope().sem, csv); } catch (err) { el('importError').textContent = err.message; el('importError').focus(); return; }
+
+        const sum = el('previewSummary');
+        sum.textContent = '';
+        sum.appendChild(text('span', `${pv.rows.length} entries ready`));
+        if (pv.errors.length) sum.appendChild(text('span', `${pv.errors.length} problem${pv.errors.length > 1 ? 's' : ''} to fix`, 'is-error'));
+        if (pv.warnings.length) sum.appendChild(text('span', `${pv.warnings.length} to check`, 'is-warning'));
+        sum.appendChild(text('span', `Replaces ${pv.replaces} current entr${pv.replaces === 1 ? 'y' : 'ies'} for ${pv.semester}`));
+
+        const fill = (id, items) => {
+          const ul = el(id);
+          ul.textContent = '';
+          items.forEach(x => ul.appendChild(text('li', (x.line ? `Line ${x.line}: ` : '') + x.message)));
+          ul.hidden = !items.length;
+        };
+        fill('previewErrors', pv.errors);
+        fill('previewWarnings', pv.warnings);
+        el('confirmImport').disabled = pv.errors.length > 0 || pv.rows.length === 0;
+        el('confirmImport').textContent = pv.errors.length ? 'Fix the problems first' : `Replace the Course List (${pv.rows.length})`;
+        pendingCsv = pv.errors.length ? null : csv;
+        el('previewArea').hidden = false;
+        el('previewSummary').scrollIntoView({ block: 'nearest' });
+      });
+
+      el('cancelImport').addEventListener('click', hidePreview);
+      el('confirmImport').addEventListener('click', () => {
+        if (!pendingCsv) return;
+        try {
+          const res = A.commitRosterCsv(scope().dept, scope().sem, pendingCsv);
+          A.showToast(`Imported ${res.imported} entries.`, 'success');
+          el('importForm').reset();
+          hidePreview();
+          renderList();
+        } catch (err) { el('importError').textContent = err.message; el('importError').focus(); }
+      });
+
+      el('addForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        el('addError').textContent = '';
+        try {
+          A.addRosterEntry(scope().dept, scope().sem, {
+            courseCode: el('addCode').value, section: el('addSection').value,
+            courseName: el('addName').value, teacherStaffId: el('addStaffId').value
+          });
+          el('addForm').reset();
+          A.showToast('Entry added.', 'success');
+          renderList();
+        } catch (err) { el('addError').textContent = err.message; el('addError').focus(); }
+      });
+
+      const template = 'Course code,Course name,Section,Staff ID,Teacher name\r\nITEC3081,System Analysis & Design,A,FAC/4891/08,Mr. Eyuel\r\n';
+      el('templateLink').href = 'data:text/csv;charset=utf-8,' + encodeURIComponent('﻿' + template);
+
+      renderList();
+    });
+  </script>
+</body>
+</html>

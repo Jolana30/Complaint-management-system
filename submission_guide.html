@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="theme-color" content="#0B427A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -25,7 +25,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -61,7 +61,7 @@
 
         <div style="display: flex; flex-direction: column; gap: 16px;">
           <div style="display: flex; gap: 16px; align-items: flex-start;">
-            <div style="width: 36px; height: 36px; background: var(--primary); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;">1</div>
+            <div style="width: 36px; height: 36px; background: var(--action-bg); color: var(--action-fg); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;">1</div>
             <div>
               <h4 style="font-size: 1.05rem; margin-bottom: 4px;">Informal Resolution First</h4>
               <p style="color: var(--text-muted); font-size: 0.92rem;">
@@ -71,7 +71,7 @@
           </div>
 
           <div style="display: flex; gap: 16px; align-items: flex-start;">
-            <div style="width: 36px; height: 36px; background: var(--primary); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;">2</div>
+            <div style="width: 36px; height: 36px; background: var(--action-bg); color: var(--action-fg); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;">2</div>
             <div>
               <h4 style="font-size: 1.05rem; margin-bottom: 4px;">Gather Factual Evidence</h4>
               <p style="color: var(--text-muted); font-size: 0.92rem;">
@@ -81,7 +81,7 @@
           </div>
 
           <div style="display: flex; gap: 16px; align-items: flex-start;">
-            <div style="width: 36px; height: 36px; background: var(--primary); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;">3</div>
+            <div style="width: 36px; height: 36px; background: var(--action-bg); color: var(--action-fg); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;">3</div>
             <div>
               <h4 style="font-size: 1.05rem; margin-bottom: 4px;">Fill and Submit the Online Form</h4>
               <p style="color: var(--text-muted); font-size: 0.92rem;">
@@ -91,7 +91,7 @@
           </div>
 
           <div style="display: flex; gap: 16px; align-items: flex-start;">
-            <div style="width: 36px; height: 36px; background: var(--primary); color: #fff; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;">4</div>
+            <div style="width: 36px; height: 36px; background: var(--action-bg); color: var(--action-fg); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; flex-shrink: 0;">4</div>
             <div>
               <h4 style="font-size: 1.05rem; margin-bottom: 4px;">Track Status Updates</h4>
               <p style="color: var(--text-muted); font-size: 0.92rem;">
@@ -127,46 +127,36 @@
 
       <div class="card">
         <div class="card-title">
-          <h2>Service Level Agreements (SLAs)</h2>
+          <h2>How Long Each Step Takes</h2>
         </div>
+        <p class="form-hint">Each step has a deadline. If it passes, the person responsible is reminded automatically.</p>
         <div class="table-responsive">
-          <table class="data-table">
+          <table class="data-table stack-on-phone">
             <thead>
               <tr>
-                <th>Urgency Level</th>
-                <th>Triage Window</th>
-                <th>Teacher Review Window</th>
-                <th>Total Expected Resolution</th>
+                <th>Type of complaint</th>
+                <th>Each step</th>
+                <th>Who handles it</th>
+                <th>If you disagree with the decision</th>
               </tr>
             </thead>
             <tbody>
               <tr>
-                <td><span class="urgency-badge urgency-critical">Critical</span></td>
-                <td>Within 12 hours</td>
-                <td>Within 24 hours</td>
-                <td><strong>24 – 36 hours</strong></td>
+                <td data-label="Type"><strong>Academic</strong> (marks, exams, attendance)</td>
+                <td data-label="Each step">72 hours</td>
+                <td data-label="Who">Head of Department, then the teacher concerned</td>
+                <td data-label="Appeal">Appeal to the VPAA within 7 days</td>
               </tr>
               <tr>
-                <td><span class="urgency-badge urgency-high">High</span></td>
-                <td>Within 24 hours</td>
-                <td>Within 48 hours</td>
-                <td><strong>2 – 3 business days</strong></td>
-              </tr>
-              <tr>
-                <td><span class="urgency-badge urgency-medium">Medium</span></td>
-                <td>Within 48 hours</td>
-                <td>Within 4 business days</td>
-                <td><strong>5 business days</strong></td>
-              </tr>
-              <tr>
-                <td><span class="urgency-badge urgency-low">Low</span></td>
-                <td>Within 3 business days</td>
-                <td>Within 7 business days</td>
-                <td><strong>7 – 10 business days</strong></td>
+                <td data-label="Type"><strong>Disciplinary</strong> (harassment, bribery, threats)</td>
+                <td data-label="Each step">48 hours</td>
+                <td data-label="Who">Disciplinary Committee, then the University Council and the President</td>
+                <td data-label="Appeal">Appeal to the President within 7 days</td>
               </tr>
             </tbody>
           </table>
         </div>
+        <p class="form-hint">A complaint made honestly that is not upheld carries no penalty. A complaint the student knew was false can lead to a penalty under Ambo University's rules and the Ethiopian Higher Education Proclamation.</p>
 
         <div style="margin-top: 24px; text-align: center;">
           <a href="submit_complaint.html" class="btn" style="padding: 10px 24px;">Proceed to Submit Complaint</a>

@@ -47,3 +47,6 @@ serve_both.py
 
 # Archived Claude skills (not loaded; restore with mv)
 .claude/skills-archive/
+
+# Local safety copies made before automated edits
+.backup/

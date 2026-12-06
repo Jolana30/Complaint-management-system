@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#1e3a8a">
+  <meta name="theme-color" content="#0B427A">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -25,7 +25,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -51,7 +51,7 @@
       
       <div class="welcome-header">
         <h1 id="teacherHeaderName">Welcome, Mr. Eyuel</h1>
-        <p id="teacherHeaderDetails">IP and SAD Course Lecturer | Faculty Portal</p>
+        <p id="teacherHeaderDetails">Faculty Portal</p>
       </div>
 
       <div class="quick-links">
@@ -59,7 +59,7 @@
         <a href="#assignedTable">Assigned Complaints Queue</a>
         <button type="button" id="quickDrawerTrigger" style="background: none; border: none; cursor: pointer; color: inherit; font-size: inherit; font-family: inherit; padding: 0;">
           <span style="display: inline-block; background: var(--surface-alt); border: 1px solid var(--border-color); padding: 10px 18px; border-radius: 8px; font-weight: 500; font-size: 0.92rem; color: var(--text-main);">
-            Academic Bulletins & Policy Guidelines (2)
+            How Responding Works
           </span>
         </button>
       </div>
@@ -70,18 +70,29 @@
           <p>Assigned Complaints</p>
         </div>
         <div class="stat-card">
-          <h2 id="statNeedsResponse" style="color: #2563EB;">0</h2>
+          <h2 id="statNeedsResponse">0</h2>
           <p>In Progress / Requires Response</p>
         </div>
         <div class="stat-card">
-          <h2 id="statPendingAdmin" style="color: #7C3AED;">0</h2>
-          <p>Sent to Admin</p>
+          <h2 id="statPendingAdmin">0</h2>
+          <p>Waiting for HoD Decision</p>
         </div>
         <div class="stat-card">
-          <h2 id="statResolvedTeacher" style="color: #059669;">0</h2>
+          <h2 id="statResolvedTeacher">0</h2>
           <p>Resolved</p>
         </div>
       </div>
+
+      <!-- Final decisions on disciplinary cases that name this teacher. The teacher sees
+           the decision only: never the case file, the complainant or the statements. -->
+      <section class="card" id="decisionNotices" aria-labelledby="decisionNoticesTitle" hidden>
+        <div class="card-title">
+          <h2 id="decisionNoticesTitle">Decisions Concerning You</h2>
+          <span class="authority-mark">Issued by the President</span>
+        </div>
+        <ul class="notice-list" id="decisionNoticeList"></ul>
+        <p class="form-hint">The Office of the President sends the formal decree letter. To appeal, go in person to the Office of the President within 7 days of the decision; that office records your appeal.</p>
+      </section>
 
       <div class="card" id="assignedTable" style="width: 100%;">
         <div class="card-title" style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 20px;">
@@ -95,8 +106,8 @@
               <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
               <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
             </svg>
-            <span>Faculty Bulletins & Guidelines</span>
-            <span class="status-badge status-pending" style="padding: 1px 7px; font-size: 0.72rem; border-radius: 9999px;">2</span>
+            <span>How Responding Works</span>
+            
           </button>
         </div>
 
@@ -141,16 +152,29 @@
         document.getElementById('teacherHeaderName').textContent = `Welcome, ${user.name}`;
       }
 
-      const allComplaints = window.AmboCMS.getComplaints();
-      
-      const assigned = allComplaints.filter(c => 
-        c.assignedTeacher === user.name ||
-        c.status === 'in_progress' ||
-        c.status === 'needs_confirmation' ||
-        c.status === 'remark_panel' ||
-        c.status === 'assigned' ||
-        c.course === 'SAD' || c.course === 'IP'
-      );
+      const notices = window.AmboCMS.getTeacherNotices(user.name);
+      if (notices.length) {
+        const list = document.getElementById('decisionNoticeList');
+        notices.forEach(n => {
+          const li = document.createElement('li');
+          li.className = 'notice-item';
+          const code = document.createElement('span');
+          code.className = 'case-code';
+          code.textContent = n.caseId;
+          const decision = document.createElement('strong');
+          decision.textContent = n.decision;
+          const meta = document.createElement('span');
+          meta.className = 'form-hint';
+          meta.textContent = `Issued ${n.issuedOn}` + (n.councilRef ? ` · University Council resolution ${n.councilRef}` : '');
+          li.append(code, decision, meta);
+          list.appendChild(li);
+        });
+        document.getElementById('decisionNotices').hidden = false;
+      }
+
+      // Only academic cases that name this teacher and that the HoD has already sent on.
+      // Disciplinary cases never appear here, even ones about this teacher.
+      const assigned = window.AmboCMS.getComplaintsForUser(user);
 
       const totalAssigned = assigned.length;
       const needsResponse = assigned.filter(c => c.status === 'assigned' || c.status === 'in_progress').length;
@@ -203,7 +227,7 @@
   </script>
 
   <div id="facultyDrawerBackdrop" class="drawer-backdrop" aria-hidden="true"></div>
-  <aside id="facultyDrawer" class="slide-drawer" role="dialog" aria-label="Faculty Bulletins and Workflow Guidance" aria-modal="true">
+  <aside id="facultyDrawer" class="slide-drawer" role="dialog" aria-label="How responding works" aria-modal="true">
     <div class="drawer-header">
       <div class="drawer-title-group">
         <div class="drawer-icon-badge">
@@ -213,11 +237,11 @@
           </svg>
         </div>
         <div>
-          <h3>Faculty Bulletins</h3>
-          <p>Ambo University Academic Affairs</p>
+          <h3>How Responding Works</h3>
+          <p>Ambo University Complaint Management System</p>
         </div>
       </div>
-      <button type="button" id="closeFacultyDrawerBtn" class="drawer-close-btn" aria-label="Close Faculty Bulletins">
+      <button type="button" id="closeFacultyDrawerBtn" class="drawer-close-btn" aria-label="Close">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <line x1="18" y1="6" x2="6" y2="18"></line>
           <line x1="6" y1="6" x2="18" y2="18"></line>
@@ -227,21 +251,18 @@
 
     <div class="drawer-body">
       <div class="drawer-notice-card highlight">
-        <h4>Important Administrative Notice</h4>
-        <p>Submit a clear, evidenced response with your exam or assignment marking criteria attached so the department administrator can confirm the resolution before the student sees the final result.</p>
-        <span class="drawer-notice-meta">Academic Affairs Directive &bull; AY 2026/27</span>
+        <h4>Respond within 72 hours</h4>
+        <p>Each step of an academic complaint has a 72-hour deadline. If it passes, you and the Head of Department are reminded automatically.</p>
       </div>
 
       <div class="drawer-notice-card">
-        <h4>Standard Workflow Guidance</h4>
-        <p>Teachers review assigned complaints, re-examine assessment records in the presence of marking keys, formulate a constructive resolution, and submit to the department chair for confirmation.</p>
-        <span class="drawer-notice-meta">Faculty Operating Guidelines</span>
+        <h4>Attach your evidence</h4>
+        <p>Re-check the marking against your key and attach what you used: the exam paper, marking key or attendance register. You propose; the Head of Department decides any change of mark.</p>
       </div>
 
       <div class="drawer-notice-card">
-        <h4>Assessment Revision Rule</h4>
-        <p>Any score revision exceeding 10% of total assessment weight requires departmental chair sign-off alongside your formal response statement.</p>
-        <span class="drawer-notice-meta">Academic Assessment Guidelines</span>
+        <h4>What you will not see</h4>
+        <p>If the student sealed their identity, you see "Verified enrolled student" instead of their name. Disciplinary complaints are never shown to you; if one concerns you, you are told only the final decision.</p>
       </div>
     </div>
 

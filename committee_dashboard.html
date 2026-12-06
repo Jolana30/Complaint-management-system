@@ -25,7 +25,7 @@
   <nav class="main-nav">
     <div class="nav-container">
       <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University Logo">
+        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
         <div class="brand-info">
           <span class="brand-title">Ambo University</span>
           <span class="brand-subtitle">Complaint Management System</span>
@@ -50,41 +50,32 @@
     <div class="container">
       
       <div class="welcome-header committee-header">
-        <h1 id="committeeHeaderTitle">Disciplinary Committee (ASDC) Portal</h1>
-        <p id="committeeHeaderSubtitle">Joint Council &amp; ASDC Collaboration: Conducting statutory evidentiary hearings and recommending sanctions for Presidential Decrees.</p>
-      </div>
-
-      <div class="quick-links">
-        <h3>Jurisdictional Views</h3>
-        <a href="committee_dashboard.html" id="linkAsdcView" style="font-weight: 700;">⚖️ ASDC Hearing Docket</a>
-        <a href="committee_dashboard.html?view=executive" id="linkExecView">🎓 Executive Decrees &amp; Appeals</a>
-        <a href="admin_dashboard.html">📘 Dept Head Triage</a>
-        <a href="admin_dashboard.html?view=gender">🛡️ Safe Harbor Docket</a>
+        <h1 id="committeeHeaderTitle">Disciplinary Committee Portal</h1>
+        <p id="committeeHeaderSubtitle">Conduct complaints come here directly. Set a hearing, hear both sides, and send your recommended penalty to the University Council.</p>
       </div>
 
       <div class="stats-row">
         <div class="stat-card">
-          <h2 id="statTotalEscalated" style="color: #991b1b;">0</h2>
-          <p id="statTotalEscLabel">Total Statutory Docket</p>
+          <h2 id="statTotalEscalated">0</h2>
+          <p id="statTotalEscLabel">Cases with the Committee</p>
         </div>
         <div class="stat-card">
-          <h2 id="statAwaitingHearing" style="color: #b45309;">0</h2>
-          <p id="statAwaitingLabel">Awaiting ASDC Hearing / Trial</p>
+          <h2 id="statAwaitingHearing">0</h2>
+          <p id="statAwaitingLabel">Waiting for a hearing</p>
         </div>
         <div class="stat-card">
-          <h2 id="statDecisionsRendered" style="color: #c2410c;">0</h2>
-          <p id="statDecisionsLabel">Sanctions Recommended to President</p>
+          <h2 id="statDecisionsRendered">0</h2>
+          <p id="statDecisionsLabel">With the Council or President</p>
         </div>
         <div class="stat-card">
-          <h2 id="statSeriousSeverity" style="color: #059669;">0</h2>
-          <p id="statDecreesLabel">Decrees Promulgated &amp; Resolved</p>
+          <h2 id="statSeriousSeverity">0</h2>
+          <p id="statDecreesLabel">Closed</p>
         </div>
       </div>
 
       <div class="card" id="docketTable">
         <div class="card-title">
-          <h3 id="docketTitle">Statutory Inquiry &amp; Sanctions Docket</h3>
-          <span style="font-size: 0.88rem; color: var(--text-muted);">Under Senate Legislation &amp; Proclamation</span>
+          <h3 id="docketTitle">Conduct Cases</h3>
         </div>
 
         <div class="table-responsive">
@@ -93,12 +84,12 @@
               <tr>
                 <th>Case ID</th>
                 <th>Complainant</th>
-                <th>Allegation Subject</th>
+                <th>Complaint</th>
                 <th>Department</th>
                 <th>Track</th>
-                <th>Docket Status</th>
-                <th>Date Logged</th>
-                <th>Statutory Action</th>
+                <th>Status</th>
+                <th>Submitted</th>
+                <th>Action</th>
               </tr>
             </thead>
             <tbody id="committeeTableBody">
@@ -109,9 +100,9 @@
       </div>
 
       <div class="card">
-        <h3 style="font-size: 1.05rem; margin-bottom: 8px; color: var(--text-main);">Statutory Division of Authority &amp; Non-Interference Rule</h3>
+        <h3 style="font-size: 1.05rem; margin-bottom: 8px; color: var(--text-main);">Who decides what</h3>
         <p style="font-size: 0.92rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 0;">
-          Under Ambo University governance rules, the <strong>Disciplinary Committee (ASDC)</strong> holds sole authority to summon witnesses, evaluate respondent written defenses, and establish factual culpability. The <strong>University Council</strong> maintains institutional policy oversight without interfering with witness deliberations. <strong>Only the University President</strong> holds the legal power to promulgate binding staff sanctions (warnings, salary deductions, suspensions, or termination).
+          The <strong>Disciplinary Committee</strong> investigates, holds the hearing and recommends a penalty. The <strong>University Council</strong> keeps, raises or lowers that penalty. The <strong>President</strong> then endorses the Council's decision, or sends the case back to the Committee for a new hearing, and the teacher is told the final decision. Penalties follow the university's rules and the Ethiopian Higher Education Proclamation.
         </p>
       </div>
     </div>
@@ -132,22 +123,35 @@
         return;
       }
 
-      const isExecutive = window.location.search.includes('view=executive') || user.role === 'president';
+      // One page, two dockets. Which one you see depends only on who is logged in,
+      // never on the address: the Committee gets its hearing docket, the President the
+      // executive docket. Anyone else is sent to their own dashboard.
+      if (user.role !== 'dc' && user.role !== 'president') {
+        const home = { student: 'student_dashboard.html', teacher: 'teacher_dashboard.html', hod: 'admin_dashboard.html',
+          gender: 'admin_dashboard.html', sysadmin: 'sysadmin_dashboard.html' }[user.role] || 'login.html';
+        window.location.replace(home);
+        return;
+      }
+      const isExecutive = user.role === 'president';
 
       if (isExecutive) {
-        document.getElementById('committeeHeaderTitle').textContent = 'Office of the President — Executive Decrees & Appeals';
-        document.getElementById('committeeHeaderSubtitle').textContent = 'Promulgate official staff sanction decrees, remand flawed inquiries, and adjudicate statutory 7-day appeals.';
-        document.getElementById('linkExecView').style.fontWeight = '700';
-        document.getElementById('linkAsdcView').style.fontWeight = '400';
-        document.getElementById('docketTitle').textContent = 'Executive Decrees & Appellate Docket';
+        document.getElementById('committeeHeaderTitle').textContent = 'Office of the President';
+        document.getElementById('committeeHeaderSubtitle').textContent = "Receive the University Council's decisions, issue decrees or send cases back, decide appeals, and handle complaints that name a Head of Department.";
+        document.getElementById('docketTitle').textContent = 'Cases for the President\'s Office';
       }
 
-      const all = window.AmboCMS.getComplaints();
+      const all = window.AmboCMS.getComplaintsForUser(window.AmboCMS.getCurrentUser());
+      // Complaints that name a department's Head: the VPAA handles them in the Head's place.
+      const vpaaTriage = c => isExecutive && (c.handlerRole || 'hod') === 'president' && c.track !== 'disciplinary'
+        && ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'remark_panel'].includes(c.status);
       const escalatedCases = all.filter(c =>
-        c.track === 'misconduct' ||
+        vpaaTriage(c) ||
+        c.track === 'disciplinary' ||
+        c.status === 'flagged_investigation' ||
         c.status === 'joint_docket' ||
-        c.status === 'asdc_hearing' ||
+        c.status === 'dc_hearing' ||
         c.status === 'sanction_recommended' ||
+        c.status === 'council_decided' ||
         c.status === 'president_review' ||
         c.status === 'academic_appeal' ||
         c.status === 'escalated' ||
@@ -155,8 +159,8 @@
         (c.committeeDecision && c.committeeDecision.length > 0)
       );
 
-      const awaitingHearing = escalatedCases.filter(c => c.status === 'joint_docket' || c.status === 'asdc_hearing' || c.status === 'escalated' || c.status === 'committee_review');
-      const recommended = escalatedCases.filter(c => c.status === 'sanction_recommended' || c.status === 'president_review');
+      const awaitingHearing = escalatedCases.filter(c => c.status === 'dc_intake' || c.status === 'flagged_investigation' || c.status === 'joint_docket' || c.status === 'dc_hearing' || c.status === 'escalated' || c.status === 'committee_review');
+      const recommended = escalatedCases.filter(c => c.status === 'sanction_recommended' || c.status === 'council_decided' || c.status === 'president_review');
       const concluded = escalatedCases.filter(c => c.status === 'resolved' && (c.committeeDecision || c.presidentialDecree));
 
       document.getElementById('statTotalEscalated').textContent = escalatedCases.length;
@@ -170,7 +174,7 @@
         tbody.innerHTML = `
           <tr>
             <td colspan="8" style="text-align: center; padding: 28px; color: var(--text-muted);">
-              <strong>Docket Clear</strong> — There are currently no cases referred to this statutory docket.
+              <strong>Nothing waiting.</strong> No cases need your attention right now.
             </td>
           </tr>
         `;
@@ -179,7 +183,7 @@
 
       tbody.innerHTML = escalatedCases.map(c => {
         let statusBadge = `<span class="status-badge status-${c.status}">${window.AmboCMS.getStatusLabel(c.status, user.role)}</span>`;
-        let trackBadge = c.track === 'misconduct'
+        let trackBadge = c.track === 'disciplinary'
           ? '<span class="badge-track badge-track-misconduct">Misconduct</span>'
           : '<span class="badge-track badge-track-academic">Academic</span>';
 
@@ -192,13 +196,20 @@
 
         if (isExecutive) {
           if (c.status === 'sanction_recommended') {
-            actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-confirm-a" style="background:#7c3aed; color:#fff;">Decree</a>`;
+            actionBtns += `<a href="council_resolution.html?id=${c.id}" class="action-btn-a action-confirm-a" style="background:var(--action-bg); color:var(--action-fg);">Record Council Decision</a>`;
+          } else if (c.status === 'council_decided') {
+            actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-confirm-a" style="background:var(--action-bg); color:var(--action-fg);">Endorse &amp; Decree</a>`;
+          } else if (vpaaTriage(c)) {
+            actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-assign-a">Handle (names the HoD)</a>`;
           } else if (c.status === 'academic_appeal' || c.status === 'president_review') {
-            actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-escalate-a">Adjudicate Appeal</a>`;
+            actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-escalate-a">Decide Appeal</a>`;
           }
         } else {
-          if (c.status === 'joint_docket' || c.status === 'asdc_hearing' || c.status === 'escalated' || c.status === 'committee_review') {
-            actionBtns += `<a href="committee_decision.html?id=${c.id}" class="action-btn-a action-escalate-a">Recommend Sanction</a>`;
+          if (c.status === 'dc_intake' || c.status === 'flagged_investigation') {
+            actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-assign-a">Set Hearing or Decline</a>`;
+          }
+          if (c.status === 'joint_docket' || c.status === 'dc_hearing' || c.status === 'escalated' || c.status === 'committee_review') {
+            actionBtns += `<a href="committee_decision.html?id=${c.id}" class="action-btn-a action-escalate-a">Recommend Penalty</a>`;
           }
         }
 

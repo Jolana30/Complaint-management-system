@@ -1,0 +1,23 @@
+name: Ambo CMS SLA & Keep-Alive Cron
+
+on:
+  schedule:
+    # Runs every 30 minutes for near-real-time SLA alerts and Supabase keep-alive
+    - cron: '*/30 * * * *'
+  workflow_dispatch:
+
+jobs:
+  dispatch-sla:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Vercel PHP SLA & Outbox Endpoint
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ] || [ -z "$CRON_SECRET" ]; then
+            echo "APP_URL or CRON_SECRET secret not configured; skipping."
+            exit 0
+          fi
+          curl -fsS -X GET "${APP_URL%/}/api/cron/sla_dispatch.php" \
+            -H "Authorization: Bearer ${CRON_SECRET}"

@@ -1,0 +1,24 @@
+# Files the live site must never serve. vercel.json publishes only the HTML
+# pages, assets/, manifest.json and sw.js as static files, plus one PHP function
+# (api/index.php) that bundles src/ and endpoints/ without serving them.
+# This list also keeps these files out of the upload.
+/config/
+/database/
+/docs/
+/tests/
+/scripts/
+/supabase/
+/.claude/
+/.github/
+/.backup/
+/Claude outputs/
+/preview_option_a/
+/preview_option_b/
+index_option_a.html
+index_option_b.html
+serve_both.py
+*.md
+*.pdf
+/*.png
+skills-lock.json*
+.env*
