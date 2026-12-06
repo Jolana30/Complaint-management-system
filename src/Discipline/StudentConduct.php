@@ -107,6 +107,7 @@ final class StudentConduct
         if ($case['status'] !== 'appealed') {
             throw new DomainException('There is no appeal waiting on this case.', 422);
         }
+        $this->assertDidNotConfirmTheWarnings($actor, $case);
         if (!in_array($outcome, ['upheld', 'changed', 'overturned'], true)) {
             throw new DomainException('Choose: uphold, change or overturn the penalty.', 422);
         }
@@ -126,6 +127,43 @@ final class StudentConduct
         }
         $stmt->execute($params);
         return $this->get($caseId);
+    }
+
+    /**
+     * Nobody decides an appeal against their own decision.
+     *
+     * This case exists only because warnings were confirmed. Usually the VPAA confirmed
+     * them and the President hears this appeal, which is two different offices. But a
+     * complaint naming the department's own HoD is handled by the VPAA, so the appeal
+     * against that warning goes to the President instead - and if the same President then
+     * heard this appeal, the student would have been refused twice by one person.
+     *
+     * @param array<string, mixed> $actor
+     * @param array<string, mixed> $case
+     */
+    private function assertDidNotConfirmTheWarnings(array $actor, array $case): void
+    {
+        $warningIds = $case['warning_ids'] ?? [];
+        if (is_string($warningIds)) {
+            // Postgres hands an array back as {a,b}; SQLite keeps whatever was written.
+            $warningIds = array_filter(explode(',', trim($warningIds, '{}')));
+        }
+        if (!is_array($warningIds) || $warningIds === []) {
+            return;
+        }
+
+        $placeholders = implode(',', array_fill(0, count($warningIds), '?'));
+        $stmt = $this->pdo->prepare(
+            "SELECT 1 FROM student_warnings WHERE decided_by = ? AND id IN ({$placeholders}) LIMIT 1"
+        );
+        $stmt->execute(array_merge([(string) ($actor['id'] ?? '')], array_values($warningIds)));
+
+        if ($stmt->fetch() !== false) {
+            throw new DomainException(
+                'You decided the warning appeal that led to this case, so this appeal has to be heard by someone else.',
+                403
+            );
+        }
     }
 
     /**

@@ -195,7 +195,7 @@
           // department, the VPAA (President's office) when the complaint names the HoD.
           const me = window.AmboCMS.getCurrentUser();
           const handles = c.track !== 'disciplinary' && me &&
-            (c.handlerRole || 'hod') === (me.role === 'president' ? 'president' : me.role);
+            (c.handlerRole || 'hod') === (me.role === 'vpaa' ? 'vpaa' : me.role);
           if (handles && c.status === 'pending') {
             actions += `<a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a">Check &amp; Send</a>`;
             actions += `<a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a">Refer</a>`;

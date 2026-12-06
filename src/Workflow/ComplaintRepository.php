@@ -56,7 +56,7 @@ final class ComplaintRepository
                     OR status IN ('dc_intake', 'joint_docket', 'dc_hearing', 'sanction_recommended', 'council_decided', 'escalated', 'committee_review', 'flagged_investigation')
                  ORDER BY created_at DESC"
             );
-        } elseif ($role === 'president') {
+        } elseif ($role === 'president' || $role === 'vpaa') {
             $stmt = $this->pdo->query('SELECT * FROM complaints ORDER BY created_at DESC');
         } else {
             return [];
@@ -335,7 +335,8 @@ final class ComplaintRepository
             (string) $user['role'],
             (string) $existing['status'],
             (string) $existing['track'],
-            isset($payload['teacher_status']) ? (string) $payload['teacher_status'] : null
+            isset($payload['teacher_status']) ? (string) $payload['teacher_status'] : null,
+            AccessPolicy::handlerRole($existing)
         );
 
         $nextTrack = match ($action) {
@@ -370,13 +371,13 @@ final class ComplaintRepository
                 $fields['assigned_teacher_uuid'] = $this->resolveTeacherUuid($teacher);
                 $fields['handler_role'] = $this->handlerFor($fields['assigned_teacher_uuid'], (string) $existing['department']);
                 if ($fields['handler_role'] !== AccessPolicy::handlerRole($existing)) {
-                    $eventNote = $fields['handler_role'] === 'president'
+                    $eventNote = $fields['handler_role'] === 'vpaa'
                         ? ' The teacher named is this department\'s Head, so the VPAA now handles the complaint.'
                         : ' The Head of Department handles the complaint again.';
                 }
                 $fields['admin_remark'] = trim((string) ($payload['admin_remark'] ?? 'Assigned to course teacher for academic review.'))
                     . ($blind ? ' [Blind Review Protocol Active: Student details redacted]' : '');
-                $who = $user['role'] === 'president' ? 'The VPAA' : 'Department Head';
+                $who = $user['role'] === 'vpaa' ? 'The VPAA' : 'Department Head';
                 $eventTitle = $blind ? 'Assigned for Blind Remarking' : 'Assigned to Instructor';
                 $eventText = ($corrected
                         ? "{$who} corrected the teacher concerned to {$teacher} and sent the case on."
@@ -417,7 +418,7 @@ final class ComplaintRepository
                 $fields['decline_reason_type'] = $type;
                 $eventTitle = match ($user['role']) {
                     'dc' => 'Declined by the Disciplinary Committee',
-                    'president' => 'Declined by the VPAA',
+                    'vpaa' => 'Declined by the VPAA',
                     default => 'Declined by the Head of Department',
                 };
                 $eventText = "Facts: {$facts}";
@@ -695,19 +696,19 @@ final class ComplaintRepository
         if ($role !== 'student' && AccessPolicy::namesUser($existing, $user)) {
             throw new DomainException('You cannot act on a complaint about yourself.', 403);
         }
-        if (in_array($action, ComplaintStateMachine::HOD_ACTIONS, true) && in_array($role, ['hod', 'president'], true)) {
+        if (in_array($action, ComplaintStateMachine::HOD_ACTIONS, true) && in_array($role, ['hod', 'vpaa'], true)) {
             if (AccessPolicy::isDisciplinary($existing)) {
                 throw new DomainException('Disciplinary complaints are handled by the Disciplinary Committee.', 403);
             }
             if (AccessPolicy::handlerRole($existing) !== $role) {
-                throw new DomainException($role === 'president'
+                throw new DomainException($role === 'vpaa'
                     ? 'The Head of Department handles this complaint.'
                     : 'This complaint names the Head of Department, so the VPAA handles it.', 403);
             }
         }
     }
 
-    /** 'president' (the VPAA) when the named teacher is this department's own HoD, else 'hod'. */
+    /** 'vpaa' when the named teacher is this department's own HoD, else 'hod'. */
     private function handlerFor(?string $teacherUuid, string $department): string
     {
         if ($teacherUuid === null || $teacherUuid === '') {
@@ -717,7 +718,7 @@ final class ComplaintRepository
         $stmt->execute(['id' => $teacherUuid]);
         $p = $stmt->fetch();
         return (is_array($p) && $p['role'] === 'hod' && strcasecmp(trim((string) $p['department']), trim($department)) === 0)
-            ? 'president' : 'hod';
+            ? 'vpaa' : 'hod';
     }
 
     /**

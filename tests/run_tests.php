@@ -103,7 +103,7 @@ assertSame('dc_hearing', ComplaintStateMachine::resolveTargetStatus('remand_dc',
 $noCouncil = false;
 try { ComplaintStateMachine::resolveTargetStatus('promulgate_decree', 'president', 'sanction_recommended', 'disciplinary'); } catch (DomainException $e) { $noCouncil = $e->getCode() === 422; }
 assertTrue($noCouncil, 'No decree before the University Council has decided');
-foreach (['dc', 'hod', 'teacher', 'student', 'gender'] as $r) {
+foreach (['dc', 'hod', 'teacher', 'student', 'gender', 'vpaa'] as $r) {
     $blocked = false;
     try { ComplaintStateMachine::resolveTargetStatus('record_council_resolution', $r, 'sanction_recommended', 'disciplinary'); } catch (DomainException $e) { $blocked = $e->getCode() === 403; }
     assertTrue($blocked, "Role {$r} cannot record a Council resolution");
@@ -178,7 +178,27 @@ assertSame('declined', ComplaintStateMachine::resolveTargetStatus('decline_compl
 // 6 Dec 2026: false complaints, declines during review, step-aside, teacher appeals via the President's office
 assertSame('declined', ComplaintStateMachine::resolveTargetStatus('mark_false_complaint', 'hod', 'in_progress', 'academic'), 'HoD can mark a complaint false during active review');
 assertSame('declined', ComplaintStateMachine::resolveTargetStatus('decline_complaint', 'hod', 'needs_confirmation', 'academic'), 'HoD can decline during active review');
-assertSame('assigned', ComplaintStateMachine::resolveTargetStatus('assign_teacher', 'president', 'pending', 'academic'), 'The VPAA can take the HoD\'s triage actions (on a complaint naming the HoD)');
+assertSame('assigned', ComplaintStateMachine::resolveTargetStatus('assign_teacher', 'vpaa', 'pending', 'academic'), 'The VPAA can take the HoD\'s triage actions (on a complaint naming the HoD)');
+
+// --- The VPAA and the President are separate offices (6 Dec 2026) --------------
+// An ordinary academic appeal is the VPAA's; the President does not reach down for it.
+assertSame('resolved', ComplaintStateMachine::resolveTargetStatus('vpaa_determination', 'vpaa', 'academic_appeal', 'academic', null, 'hod'), 'The VPAA decides an ordinary academic appeal');
+$wrongOffice = false;
+try { ComplaintStateMachine::resolveTargetStatus('vpaa_determination', 'president', 'academic_appeal', 'academic', null, 'hod'); } catch (DomainException $e) { $wrongOffice = $e->getCode() === 403; }
+assertTrue($wrongOffice, 'The President does not decide an ordinary academic appeal');
+
+// Where the VPAA handled the complaint itself, the appeal against it goes up to the President.
+assertSame('resolved', ComplaintStateMachine::resolveTargetStatus('vpaa_determination', 'president', 'academic_appeal', 'academic', null, 'vpaa'), 'The President decides the appeal on a complaint the VPAA handled');
+$selfReview = false;
+try { ComplaintStateMachine::resolveTargetStatus('vpaa_determination', 'vpaa', 'academic_appeal', 'academic', null, 'vpaa'); } catch (DomainException $e) { $selfReview = $e->getCode() === 403; }
+assertTrue($selfReview, 'The VPAA cannot hear the appeal against their own determination');
+
+// The President keeps the disciplinary end, and the VPAA cannot reach into it.
+foreach (['promulgate_decree', 'remand_dc'] as $presidentOnly) {
+    $blockedVpaa = false;
+    try { ComplaintStateMachine::resolveTargetStatus($presidentOnly, 'vpaa', 'council_decided', 'disciplinary'); } catch (DomainException $e) { $blockedVpaa = $e->getCode() === 403; }
+    assertTrue($blockedVpaa, "The VPAA cannot {$presidentOnly}");
+}
 assertSame('president_review', ComplaintStateMachine::resolveTargetStatus('file_appeal', 'president', 'resolved', 'disciplinary'), 'The President\'s office enters a teacher\'s appeal');
 $gone = false;
 try { ComplaintStateMachine::resolveTargetStatus('flag_investigation', 'hod', 'pending', 'academic'); } catch (DomainException $e) { $gone = $e->getCode() === 400; }
@@ -427,6 +447,7 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
         $db->exec("ALTER TABLE complaints ADD COLUMN {$col} TEXT");
     }
     $president = ['id' => 'u-pre-1', 'role' => 'president', 'name' => 'Prof. Bayisa', 'institutional_id' => null];
+    $vpaa      = ['id' => 'u-vpa-1', 'role' => 'vpaa', 'name' => 'Dr. Tolosa', 'institutional_id' => null];
     $db->exec("UPDATE complaints SET status = 'dc_hearing' WHERE id = 'CMP-202'");
     $rec = $repo->transition('CMP-202', $committee, 'submit_dc_recommendation', ['action_recommended' => 'Formal Written Warning', 'decision_text' => 'Substantiated']);
     assertSame('Formal Written Warning', $rec['dc_recommended_penalty'] ?? null, 'Disciplinary Committee\'s penalty is stored on its own');
@@ -512,12 +533,13 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
             VALUES (:id, 'academic', 'normal', :st, 'u-stu-1', 'ugr/12345/16', 'Abebe Kebede', :tu, :tn, '2026-12-06', :h)");
         $st->execute(['id' => $id, 'st' => $status, 'tu' => $teacherUuid, 'tn' => $teacherName, 'h' => $handler]);
     };
-    $addCase($db, 'CMP-301', 'pending', 'u-hod-1', 'Dr. Gemechu', 'president');
+    $addCase($db, 'CMP-301', 'pending', 'u-hod-1', 'Dr. Gemechu', 'vpaa');
     assertSame(null, $repo->findForUser('CMP-301', $hod), 'The HoD cannot see a pending complaint about themselves');
     $expectCode(fn () => $repo->transition('CMP-301', $hod, 'decline_complaint', ['facts' => str_repeat('x', 40)]), 404, 'The HoD cannot act on a complaint about themselves');
-    $byVpaa = $repo->transition('CMP-301', $president, 'assign_teacher', []);
+    $byVpaa = $repo->transition('CMP-301', $vpaa, 'assign_teacher', []);
     assertSame('assigned', $byVpaa['status'] ?? null, 'The VPAA triages a complaint that names the HoD');
-    assertSame('president', $byVpaa['handler_role'] ?? null, 'It stays with the VPAA');
+    assertSame('vpaa', $byVpaa['handler_role'] ?? null, 'It stays with the VPAA');
+    $expectCode(fn () => $repo->transition('CMP-301', $president, 'decline_complaint', ['facts' => str_repeat('x', 40)]), 403, 'The President does not do the VPAA\'s academic work');
     assertSame('CMP-301', $repo->findForUser('CMP-301', $hod)['id'] ?? null, 'The named HoD now sees it, as the teacher concerned');
     $expectCode(fn () => $repo->transition('CMP-301', $hod, 'decline_complaint', ['facts' => str_repeat('x', 40)]), 403, 'Even then, the HoD cannot decide it');
     $resp = $repo->transition('CMP-301', $hod, 'teacher_respond', ['teacher_reply' => 'The mark follows the published rubric.']);
@@ -525,7 +547,7 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $addCase($db, 'CMP-302', 'pending', 'u-tch-1', 'Mr. Eyuel');
     $expectCode(fn () => $repo->transition('CMP-302', $president, 'assign_teacher', []), 403, 'The VPAA does not take over ordinary complaints from the HoD');
     $reroute = $repo->transition('CMP-302', $hod, 'assign_teacher', ['assigned_teacher' => 'Dr. Gemechu']);
-    assertSame('president', $reroute['handler_role'] ?? null, 'Correcting the name to the HoD hands the case to the VPAA');
+    assertSame('vpaa', $reroute['handler_role'] ?? null, 'Correcting the name to the HoD hands the case to the VPAA');
 
     // ---- Declines state their facts; "false complaint" needs proof and gives a warning ----
     $addCase($db, 'CMP-303', 'pending', 'u-tch-1', 'Mr. Eyuel');
@@ -553,8 +575,9 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     // Appeal to the VPAA: the decision must say whether the warning stands
     $repo->transition('CMP-304', $student, 'file_appeal', ['grounds' => 'I did write that answer; page 3.']);
     assertSame('under_appeal', $db->query("SELECT status FROM student_warnings WHERE complaint_id = 'CMP-304'")->fetch()['status'], 'Appeal puts the warning on hold');
-    $expectCode(fn () => $repo->transition('CMP-304', $president, 'vpaa_determination', ['determination' => 'Decision stands.']), 422, 'The VPAA must decide the warning too');
-    $repo->transition('CMP-304', $president, 'vpaa_determination', ['determination' => 'Script checked; decision stands.', 'warning_decision' => 'uphold']);
+    $expectCode(fn () => $repo->transition('CMP-304', $president, 'vpaa_determination', ['determination' => 'Decision stands.']), 403, 'The President does not decide an appeal the VPAA should hear');
+    $expectCode(fn () => $repo->transition('CMP-304', $vpaa, 'vpaa_determination', ['determination' => 'Decision stands.']), 422, 'The VPAA must decide the warning too');
+    $repo->transition('CMP-304', $vpaa, 'vpaa_determination', ['determination' => 'Script checked; decision stands.', 'warning_decision' => 'uphold']);
     assertSame(1, $warn->activeCount('u-stu-1'), 'An upheld appeal confirms the warning');
 
     // Second warning: confirmed when the 7 days pass with no appeal -> conduct case
@@ -959,6 +982,39 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
         'Two IDs differing only in punctuation get different login addresses'
     );
     assertTrue(str_ends_with(AmboCMS\Auth\SupabaseAuthAdmin::authEmailFor('ugr/12345/16'), '.invalid'), 'Login addresses sit in reserved space, so no mail can ever go there');
+}
+
+
+// ---------------------------------------------------------------------------
+// Nobody decides an appeal against their own decision
+// ---------------------------------------------------------------------------
+if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+    $cdb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $cdb->exec('CREATE TABLE student_conduct_cases (id TEXT PRIMARY KEY, student_uuid TEXT, warning_ids TEXT, status TEXT,
+        opened_at TEXT, penalty TEXT, legal_basis TEXT, decided_by TEXT, decided_at TEXT, appeal_deadline_at TEXT,
+        appeal_grounds TEXT, appeal_decision TEXT, appeal_decided_by TEXT, appeal_decided_at TEXT)');
+    $cdb->exec('CREATE TABLE student_warnings (id TEXT PRIMARY KEY, student_uuid TEXT, complaint_id TEXT, facts TEXT,
+        proof_attachment_id TEXT, issued_by TEXT, issued_at TEXT, appeal_deadline_at TEXT, status TEXT, decided_by TEXT,
+        confirmed_at TEXT, expires_at TEXT)');
+    $cdb->exec("INSERT INTO student_warnings (id, student_uuid, complaint_id, status, decided_by) VALUES
+        ('w-1', 'u-stu-1', 'CMP-401', 'confirmed', 'u-vpa-1'),
+        ('w-2', 'u-stu-1', 'CMP-402', 'confirmed', 'u-pre-1')");
+    $cdb->exec("INSERT INTO student_conduct_cases (id, student_uuid, warning_ids, status, penalty, legal_basis, appeal_grounds)
+        VALUES ('cc-1', 'u-stu-1', 'w-1,w-2', 'appealed', 'Written warning', 'Senate Legislation art. 12', 'I did not lie.')");
+
+    $conduct = new AmboCMS\Discipline\StudentConduct($cdb);
+    $reasons = str_repeat('The committee weighed the evidence. ', 2);
+
+    // The President confirmed warning w-2, so this appeal is not theirs to hear.
+    $expectCode(
+        fn () => $conduct->decideAppeal(['id' => 'u-pre-1', 'role' => 'president'], 'cc-1', 'upheld', $reasons),
+        403,
+        'Whoever confirmed a warning cannot then decide the appeal against the case it caused'
+    );
+
+    // A President who had no hand in the warnings decides it normally.
+    $decided = $conduct->decideAppeal(['id' => 'u-pre-2', 'role' => 'president'], 'cc-1', 'overturned', $reasons);
+    assertSame('overturned', $decided['status'] ?? null, 'A President with no part in the warnings decides the appeal');
 }
 
 echo "ALL_PHP_TESTS_PASSED\n";

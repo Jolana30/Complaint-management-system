@@ -264,7 +264,7 @@
         const how = el('startDelivery').value;
         const hint = el('startDeliveryHint');
         if (!person) { hint.textContent = ''; return; }
-        const judging = ['dc', 'president', 'sysadmin'].includes(person.role);
+        const judging = ['dc', 'vpaa', 'president', 'sysadmin'].includes(person.role);
         if (how === 'sms' && !person.phone_e164) hint.textContent = 'This account has no phone number on file.';
         else if (how === 'telegram' && !person.telegram_chat_id) hint.textContent = 'This person has not linked Telegram.';
         else if (how === 'screen' && judging) hint.textContent = 'A code for this role has to go to their own phone or Telegram, never to your screen.';

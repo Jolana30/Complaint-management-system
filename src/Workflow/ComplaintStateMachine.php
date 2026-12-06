@@ -59,17 +59,17 @@ final class ComplaintStateMachine
      */
     private const TRANSITIONS = [
         'assign_teacher' => [
-            'roles' => ['hod', 'president'],
+            'roles' => ['hod', 'vpaa'],
             'from' => ['pending'],
             'to' => 'assigned',
         ],
         'convene_remark_panel' => [
-            'roles' => ['hod', 'president'],
+            'roles' => ['hod', 'vpaa'],
             'from' => ['pending', 'needs_confirmation', 'in_progress'],
             'to' => 'remark_panel',
         ],
         'endorse_grade' => [
-            'roles' => ['hod', 'president'],
+            'roles' => ['hod', 'vpaa'],
             'from' => ['needs_confirmation', 'remark_panel'],
             'to' => 'resolved',
         ],
@@ -81,7 +81,7 @@ final class ComplaintStateMachine
         // "Not upheld": the complaint fails, but was made in good faith. No warning.
         // Every decline must state the facts it rests on (decided 6 Dec 2026).
         'decline_complaint' => [
-            'roles' => ['hod', 'president', 'dc'],
+            'roles' => ['hod', 'vpaa', 'dc'],
             'from' => ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'remark_panel', 'dc_intake', 'flagged_investigation'],
             'to' => 'declined',
         ],
@@ -89,12 +89,12 @@ final class ComplaintStateMachine
         // proof, at any point of the HoD's review, and gives the student a warning.
         // (Replaces 'flag_investigation'; old flagged cases are still heard or declined by the DC.)
         'mark_false_complaint' => [
-            'roles' => ['hod', 'president'],
+            'roles' => ['hod', 'vpaa'],
             'from' => ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'remark_panel'],
             'to' => 'declined',
         ],
         'request_revision' => [
-            'roles' => ['hod', 'president'],
+            'roles' => ['hod', 'vpaa'],
             'from' => ['needs_confirmation'],
             'to' => 'in_progress',
         ],
@@ -107,7 +107,7 @@ final class ComplaintStateMachine
         // Disciplinary complaints go straight to Disciplinary Committee (decided 2 Dec 2026).
         // The Gender Directorate is read-only, so it has no actions here.
         'refer_to_dc' => [
-            'roles' => ['hod', 'president'],
+            'roles' => ['hod', 'vpaa'],
             'from' => ['pending', 'assigned', 'in_progress', 'needs_confirmation'],
             'to' => 'dc_intake',
         ],
@@ -150,7 +150,9 @@ final class ComplaintStateMachine
             'to' => 'dc_hearing',
         ],
         'vpaa_determination' => [
-            'roles' => ['president'],
+            // Normally the VPAA. Where the VPAA already handled the case at first instance,
+            // only the President may decide the appeal: see assertAppealIsHeardByAnotherOffice.
+            'roles' => ['vpaa', 'president'],
             'from' => ['academic_appeal'],
             'to' => 'resolved',
         ],
@@ -178,7 +180,8 @@ final class ComplaintStateMachine
         string $actorRole,
         string $currentStatus,
         string $track,
-        ?string $requestedTeacherAction = null
+        ?string $requestedTeacherAction = null,
+        string $handlerRole = 'hod'
     ): string {
         if (!isset(self::TRANSITIONS[$action])) {
             throw new DomainException("Unknown workflow action: {$action}", 400);
@@ -197,6 +200,8 @@ final class ComplaintStateMachine
             throw new DomainException('Disciplinary complaints cannot be withdrawn.', 422);
         }
 
+        self::assertAppealIsHeardByAnotherOffice($action, $actorRole, $handlerRole);
+
         if ($action === 'teacher_respond' && $requestedTeacherAction !== null) {
             if (!in_array($requestedTeacherAction, ['needs_confirmation', 'remark_panel', 'in_progress'], true)) {
                 throw new DomainException("Invalid teacher response status '{$requestedTeacherAction}'.", 422);
@@ -209,6 +214,35 @@ final class ComplaintStateMachine
         }
 
         return $rule['to'];
+    }
+
+    /**
+     * Nobody decides an appeal against their own decision.
+     *
+     * An academic appeal is the VPAA's to decide - unless the VPAA is the office that
+     * handled the complaint in the first place, which happens when it names the department's
+     * own HoD. Then the appeal goes up to the President, because a VPAA ruling on their own
+     * determination is not an appeal at all.
+     */
+    private static function assertAppealIsHeardByAnotherOffice(string $action, string $actorRole, string $handlerRole): void
+    {
+        if ($action !== 'vpaa_determination') {
+            return;
+        }
+
+        if ($handlerRole === 'vpaa') {
+            if ($actorRole !== 'president') {
+                throw new DomainException(
+                    'The VPAA handled this complaint, so the appeal against it is for the President to decide.',
+                    403
+                );
+            }
+            return;
+        }
+
+        if ($actorRole !== 'vpaa') {
+            throw new DomainException('An academic appeal is decided by the VPAA.', 403);
+        }
     }
 
     /**

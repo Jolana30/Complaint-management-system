@@ -256,7 +256,7 @@
       message: 'My lab assessment for section B was submitted on time but the mark is missing from the published results. I have the submission receipt.',
       status: 'pending',
       assignedTeacher: 'Dr. Gemechu',
-      handlerRole: 'president',
+      handlerRole: 'vpaa',
       adminRemark: null,
       teacherReply: null,
       declineReason: null,
@@ -392,6 +392,9 @@
         return isDisciplinary(c) && !!c.isGenderRelated;
       case 'dc':
         return isDisciplinary(c) || COMMITTEE_STATUSES.includes(c.status);
+      case 'vpaa':
+        // Academic authority: the academic track only.
+        return !isDisciplinary(c);
       case 'president':
         return true;
       default:
@@ -414,11 +417,12 @@
     SEMESTER: 'ambo_cms_current_semester',
     ROSTER: 'ambo_cms_roster'
   };
-  const SENSITIVE_ROLES = ['dc', 'president', 'sysadmin'];
-  const ASSIGNABLE_ROLES = ['student', 'teacher', 'hod', 'gender', 'dc', 'president', 'sysadmin'];
+  const SENSITIVE_ROLES = ['dc', 'vpaa', 'president', 'sysadmin'];
+  const ASSIGNABLE_ROLES = ['student', 'teacher', 'hod', 'gender', 'dc', 'vpaa', 'president', 'sysadmin'];
   const ROLE_NAMES = {
     student: 'Student', teacher: 'Teacher', hod: 'Head of Department', gender: 'Gender Directorate',
-    dc: 'Disciplinary Committee member', president: 'President / VPAA', sysadmin: 'System administrator'
+    dc: 'Disciplinary Committee member', vpaa: 'Vice President for Academic Affairs',
+    president: 'University President', sysadmin: 'System administrator'
   };
   const SEMESTER_RE = /^(\d{4})\/(\d{2})-S[123]$/;
   const DEFAULT_ACCOUNTS = [
@@ -430,6 +434,7 @@
     { id: 'acc-hod-1', fullName: 'Dr. Gemechu', staffId: 'HOD/1022/02', role: 'hod', department: 'Information Technology', email: 'gemechu.d@staff.ambou.edu.et', active: true },
     { id: 'acc-gen-1', fullName: 'Sister Aster', staffId: 'DIR/5512/03', role: 'gender', department: 'Gender Directorate', email: 'gender.office@ambou.edu.et', active: true },
     { id: 'acc-asd-1', fullName: 'Dr. Daniel', staffId: 'UDC/7710/05', role: 'dc', department: 'Disciplinary Committee', email: 'discipline.chair@ambou.edu.et', active: true },
+    { id: 'acc-vpa-1', fullName: 'Dr. Tolosa', staffId: 'VPAA/0002/03', role: 'vpaa', department: 'Academic Affairs', email: 'vpaa@ambou.edu.et', active: true },
     { id: 'acc-pre-1', fullName: 'Prof. Bayisa', staffId: 'EXEC/0001/01', role: 'president', department: 'Office of the President', email: 'president@ambou.edu.et', active: true },
     { id: 'acc-sys-1', fullName: 'Ato Kebede (ICT)', staffId: 'ICT/0007/10', role: 'sysadmin', department: 'ICT Directorate', email: 'ict.kebede@ambou.edu.et', active: true },
     { id: 'acc-sys-2', fullName: 'W/ro Meron (ICT)', staffId: 'ICT/0008/12', role: 'sysadmin', department: 'ICT Directorate', email: 'ict.meron@ambou.edu.et', active: true }
@@ -917,9 +922,9 @@
     const blindNotice = isBlindReview ? ' [Blind Review Protocol Active: Student details redacted]' : '';
     const handlerRole = handlerFor(teacherName, existing.department);
     const handoff = handlerRole !== (existing.handlerRole || 'hod')
-      ? (handlerRole === 'president' ? " The teacher named is this department's Head, so the VPAA now handles the complaint." : ' The Head of Department handles the complaint again.')
+      ? (handlerRole === 'vpaa' ? " The teacher named is this department's Head, so the VPAA now handles the complaint." : ' The Head of Department handles the complaint again.')
       : '';
-    const who = (getCurrentUser() || {}).role === 'president' ? 'The VPAA' : 'Department Head';
+    const who = (getCurrentUser() || {}).role === 'vpaa' ? 'The VPAA' : 'Department Head';
     return updateComplaintStatus(id, {
       status: 'assigned',
       assignedTeacher: teacherName,
@@ -1209,11 +1214,11 @@
   // Who handles an academic complaint: the HoD, or the VPAA when it names this department's HoD.
   function handlerFor(teacherName, department) {
     const t = getAccounts().find(a => a.fullName === teacherName);
-    return t && t.role === 'hod' && t.department === department ? 'president' : 'hod';
+    return t && t.role === 'hod' && t.department === department ? 'vpaa' : 'hod';
   }
   function actorTitle() {
     const u = getCurrentUser() || {};
-    return u.role === 'president' ? 'the VPAA' : u.role === 'dc' ? 'the Disciplinary Committee' : 'the Head of Department';
+    return u.role === 'vpaa' ? 'the VPAA' : u.role === 'dc' ? 'the Disciplinary Committee' : 'the Head of Department';
   }
   const MIN_FACTS = 30;
   function requireFacts(facts) {
@@ -1484,6 +1489,7 @@
       case 'hod':
       case 'gender': return 'admin_dashboard.html';
       case 'dc': return 'committee_dashboard.html';
+      case 'vpaa': return 'committee_dashboard.html?view=executive';
       case 'president': return 'committee_dashboard.html?view=executive';
       case 'sysadmin': return 'sysadmin_dashboard.html';
       default: return 'index.html';
@@ -1629,6 +1635,7 @@
     const isGender = active.role === 'gender';
     const isCommittee = active.role === 'dc';
     const isPresident = active.role === 'president';
+    const isVpaa = active.role === 'vpaa';
 
     let roleName = 'Undergraduate Student';
     let idLabel = 'Student ID';
@@ -1851,6 +1858,12 @@
         <li><a class="nav-link ${currentPage === 'sysadmin_dashboard.html' ? 'active' : ''}" href="sysadmin_dashboard.html">Accounts &amp; Roles</a></li>
         <li><a class="nav-link ${currentPage === 'roster.html' ? 'active' : ''}" href="roster.html">Course Lists</a></li>
       `;
+    } else if (user.role === 'vpaa') {
+      linksHtml += `
+        <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
+        <li><a class="nav-link ${currentPage === 'committee_dashboard.html' ? 'active' : ''}" href="committee_dashboard.html?view=executive">My Cases</a></li>
+        <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">Academic Cases</a></li>
+      `;
     } else if (user.role === 'president') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
@@ -1886,7 +1899,8 @@
             <option value="hod" ${user.role === 'hod' ? 'selected' : ''}>Dr. Gemechu (HoD)</option>
             <option value="gender" ${user.role === 'gender' ? 'selected' : ''}>Sister Aster (Gender Directorate)</option>
             <option value="dc" ${user.role === 'dc' ? 'selected' : ''}>Dr. Daniel (Disciplinary Committee Chair)</option>
-            <option value="president" ${user.role === 'president' ? 'selected' : ''}>Prof. Bayisa (President / VPAA)</option>
+            <option value="vpaa" ${user.role === 'vpaa' ? 'selected' : ''}>Dr. Tolosa (VPAA)</option>
+            <option value="president" ${user.role === 'president' ? 'selected' : ''}>Prof. Bayisa (President)</option>
             <option value="sysadmin" ${user.role === 'sysadmin' ? 'selected' : ''}>Ato Kebede (System Administrator)</option>
           </select>
           <button class="nav-logout-btn" id="logoutBtn" title="Log out">Logout</button>
@@ -1903,7 +1917,8 @@
             <option value="hod">Dr. Gemechu (Department Head)</option>
             <option value="gender">Sister Aster (Gender Directorate)</option>
             <option value="dc">Dr. Daniel (Disciplinary Committee Chair)</option>
-            <option value="president">Prof. Bayisa (President / VPAA)</option>
+            <option value="vpaa">Dr. Tolosa (VPAA)</option>
+            <option value="president">Prof. Bayisa (President)</option>
             <option value="sysadmin">Ato Kebede (System Administrator)</option>
           </select>
           <a class="nav-login-btn ${currentPage === 'login.html' ? 'active' : ''}" href="login.html">Sign In</a>
@@ -1984,6 +1999,15 @@
       staffId: 'ICT/0008/12',
       department: 'ICT Directorate'
     },
+    vpaa: {
+      id: 7,
+      name: 'Dr. Tolosa',
+      role: 'vpaa',
+      title: 'Vice President for Academic Affairs',
+      email: 'vpaa@ambo.edu.et',
+      staffId: 'VPAA/0002/03',
+      jurisdiction: 'Academic Affairs'
+    },
     president: {
       id: 6,
       name: 'Prof. Bayisa',
@@ -2006,6 +2030,7 @@
       else if (role === 'hod') window.location.href = 'admin_dashboard.html';
       else if (role === 'gender') window.location.href = 'admin_dashboard.html';
       else if (role === 'dc') window.location.href = 'committee_dashboard.html';
+      else if (role === 'vpaa') window.location.href = 'committee_dashboard.html?view=executive';
       else if (role === 'president') window.location.href = 'committee_dashboard.html?view=executive';
       else if (role === 'sysadmin' || role === 'sysadmin2') window.location.href = 'sysadmin_dashboard.html';
     }, 280);
@@ -2397,11 +2422,11 @@
     'teacher_dashboard.html': ['teacher', 'hod'],
     'teacher_respond.html': ['teacher', 'hod'],
     'admin_dashboard.html': ['hod', 'gender'],
-    'admin_all_complaints.html': ['hod', 'president'],
-    'admin_assign.html': ['hod', 'president'],
-    'admin_confirm.html': ['hod', 'president'],
-    'admin_escalate.html': ['hod', 'president'],
-    'committee_dashboard.html': ['dc', 'president'],
+    'admin_all_complaints.html': ['hod', 'vpaa', 'president'],
+    'admin_assign.html': ['hod', 'vpaa'],
+    'admin_confirm.html': ['hod', 'vpaa'],
+    'admin_escalate.html': ['hod', 'vpaa'],
+    'committee_dashboard.html': ['dc', 'vpaa', 'president'],
     'committee_decision.html': ['dc'],
     'committee_complaint_details.html': ['dc'],
     'council_resolution.html': ['president'],

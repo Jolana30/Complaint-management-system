@@ -69,6 +69,7 @@ final class StatusText
         'hod' => 'Head of Department',
         'gender' => 'Gender Directorate',
         'dc' => 'Disciplinary Committee',
+        'vpaa' => 'Vice President for Academic Affairs',
         'president' => 'Office of the President',
         'sysadmin' => 'System Administrator',
     ];
