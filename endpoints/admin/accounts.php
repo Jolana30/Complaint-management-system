@@ -9,7 +9,7 @@ use AmboCMS\Http\JsonResponse;
 use AmboCMS\Security\AuthMiddleware;
 
 use AmboCMS\Admin\RoleManager;
-use AmboCMS\Admin\SupabaseAccountProvisioner;
+use AmboCMS\Auth\SupabaseAuthAdmin;
 use AmboCMS\Http\CurlHttpClient;
 
 // Accounts and roles. System administrator only; never returns complaint data.
@@ -31,7 +31,7 @@ try {
     $body = JsonResponse::readJsonBody();
     $action = (string) ($body['action'] ?? '');
     $result = match ($action) {
-        'create' => ['account' => $roles->createAccount($user, $body, new SupabaseAccountProvisioner(new CurlHttpClient()))],
+        'create' => ['account' => $roles->createAccount($user, $body, new SupabaseAuthAdmin(new CurlHttpClient()))],
         'change_role' => $roles->changeRole($user, (string) ($body['id'] ?? ''), (string) ($body['role'] ?? ''), (string) ($body['reason'] ?? '')),
         'set_active' => ['account' => $roles->setActive($user, (string) ($body['id'] ?? ''), (bool) ($body['active'] ?? false), (string) ($body['reason'] ?? ''))],
         default => JsonResponse::error('Unknown action.', 400),

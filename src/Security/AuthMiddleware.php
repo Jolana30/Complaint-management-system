@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AmboCMS\Security;
 
 use AmboCMS\Config\Env;
+use AmboCMS\Http\HttpClientInterface;
 use PDO;
 
 /**
@@ -55,55 +56,30 @@ final class AuthMiddleware
     }
 
     /**
+     * Supabase signs tokens with the shared secret (HS256) on older projects and with a
+     * key pair (ES256/RS256) on newer ones. Jwt handles both; see that class.
+     *
      * @return array<string, mixed>|null
      */
-    public static function verifySupabaseJwt(string $jwt): ?array
+    public static function verifySupabaseJwt(string $jwt, ?HttpClientInterface $http = null): ?array
     {
-        $secret = Env::get('SUPABASE_JWT_SECRET');
-        if ($secret === '') {
-            return null;
-        }
-
-        $segments = explode('.', $jwt);
-        if (count($segments) !== 3) {
-            return null;
-        }
-
-        [$headerB64, $payloadB64, $sigB64] = $segments;
-        $header = json_decode(self::base64UrlDecode($headerB64), true);
-        $payload = json_decode(self::base64UrlDecode($payloadB64), true);
-        if (!is_array($header) || !is_array($payload)) {
-            return null;
-        }
-
-        if (($header['alg'] ?? '') !== 'HS256') {
-            return null;
-        }
-
-        $expectedSig = hash_hmac('sha256', "$headerB64.$payloadB64", $secret, true);
-        $actualSig = self::base64UrlDecode($sigB64);
-        if (!hash_equals($expectedSig, $actualSig)) {
-            return null;
-        }
-
-        if (isset($payload['exp']) && time() >= (int) $payload['exp']) {
-            return null;
-        }
-
-        return $payload;
+        return Jwt::verify($jwt, $http);
     }
 
     /**
-     * The profiles table is the only source of a user's role. A deactivated account gets null (401).
+     * The profiles table is the only source of a user's role, and the only list of who may
+     * use this system at all. A token is for a login; the profile row is the person. No row
+     * means no access, so a login created outside the provisioning flow gets nowhere.
+     * A deactivated account gets null too, which the endpoints answer as 401.
      *
      * @param array<string, mixed> $claims
      * @return array{id: string, name: string, role: string, institutional_id: string, department: string}|null
      */
-    public static function loadProfileById(string $userId, array $claims, ?PDO $pdo): ?array
+    public static function loadProfileById(string $authUserId, array $claims, ?PDO $pdo): ?array
     {
         if ($pdo instanceof PDO) {
-            $stmt = $pdo->prepare('SELECT * FROM profiles WHERE id = :id LIMIT 1');
-            $stmt->execute(['id' => $userId]);
+            $stmt = $pdo->prepare('SELECT * FROM profiles WHERE auth_user_id = :id LIMIT 1');
+            $stmt->execute(['id' => $authUserId]);
             $row = $stmt->fetch();
             if (is_array($row)) {
                 if (array_key_exists('is_active', $row) && in_array($row['is_active'], [false, 0, '0', 'f', 'false'], true)) {
@@ -119,16 +95,10 @@ final class AuthMiddleware
             }
         }
 
-        // No profile row (e.g. a brand-new sign-up). Users can edit their own user_metadata
-        // in Supabase, so it must never grant a role: they get the least-privileged one.
-        $meta = is_array($claims['user_metadata'] ?? null) ? $claims['user_metadata'] : [];
-        return [
-            'id' => $userId,
-            'name' => (string) ($meta['full_name'] ?? $claims['email'] ?? 'University User'),
-            'role' => 'student',
-            'institutional_id' => (string) ($meta['institutional_id'] ?? ''),
-            'department' => (string) ($meta['department'] ?? 'Information Technology'),
-        ];
+        // A valid token with no profile behind it belongs to nobody in this university.
+        // Falling back to a default role here would let anyone who obtained a login act as
+        // a student, so it is refused instead.
+        return null;
     }
 
     /**
@@ -189,12 +159,5 @@ final class AuthMiddleware
         ];
 
         return $demos[$role] ?? null;
-    }
-
-    private static function base64UrlDecode(string $input): string
-    {
-        $padded = str_pad(strtr($input, '-_', '+/'), strlen($input) + (4 - strlen($input) % 4) % 4, '=');
-        $decoded = base64_decode($padded, true);
-        return $decoded === false ? '' : $decoded;
     }
 }

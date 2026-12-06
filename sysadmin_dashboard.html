@@ -65,6 +65,36 @@
         </div>
       </section>
 
+      <section class="card" aria-labelledby="startTitle">
+        <div class="card-title">
+          <h2 id="startTitle">Start someone's account</h2>
+          <span class="form-hint">A one-time code lets them choose their own password. It works once and expires in 7 days.</span>
+        </div>
+        <div class="error-summary" id="startError" role="alert" tabindex="-1"></div>
+        <p class="form-hint" id="startUnavailable" hidden></p>
+        <form id="startForm" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="startAccount">Who needs a code</label>
+              <select id="startAccount" required></select>
+            </div>
+            <div class="form-group">
+              <label for="startDelivery">Send it by</label>
+              <select id="startDelivery">
+                <option value="sms">SMS to their own phone</option>
+                <option value="telegram">Their Telegram</option>
+                <option value="screen">Show it here, to hand over in person</option>
+              </select>
+              <span class="form-hint" id="startDeliveryHint"></span>
+            </div>
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="btn btn-primary" id="startSubmit">Send activation code</button>
+          </div>
+        </form>
+        <div id="startResult" hidden></div>
+      </section>
+
       <section class="card" aria-labelledby="roleTitle">
         <div class="card-title"><h2 id="roleTitle">Change a Role or Account Status</h2></div>
         <div class="error-summary" id="roleError" role="alert" tabindex="-1"></div>
@@ -188,6 +218,109 @@
       const text = (tag, value, cls) => { const n = document.createElement(tag); n.textContent = value; if (cls) n.className = cls; return n; };
       const fail = (box, err) => { el(box).textContent = err.message || String(err); el(box).focus(); };
       const ok = (msg) => { A.showToast(msg, 'success'); render(); };
+
+      // --- Starting an account -------------------------------------------------
+      // This section talks to the server, not to this browser's demo records: a code is
+      // only any use against a real account, and only the server can mint one.
+      let serverAccounts = [];
+
+      async function loadServerAccounts() {
+        const res = await A.fetchAccounts();
+        if (!res.ok) {
+          el('startForm').hidden = true;
+          el('startUnavailable').hidden = false;
+          el('startUnavailable').textContent = res.status === 0
+            ? 'The server is not reachable from here, so codes cannot be sent right now.'
+            : (res.error || 'Accounts could not be loaded from the server.');
+          return;
+        }
+        serverAccounts = res.accounts || [];
+        const select = el('startAccount');
+        select.textContent = '';
+        serverAccounts
+          .filter(a => String(a.is_active) !== 'false' && a.is_active !== false)
+          .forEach(a => {
+            const option = document.createElement('option');
+            option.value = a.id;
+            const started = a.activated_at ? 'already set up' : 'not started yet';
+            option.textContent = `${a.full_name} — ${a.institutional_id} (${A.ROLE_NAMES[a.role] || a.role}, ${started})`;
+            select.appendChild(option);
+          });
+        if (!select.options.length) {
+          el('startForm').hidden = true;
+          el('startUnavailable').hidden = false;
+          el('startUnavailable').textContent = 'There are no accounts on the server yet.';
+        }
+        showDeliveryHint();
+      }
+
+      function selectedAccount() {
+        return serverAccounts.find(a => a.id === el('startAccount').value) || null;
+      }
+
+      // Say in advance why a choice will not work, rather than after they press the button.
+      function showDeliveryHint() {
+        const person = selectedAccount();
+        const how = el('startDelivery').value;
+        const hint = el('startDeliveryHint');
+        if (!person) { hint.textContent = ''; return; }
+        const judging = ['dc', 'president', 'sysadmin'].includes(person.role);
+        if (how === 'sms' && !person.phone_e164) hint.textContent = 'This account has no phone number on file.';
+        else if (how === 'telegram' && !person.telegram_chat_id) hint.textContent = 'This person has not linked Telegram.';
+        else if (how === 'screen' && judging) hint.textContent = 'A code for this role has to go to their own phone or Telegram, never to your screen.';
+        else if (how === 'screen') hint.textContent = 'Read it to them in person. Do not send it in a chat message.';
+        else hint.textContent = '';
+      }
+
+      async function sendActivationCode(event) {
+        event.preventDefault();
+        el('startError').textContent = '';
+        el('startResult').hidden = true;
+        const person = selectedAccount();
+        if (!person) return;
+
+        const button = el('startSubmit');
+        button.disabled = true;
+        const label = button.textContent;
+        button.textContent = 'Sending...';
+        try {
+          const res = await A.issueActivationCode(person.id, el('startDelivery').value);
+          if (!res.ok) {
+            el('startError').textContent = res.error || 'The code could not be sent.';
+            el('startError').focus();
+            return;
+          }
+
+          const box = el('startResult');
+          box.textContent = '';
+          box.hidden = false;
+          const line = document.createElement('p');
+          line.className = 'form-hint';
+          line.textContent = res.code
+            ? `Code for ${res.person.full_name}. Read it to them in person; it will not be shown again.`
+            : (res.delivered
+                ? `Sent to ${res.delivered_to} for ${res.person.full_name}.`
+                : `The code was created for ${res.person.full_name}, but sending it to ${res.delivered_to} failed. Issue another one.`);
+          box.appendChild(line);
+
+          if (res.code) {
+            const code = document.createElement('p');
+            code.style.cssText = 'font-family: var(--font-mono); font-size: var(--text-subtitle); font-weight: 600; letter-spacing: 0.04em; margin: var(--space-2) 0;';
+            code.textContent = res.code;
+            box.appendChild(code);
+          }
+          A.showToast('Activation code issued.', 'success');
+          loadServerAccounts();
+        } finally {
+          button.disabled = false;
+          button.textContent = label;
+        }
+      }
+
+      el('startForm').addEventListener('submit', sendActivationCode);
+      el('startAccount').addEventListener('change', showDeliveryHint);
+      el('startDelivery').addEventListener('change', showDeliveryHint);
+      loadServerAccounts();
 
       function renderPending() {
         const body = el('pendingBody');
