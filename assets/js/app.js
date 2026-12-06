@@ -1446,6 +1446,19 @@
     return null;
   }
 
+  // Accounts as the server knows them. The demo screens keep their own list in this
+  // browser; this one is the real register, and the only one activation codes work against.
+  async function fetchAccounts() {
+    return apiRequest('api/admin/accounts.php', { method: 'GET' });
+  }
+
+  async function issueActivationCode(profileId, delivery) {
+    return apiRequest('api/auth/issue_code.php', {
+      method: 'POST',
+      body: JSON.stringify({ profile_id: profileId, delivery })
+    });
+  }
+
   async function signIn(institutionalId, password) {
     const res = await apiRequest('api/auth/login.php', {
       method: 'POST',
@@ -2355,6 +2368,8 @@
     copyRefButton,
     signIn,
     activateAccount,
+    fetchAccounts,
+    issueActivationCode,
     isSignedIn,
     getSession,
     homePageFor,
