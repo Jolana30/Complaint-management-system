@@ -519,52 +519,115 @@
       const decidesAcademicAppeal = complaint.status === 'academic_appeal'
         && (appealHandler === 'vpaa' ? isPresident : isVpaa);
 
-      // Every decline states its facts. "False complaint" also needs proof and gives a warning.
-      const askFacts = (question) => {
-        const facts = prompt(question);
-        if (facts === null) return null;
-        if (facts.trim().length < 30) {
-          window.AmboCMS.showToast('State the facts in at least 30 characters. The student reads them.', 'warning');
-          return null;
-        }
-        return facts.trim();
-      };
+      // One "Decline…" button (7 Dec 2026). The panel asks which kind of decline:
+      //  - Not upheld: made in good faith. No warning.
+      //  - False accusation: the student knew it was untrue. Needs proof attached by staff; gives a warning.
+      // Every decline states its facts, which the student reads and may appeal within 7 days.
       const addDeclineButtons = (allowFalse) => {
+        const hasProof = !!complaint.teacherAttachment;
+        const panelId = 'declinePanel';
+
         const declineBtn = document.createElement('button');
         declineBtn.type = 'button';
-        declineBtn.className = 'btn btn-secondary';
-        declineBtn.textContent = 'Not Upheld';
-        declineBtn.title = 'The complaint is not supported, but was made in good faith. No warning.';
-        declineBtn.onclick = () => {
-          const facts = askFacts('Not upheld: state the facts this decision rests on. The student reads them and may appeal within 7 days.');
-          if (!facts) return;
-          try {
-            window.AmboCMS.declineComplaint(complaint.id, facts, 'not_upheld');
-            window.AmboCMS.showToast('Complaint not upheld. The student has been told why.', 'info');
-            setTimeout(() => location.reload(), 400);
-          } catch (e) { window.AmboCMS.showToast(e.message, 'danger'); }
-        };
+        declineBtn.className = 'btn btn-secondary btn-decline';
+        declineBtn.textContent = 'Decline…';
+        declineBtn.setAttribute('aria-expanded', 'false');
+        declineBtn.setAttribute('aria-controls', panelId);
         actionsEl.appendChild(declineBtn);
-        if (!allowFalse) return;
-        const falseBtn = document.createElement('button');
-        falseBtn.type = 'button';
-        falseBtn.className = 'btn btn-danger';
-        falseBtn.textContent = 'False Complaint';
-        falseBtn.title = 'The student knew it was untrue. Needs the facts and attached proof. Gives the student a warning.';
-        falseBtn.onclick = () => {
-          if (!complaint.teacherAttachment) {
-            window.AmboCMS.showToast('Attach the proof first, for example the original exam paper. Ask the teacher to add it to their response.', 'warning');
+
+        const panel = document.createElement('section');
+        panel.id = panelId;
+        panel.className = 'decline-panel';
+        panel.hidden = true;
+        panel.setAttribute('aria-labelledby', 'declinePanelTitle');
+        panel.innerHTML = `
+          <h4 id="declinePanelTitle" class="decline-panel-title">Decline this complaint</h4>
+          <form id="declineForm" novalidate>
+            <fieldset class="form-fieldset" aria-describedby="declineKindHint">
+              <legend>Why is it declined? <span class="required" aria-hidden="true">*</span></legend>
+              <div class="choice-list">
+                <label class="choice-option"><input type="radio" name="declineKind" value="not_upheld" checked> Not upheld</label>
+                <label class="choice-option" id="falseChoice"><input type="radio" name="declineKind" value="false_complaint"> False accusation</label>
+              </div>
+              <span class="form-hint" id="declineKindHint"></span>
+            </fieldset>
+            <div class="form-group">
+              <label for="declineFacts">Facts the decision rests on (the student will read this) <span class="required" aria-hidden="true">*</span></label>
+              <textarea id="declineFacts" name="declineFacts" rows="4" minlength="30" required aria-describedby="declineFactsError" placeholder="What you checked and what you found (at least 30 characters)…"></textarea>
+              <span class="field-error" id="declineFactsError" role="alert" aria-live="polite"></span>
+            </div>
+            <div class="decline-panel-actions">
+              <button type="button" class="btn btn-secondary" id="declineCancelBtn">Cancel</button>
+              <button type="submit" class="btn btn-danger" id="declineSubmitBtn">Confirm: Not Upheld</button>
+            </div>
+          </form>
+        `;
+        actionsEl.after(panel);
+
+        const falseChoice = panel.querySelector('#falseChoice');
+        const falseRadio = falseChoice.querySelector('input');
+        const hint = panel.querySelector('#declineKindHint');
+        const submitBtn = panel.querySelector('#declineSubmitBtn');
+        const factsEl = panel.querySelector('#declineFacts');
+        const factsErr = panel.querySelector('#declineFactsError');
+
+        if (!allowFalse) {
+          // The Disciplinary Committee cannot mark a false accusation here.
+          falseChoice.remove();
+        } else if (!hasProof) {
+          falseRadio.disabled = true;
+          falseChoice.title = 'Needs proof first, for example the original exam paper. Ask the teacher to attach it to their response.';
+        }
+
+        const syncKind = () => {
+          const kind = panel.querySelector('input[name="declineKind"]:checked').value;
+          if (kind === 'false_complaint') {
+            hint.textContent = `The student knew it was untrue. Proof used: ${complaint.teacherAttachment}. The student gets a warning and may appeal to the VPAA within 7 days.`;
+            submitBtn.textContent = 'Confirm: False Accusation';
+          } else {
+            hint.textContent = (allowFalse && !hasProof)
+              ? 'Made in good faith, but not supported. No warning. To mark a false accusation, the teacher must first attach proof.'
+              : 'Made in good faith, but not supported. No warning. The student may appeal within 7 days.';
+            submitBtn.textContent = 'Confirm: Not Upheld';
+          }
+        };
+        panel.querySelectorAll('input[name="declineKind"]').forEach(r => r.addEventListener('change', syncKind));
+        syncKind();
+
+        const setOpen = (open) => {
+          panel.hidden = !open;
+          declineBtn.setAttribute('aria-expanded', String(open));
+          if (!open) { declineBtn.focus(); return; }
+          panel.querySelector('input[name="declineKind"]:checked').focus();
+          const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+          panel.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'nearest' });
+        };
+        declineBtn.onclick = () => setOpen(panel.hidden);
+        panel.querySelector('#declineCancelBtn').onclick = () => setOpen(false);
+
+        panel.querySelector('#declineForm').onsubmit = (e) => {
+          e.preventDefault();
+          const kind = panel.querySelector('input[name="declineKind"]:checked').value;
+          const facts = factsEl.value.trim();
+          if (facts.length < 30) {
+            factsErr.textContent = 'State the facts in at least 30 characters. The student reads them.';
+            factsEl.setAttribute('aria-invalid', 'true');
+            factsEl.focus();
             return;
           }
-          const facts = askFacts(`False complaint: state the facts that show the student knew it was untrue. Proof used: ${complaint.teacherAttachment}. The student gets a warning and may appeal to the VPAA within 7 days.`);
-          if (!facts) return;
+          factsErr.textContent = '';
+          factsEl.removeAttribute('aria-invalid');
           try {
-            window.AmboCMS.markFalseComplaint(complaint.id, facts);
-            window.AmboCMS.showToast('Marked as a false complaint. The student has been warned and may appeal within 7 days.', 'warning');
+            if (kind === 'false_complaint') {
+              window.AmboCMS.markFalseComplaint(complaint.id, facts);
+              window.AmboCMS.showToast('Declined as a false accusation. The student has been warned and may appeal within 7 days.', 'warning');
+            } else {
+              window.AmboCMS.declineComplaint(complaint.id, facts, 'not_upheld');
+              window.AmboCMS.showToast('Complaint not upheld. The student has been told why.', 'info');
+            }
             setTimeout(() => location.reload(), 400);
-          } catch (e) { window.AmboCMS.showToast(e.message, 'danger'); }
+          } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
         };
-        actionsEl.appendChild(falseBtn);
       };
 
       if (isHod) {
@@ -641,7 +704,7 @@
               <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
               <polyline points="22 4 12 14.01 9 11.01"></polyline>
             </svg>
-            <span>Endorse Grade to Registrar</span>
+            <span>${complaint.status === 'remark_panel' ? 'Record Panel Result' : 'Endorse Resolution'}</span>
           `;
           actionsEl.appendChild(confirmBtn);
 

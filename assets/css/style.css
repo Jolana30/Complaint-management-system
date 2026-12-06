@@ -2571,3 +2571,52 @@ p.form-hint:has(+ .penalty-readout) {
   flex: 1 1 140px;
   justify-content: center;
 }
+
+/* ---- Decline panel (complaint_details.html) ----
+   One "Decline…" button opens this panel; the HoD picks Not upheld or
+   False accusation and states the facts. Tokens only, per DESIGN.md. */
+.btn-decline {
+  color: var(--danger) !important;
+  border-color: var(--danger);
+}
+
+.btn-decline:hover,
+.btn-decline[aria-expanded="true"] {
+  background-color: var(--danger-tint);
+}
+
+.decline-panel {
+  margin-top: var(--space-4);
+  padding: var(--space-4);
+  background: var(--surface-alt);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+}
+
+.decline-panel[hidden] { display: none; }
+
+.decline-panel-title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-subtitle);
+  font-weight: 600;
+  color: var(--danger);
+}
+
+.decline-panel .form-fieldset .form-hint { margin-top: var(--space-2); }
+
+.choice-option:has(input:disabled) {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.decline-panel-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-top: var(--space-4);
+}
+
+@media (max-width: 480px) {
+  .decline-panel-actions .btn { flex: 1 1 100%; }
+}

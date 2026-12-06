@@ -949,14 +949,18 @@
     });
   }
 
-  // 3. Department Head: Endorse Grade Amendment to Registrar
+  // 3. Department Head: Endorse the resolution (the teacher's fix, or the remark panel's result).
+  // Not every fix is a grade (attendance, records), so the wording stays neutral; the
+  // Registrar is told only when a grade changes. Name kept for existing callers.
   function endorseGradeToRegistrar(id, remark) {
+    const c = getComplaintById(id);
+    const fromPanel = !!c && c.status === 'remark_panel';
     return updateComplaintStatus(id, {
       status: 'resolved',
-      adminRemark: `Official Grade Amendment Endorsed: ${remark || 'Department Head signed grade correction slip to Registrar.'}`,
+      adminRemark: `${fromPanel ? 'Panel result recorded' : 'Resolution endorsed'}: ${remark || 'Department Head endorsed the resolution.'}`,
       timelineEvent: {
-        title: 'Grade Amendment Endorsed to Registrar',
-        text: `Department Head signed official grade correction slip. Transmitted to University Registrar for transcript update. Case resolved.`
+        title: fromPanel ? 'Panel Result Recorded' : 'Resolution Endorsed',
+        text: `${fromPanel ? "Department Head recorded the remark panel's result" : "Department Head endorsed the teacher's fix"}. The Registrar is told about any grade change. Case resolved.`
       }
     });
   }
