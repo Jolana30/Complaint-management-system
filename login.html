@@ -107,81 +107,98 @@
   <main class="main-content">
     <div class="container">
       <div class="login-wrapper">
-        <div class="card" style="padding: 32px 28px;">
-          <div style="text-align: center; margin-bottom: 24px;">
-            <img src="assets/images/logo.png" alt="Ambo University" width="64" height="64" style="width: 64px; height: 64px; border-radius: 12px; margin-bottom: 12px; box-shadow: none;">
-            <h1 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 4px;">Sign in (demo)</h1>
-            <p style="color: var(--text-muted); font-size: 0.9rem;">This demo has no real accounts yet. Choose a role to see the system as that person. In the live system, your role comes from your university account.</p>
+        <div class="card">
+          <div style="text-align: center; margin-bottom: var(--space-6);">
+            <img src="assets/images/logo.png" alt="" width="64" height="64" style="width: 64px; height: 64px; border-radius: var(--radius-lg); margin-bottom: var(--space-3);">
+            <h1 style="font-family: var(--font-serif); font-size: var(--text-title); margin-bottom: var(--space-1);">Ambo University complaints</h1>
+            <p style="color: var(--text-muted); font-size: var(--text-label); margin: 0;">Sign in with your university ID.</p>
           </div>
 
-          <form id="loginForm">
+          <div class="auth-switch" role="tablist" aria-label="How to sign in">
+            <button type="button" id="tabSignIn" role="tab" aria-selected="true" aria-controls="signInForm">Sign in</button>
+            <button type="button" id="tabActivate" role="tab" aria-selected="false" aria-controls="activateForm">First time here</button>
+          </div>
+
+          <p class="auth-error" id="authError" role="alert"></p>
+
+          <form id="signInForm" role="tabpanel" aria-labelledby="tabSignIn" novalidate>
             <div class="form-group">
-              <label for="username">Username or ID <span class="required">*</span></label>
-              <input type="text" id="username" name="username" placeholder="e.g. jdoe or ugr/12345/16" required>
+              <label for="signInId">Student or staff ID <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="signInId" name="username" required autocomplete="username"
+                     autocapitalize="none" spellcheck="false" placeholder="ugr/12345/16"
+                     style="font-family: var(--font-mono);">
             </div>
 
             <div class="form-group">
-              <label for="password">Password <span class="required">*</span></label>
+              <label for="signInPassword">Password <span class="required" aria-hidden="true">*</span></label>
               <div class="pwd-wrapper">
-                <input type="password" id="password" name="password" placeholder="Enter password" required>
-                <button type="button" class="pwd-toggle-btn" id="pwdToggle" aria-label="Show password" title="Toggle password visibility"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></button>
+                <input type="password" id="signInPassword" name="password" required autocomplete="current-password">
+                <button type="button" class="pwd-toggle-btn" data-toggles="signInPassword" aria-label="Show password"></button>
               </div>
             </div>
 
+            <button type="submit" class="btn" style="width: 100%;">Sign in</button>
+            <p class="auth-note" style="margin: var(--space-4) 0 0;">
+              Forgotten your password? Ask your department to send you a new activation code.
+            </p>
+          </form>
+
+          <form id="activateForm" role="tabpanel" aria-labelledby="tabActivate" novalidate hidden>
+            <p class="auth-note">
+              Your department sends a one-time code to your phone or your Telegram. Use it once here and
+              choose your own password. Nobody from the university will ever ask you for that code.
+            </p>
+
             <div class="form-group">
-              <label for="userRole">Demo role <span class="required">*</span></label>
-              <select id="userRole" name="role" required>
-                <option value="" disabled selected>-- Choose a role --</option>
-                <option value="student">Student (Complainant)</option>
-                <option value="teacher">Course Teacher / Faculty</option>
-                <option value="hod">Department Head (HoD)</option>
-                <option value="gender">Gender Directorate (read-only)</option>
-                <option value="dc">Disciplinary Committee</option>
-                <option value="president">University President & Academic Affairs</option>
-                <option value="sysadmin">System Administrator (ICT)</option>
-              </select>
+              <label for="activateId">Student or staff ID <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="activateId" name="username" required autocomplete="username"
+                     autocapitalize="none" spellcheck="false" placeholder="ugr/12345/16"
+                     style="font-family: var(--font-mono);">
             </div>
 
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; font-size: 0.88rem;">
-              <label class="checkbox-label" style="font-weight: 400; margin-bottom: 0;">
-                <input type="checkbox" id="rememberMe" name="rememberMe"> Remember me
-              </label>
-              <a href="submission_guide.html">Need help?</a>
+            <div class="form-group">
+              <label for="activateCode">Activation code <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="activateCode" name="one-time-code" required autocomplete="one-time-code"
+                     autocapitalize="characters" spellcheck="false" maxlength="13" placeholder="K7M29-XQD4B"
+                     style="font-family: var(--font-mono); text-transform: uppercase;">
             </div>
 
-            <button type="submit" class="btn" style="width: 100%; padding: 12px;">Login</button>
+            <div class="form-group">
+              <label for="activatePassword">Choose a password <span class="required" aria-hidden="true">*</span></label>
+              <div class="pwd-wrapper">
+                <input type="password" id="activatePassword" name="new-password" required autocomplete="new-password"
+                       minlength="10" aria-describedby="passwordRule">
+                <button type="button" class="pwd-toggle-btn" data-toggles="activatePassword" aria-label="Show password"></button>
+              </div>
+              <p class="auth-note" id="passwordRule" style="margin-top: var(--space-2);">
+                At least 10 characters. Use something you do not use anywhere else, and never your
+                university portal password.
+              </p>
+            </div>
+
+            <div class="form-group">
+              <label for="activateConfirm">Type it again <span class="required" aria-hidden="true">*</span></label>
+              <div class="pwd-wrapper">
+                <input type="password" id="activateConfirm" name="confirm-password" required autocomplete="new-password">
+                <button type="button" class="pwd-toggle-btn" data-toggles="activateConfirm" aria-label="Show password"></button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn" style="width: 100%;">Set my password and sign in</button>
           </form>
 
           <div class="demo-accounts">
-            <span style="font-size: 0.82rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px;">Or open the demo as</span>
+            <span style="font-size: var(--text-caption); font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.02em;">
+              Demo roles, while real accounts are being set up
+            </span>
             <div class="demo-buttons">
-              <button type="button" class="btn btn-secondary btn-sm" id="demoStudentBtn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
-                <span>Student</span>
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="demoTeacherBtn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
-                <span>Teacher</span>
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="demoAdminBtn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><line x1="3" y1="9" x2="21" y2="9"></line><line x1="9" y1="21" x2="9" y2="9"></line></svg>
-                <span>Dept Head</span>
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="demoGenderBtn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
-                <span>Gender Directorate</span>
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="demoCommitteeBtn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg>
-                <span>Disciplinary Committee</span>
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="demoPresidentBtn">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>
-                <span>President / VPAA</span>
-              </button>
-              <button type="button" class="btn btn-secondary btn-sm" id="demoSysadminBtn">
-                <span>System Administrator</span>
-              </button>
+              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="student">Student</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="teacher">Teacher</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="hod">Dept Head</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="gender">Gender Directorate</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="dc">Disciplinary Committee</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="president">President / VPAA</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="sysadmin">System Administrator</button>
             </div>
           </div>
         </div>
@@ -198,64 +215,125 @@
   <script src="assets/js/app.js"></script>
   <script>
     document.addEventListener('DOMContentLoaded', () => {
-      const loginForm = document.getElementById('loginForm');
-      const pwdInput = document.getElementById('password');
-      const pwdToggle = document.getElementById('pwdToggle');
-      const roleSelect = document.getElementById('userRole');
-      const preRole = new URLSearchParams(window.location.search).get('role');
-      // Old bookmarks may still say role=admin or role=committee.
-      const legacy = { admin: 'hod', committee: 'dc', asdc: 'dc' };
-      if (preRole && roleSelect) roleSelect.value = legacy[preRole] || preRole;
+      const signInForm = document.getElementById('signInForm');
+      const activateForm = document.getElementById('activateForm');
+      const tabSignIn = document.getElementById('tabSignIn');
+      const tabActivate = document.getElementById('tabActivate');
+      const errorBox = document.getElementById('authError');
 
-      const eyeOpenIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
-      const eyeOffIcon = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
+      const eyeOpen = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+      const eyeOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
 
-      pwdToggle.addEventListener('click', () => {
-        const isPwd = pwdInput.type === 'password';
-        pwdInput.type = isPwd ? 'text' : 'password';
-        pwdToggle.innerHTML = isPwd ? eyeOffIcon : eyeOpenIcon;
-        pwdToggle.setAttribute('aria-label', isPwd ? 'Hide password' : 'Show password');
+      document.querySelectorAll('.pwd-toggle-btn').forEach(btn => {
+        btn.innerHTML = eyeOpen;
+        btn.addEventListener('click', () => {
+          const field = document.getElementById(btn.dataset.toggles);
+          const hidden = field.type === 'password';
+          field.type = hidden ? 'text' : 'password';
+          btn.innerHTML = hidden ? eyeOff : eyeOpen;
+          btn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
+        });
       });
 
-      document.getElementById('demoStudentBtn').addEventListener('click', () => {
-        window.AmboCMS.switchDemoRole('student');
-      });
+      function showError(message) {
+        errorBox.textContent = message;
+        errorBox.classList.add('is-shown');
+        errorBox.scrollIntoView({ block: 'nearest' });
+      }
 
-      document.getElementById('demoTeacherBtn').addEventListener('click', () => {
-        window.AmboCMS.switchDemoRole('teacher');
-      });
+      function clearError() {
+        errorBox.textContent = '';
+        errorBox.classList.remove('is-shown');
+      }
 
-      document.getElementById('demoAdminBtn').addEventListener('click', () => {
-        window.AmboCMS.switchDemoRole('hod');
-      });
+      function showPanel(which) {
+        const activating = which === 'activate';
+        tabSignIn.setAttribute('aria-selected', String(!activating));
+        tabActivate.setAttribute('aria-selected', String(activating));
+        signInForm.hidden = activating;
+        activateForm.hidden = !activating;
+        clearError();
+      }
 
-      document.getElementById('demoGenderBtn').addEventListener('click', () => {
-        window.AmboCMS.switchDemoRole('gender');
-      });
+      tabSignIn.addEventListener('click', () => showPanel('signin'));
+      tabActivate.addEventListener('click', () => showPanel('activate'));
+      if (new URLSearchParams(window.location.search).get('activate') !== null) showPanel('activate');
 
-      document.getElementById('demoCommitteeBtn').addEventListener('click', () => {
-        window.AmboCMS.switchDemoRole('dc');
-      });
+      // Keep the button honest about what is happening, and stop a second submit.
+      async function submitting(form, label, work) {
+        const button = form.querySelector('button[type="submit"]');
+        const original = button.textContent;
+        button.disabled = true;
+        button.textContent = label;
+        try {
+          await work();
+        } finally {
+          button.disabled = false;
+          button.textContent = original;
+        }
+      }
 
-      document.getElementById('demoPresidentBtn').addEventListener('click', () => {
-        window.AmboCMS.switchDemoRole('president');
-      });
-      document.getElementById('demoSysadminBtn').addEventListener('click', () => {
-        window.AmboCMS.switchDemoRole('sysadmin');
-      });
+      function goToDashboard(user) {
+        window.AmboCMS.showToast('Welcome, ' + user.name, 'success', 1500);
+        setTimeout(() => { window.location.href = window.AmboCMS.homePageFor(user.role); }, 500);
+      }
 
-      loginForm.addEventListener('submit', (e) => {
+      signInForm.addEventListener('submit', (e) => {
         e.preventDefault();
-        const username = document.getElementById('username').value.trim();
-        const role = document.getElementById('userRole').value;
-
-        if (!role) {
-          window.AmboCMS.showToast('Please select your institutional role.', 'warning');
+        clearError();
+        const id = document.getElementById('signInId').value.trim();
+        const password = document.getElementById('signInPassword').value;
+        if (!id || !password) {
+          showError('Enter your ID and your password.');
           return;
         }
 
-        window.AmboCMS.switchDemoRole(role);
+        submitting(signInForm, 'Signing in...', async () => {
+          const res = await window.AmboCMS.signIn(id, password);
+          if (res.ok && res.user) goToDashboard(res.user);
+          else showError(res.error || 'We could not sign you in. Please try again.');
+        });
       });
+
+      activateForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearError();
+        const id = document.getElementById('activateId').value.trim();
+        const code = document.getElementById('activateCode').value.trim();
+        const password = document.getElementById('activatePassword').value;
+        const confirm = document.getElementById('activateConfirm').value;
+
+        if (!id || !code) {
+          showError('Enter your ID and the code your department sent you.');
+          return;
+        }
+        if (password.length < 10) {
+          showError('Your password needs at least 10 characters.');
+          return;
+        }
+        if (password !== confirm) {
+          showError('The two passwords are not the same.');
+          return;
+        }
+
+        submitting(activateForm, 'Setting your password...', async () => {
+          const res = await window.AmboCMS.activateAccount(id, code, password);
+          if (res.ok && res.user) goToDashboard(res.user);
+          else showError(res.error || 'We could not set up your account. Please try again.');
+        });
+      });
+
+      // The demo roles, until real accounts are in use.
+      document.querySelectorAll('[data-demo-role]').forEach(btn => {
+        btn.addEventListener('click', () => window.AmboCMS.switchDemoRole(btn.dataset.demoRole));
+      });
+      const preRole = new URLSearchParams(window.location.search).get('role');
+      if (preRole) {
+        const legacy = { admin: 'hod', committee: 'dc', asdc: 'dc' };
+        const wanted = legacy[preRole] || preRole;
+        const match = document.querySelector('[data-demo-role="' + wanted.replace(/[^a-z]/gi, '') + '"]');
+        if (match) match.focus();
+      }
     });
   </script>
 </body>

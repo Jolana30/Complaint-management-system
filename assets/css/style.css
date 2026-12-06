@@ -892,6 +892,8 @@ input[type="file"],
 select,
 textarea {
   width: 100%;
+  /* The design system puts controls at 44px, which is also the smallest comfortable tap. */
+  min-height: 44px;
   padding: 10px 14px;
   font-family: inherit;
   font-size: 0.92rem;
@@ -2458,4 +2460,114 @@ p.form-hint:has(+ .penalty-readout) {
 @media (max-width: 640px) {
   .track-form { grid-template-columns: 1fr; }
   .track-form .btn { width: 100%; justify-content: center; }
+}
+
+/* ---------------------------------------------------------------------------
+   Signing in. One narrow reading column: the card is the only thing on the page.
+   --------------------------------------------------------------------------- */
+.login-wrapper {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: var(--space-8) 0 var(--space-12);
+}
+
+/* Two ways in, side by side, so a first-time student is not hunting for a link. */
+.auth-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  margin-bottom: var(--space-6);
+}
+
+.auth-switch button {
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  font-family: var(--font-ui);
+  font-size: var(--text-label);
+  font-weight: 600;
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 0;
+  cursor: pointer;
+}
+
+.auth-switch button + button {
+  border-left: 1px solid var(--border-color);
+}
+
+.auth-switch button[aria-selected="true"] {
+  color: var(--link);
+  background: var(--ambo-navy-tint);
+  box-shadow: inset 0 -2px 0 var(--action-bg);
+}
+
+.pwd-wrapper {
+  position: relative;
+}
+
+.pwd-wrapper input {
+  padding-right: 46px;
+}
+
+.pwd-toggle-btn {
+  position: absolute;
+  top: 50%;
+  right: 4px;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  color: var(--text-muted);
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .pwd-toggle-btn:hover { color: var(--text-main); }
+}
+
+/* Where a code comes from, and what a password has to be. */
+.auth-note {
+  font-size: var(--text-caption);
+  line-height: 1.5;
+  color: var(--text-muted);
+  margin: calc(var(--space-1) * -1) 0 var(--space-4);
+}
+
+/* Spoken by a screen reader the moment it appears, not only seen. */
+.auth-error {
+  display: none;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-label);
+  color: var(--danger);
+  background: var(--danger-tint);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius-sm);
+}
+
+.auth-error.is-shown { display: block; }
+
+.demo-accounts {
+  margin-top: var(--space-6);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--border-color);
+}
+
+.demo-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.demo-buttons .btn {
+  flex: 1 1 140px;
+  justify-content: center;
 }

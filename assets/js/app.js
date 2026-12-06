@@ -7,6 +7,7 @@
     COMPLAINTS: 'ambo_cms_complaints',
     DATA_VERSION: 'ambo_cms_data_version',
     TEACHER_NOTICES: 'ambo_cms_teacher_notices',
+    SESSION: 'ambo_cms_session',
   };
 
   // Bump when the demo records change shape, so browsers drop their old copy.
@@ -1383,7 +1384,101 @@
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Signing in
+  //
+  // A session is what the server gave us when the person proved who they are: a token
+  // with a short life, a refresh token, and the profile the server read from its own
+  // records. The role here is only for showing the right screens; every answer the API
+  // gives is decided by the token, so editing this in the browser gains nothing.
+  // ---------------------------------------------------------------------------
+
+  function getSession() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.SESSION);
+      if (!raw) return null;
+      const session = JSON.parse(raw);
+      return session && session.access_token ? session : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function setSession(session, user) {
+    if (!session) {
+      localStorage.removeItem(STORAGE_KEYS.SESSION);
+      return;
+    }
+    localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
+    if (user) setCurrentUser({ ...user, role: normalizeRole(user.role) });
+  }
+
+  function isSignedIn() {
+    return getSession() !== null;
+  }
+
+  // Tokens last about an hour. Swap one for a fresh pair shortly before it runs out, so a
+  // long sitting with a case file does not end in a lost draft.
+  async function freshAccessToken() {
+    const session = getSession();
+    if (!session) return null;
+    if ((session.expires_at || 0) - 60 > Math.floor(Date.now() / 1000)) {
+      return session.access_token;
+    }
+    if (!session.refresh_token) return null;
+
+    try {
+      const resp = await fetch('api/auth/refresh.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ refresh_token: session.refresh_token })
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (resp.ok && data.ok && data.session) {
+        setSession(data.session, data.user);
+        return data.session.access_token;
+      }
+    } catch (_) { /* offline: fall through and let the call fail normally */ }
+
+    // The refresh token is spent or withdrawn, so this person is signed out.
+    setSession(null);
+    setCurrentUser(null);
+    return null;
+  }
+
+  async function signIn(institutionalId, password) {
+    const res = await apiRequest('api/auth/login.php', {
+      method: 'POST',
+      body: JSON.stringify({ institutional_id: institutionalId, password })
+    });
+    if (res.ok && res.session) setSession(res.session, res.user);
+    return res;
+  }
+
+  async function activateAccount(institutionalId, code, password) {
+    const res = await apiRequest('api/auth/activate.php', {
+      method: 'POST',
+      body: JSON.stringify({ institutional_id: institutionalId, code, password })
+    });
+    if (res.ok && res.session) setSession(res.session, res.user);
+    return res;
+  }
+
+  function homePageFor(role) {
+    switch (normalizeRole(role)) {
+      case 'student': return 'student_dashboard.html';
+      case 'teacher': return 'teacher_dashboard.html';
+      case 'hod':
+      case 'gender': return 'admin_dashboard.html';
+      case 'dc': return 'committee_dashboard.html';
+      case 'president': return 'committee_dashboard.html?view=executive';
+      case 'sysadmin': return 'sysadmin_dashboard.html';
+      default: return 'index.html';
+    }
+  }
+
   function logout() {
+    setSession(null);
     setCurrentUser(null);
     showToast('You have been logged out.', 'info');
     setTimeout(() => {
@@ -2125,11 +2220,16 @@
   }
 
   async function apiRequest(path, options = {}) {
-    const user = getCurrentUser();
     const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
-    const jwt = localStorage.getItem('ambo_cms_jwt');
-    if (jwt) headers['Authorization'] = `Bearer ${jwt}`;
-    else if (user && user.role) headers['X-Demo-Role'] = user.role;
+    const token = await freshAccessToken();
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    } else {
+      // The demo roles, until real accounts are in use. The server only honours this
+      // while it is running in demo mode, and ignores it once APP_ENV is production.
+      const user = getCurrentUser();
+      if (user && user.role) headers['X-Demo-Role'] = user.role;
+    }
 
     try {
       const resp = await fetch(path, { ...options, headers });
@@ -2253,6 +2353,11 @@
     trackComplaint,
     normalizeReference,
     copyRefButton,
+    signIn,
+    activateAccount,
+    isSignedIn,
+    getSession,
+    homePageFor,
     requestTelegramLink,
     saveNotificationPrefs,
     getCurrentUser,

@@ -110,6 +110,45 @@ final class SupabaseAuthAdmin implements AuthDirectory
     }
 
     /**
+     * Swap a refresh token for a fresh pair. Null when it has expired or been withdrawn,
+     * which means the person has to sign in again.
+     *
+     * @return array{access_token: string, refresh_token: string, expires_at: int, user_id: string}|null
+     */
+    public function refresh(string $refreshToken): ?array
+    {
+        $publicKey = Env::get('SUPABASE_ANON_KEY');
+        if ($publicKey === '') {
+            throw new RuntimeException('SUPABASE_ANON_KEY is not configured.');
+        }
+
+        $res = $this->http->request('POST', $this->baseUrl() . '/token?grant_type=refresh_token', [
+            'apikey' => $publicKey,
+            'Authorization' => "Bearer {$publicKey}",
+            'Content-Type' => 'application/json',
+        ], json_encode(['refresh_token' => $refreshToken], JSON_THROW_ON_ERROR), 8);
+
+        if ($res['status'] === 400 || $res['status'] === 401) {
+            return null;
+        }
+        if ($res['status'] < 200 || $res['status'] >= 300) {
+            throw new RuntimeException('The login service is unavailable (HTTP ' . $res['status'] . ').');
+        }
+
+        $body = json_decode((string) $res['body'], true);
+        if (!is_array($body) || empty($body['access_token'])) {
+            return null;
+        }
+
+        return [
+            'access_token' => (string) $body['access_token'],
+            'refresh_token' => (string) ($body['refresh_token'] ?? $refreshToken),
+            'expires_at' => time() + (int) ($body['expires_in'] ?? 3600),
+            'user_id' => (string) ($body['user']['id'] ?? ''),
+        ];
+    }
+
+    /**
      * @param array<string, mixed> $payload
      * @return array<string, mixed>
      */
