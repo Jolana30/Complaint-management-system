@@ -2,17 +2,17 @@
 # pages, assets/, manifest.json and sw.js as static files, plus one PHP function
 # (api/index.php) that bundles src/ and endpoints/ without serving them.
 # This list also keeps these files out of the upload.
-database/
-docs/
-tests/
-scripts/
-supabase/
-.claude/
-.github/
-.backup/
-Claude outputs/
-preview_option_a/
-preview_option_b/
+/database/
+/docs/
+/tests/
+/scripts/
+/supabase/
+/.claude/
+/.github/
+/.backup/
+/Claude outputs/
+/preview_option_a/
+/preview_option_b/
 index_option_a.html
 index_option_b.html
 serve_both.py
