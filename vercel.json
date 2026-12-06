@@ -1,15 +1,41 @@
 {
-  "functions": {
-    "api/**/*.php": {
-      "runtime": "vercel-php@0.8.0",
-      "maxDuration": 10
+  "builds": [
+    {
+      "src": "api/index.php",
+      "use": "vercel-php@0.8.0",
+      "config": {
+        "includeFiles": [
+          "src/**",
+          "endpoints/**"
+        ]
+      }
+    },
+    {
+      "src": "*.html",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "assets/**",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "manifest.json",
+      "use": "@vercel/static"
+    },
+    {
+      "src": "sw.js",
+      "use": "@vercel/static"
     }
-  },
-  "rewrites": [
-    { "source": "/src/(.*)", "destination": "/404.html" },
-    { "source": "/supabase/(.*)", "destination": "/404.html" },
-    { "source": "/scripts/(.*)", "destination": "/404.html" },
-    { "source": "/tests/(.*)", "destination": "/404.html" }
+  ],
+  "routes": [
+    {
+      "src": "/api/(.*)",
+      "dest": "/api/index.php?__route=$1"
+    },
+    {
+      "src": "/",
+      "dest": "/index.html"
+    }
   ],
   "crons": [
     {

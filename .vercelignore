@@ -1,7 +1,7 @@
-# Files the live site must never serve. The app is the HTML pages, assets/,
-# manifest.json, sw.js, api/ and src/ (src/ is loaded by api/ and blocked from
-# direct access in vercel.json).
-config/
+# Files the live site must never serve. vercel.json publishes only the HTML
+# pages, assets/, manifest.json and sw.js as static files, plus one PHP function
+# (api/index.php) that bundles src/ and endpoints/ without serving them.
+# This list also keeps these files out of the upload.
 database/
 docs/
 tests/
