@@ -2,6 +2,7 @@
 # pages, assets/, manifest.json and sw.js as static files, plus one PHP function
 # (api/index.php) that bundles src/ and endpoints/ without serving them.
 # This list also keeps these files out of the upload.
+/config/
 /database/
 /docs/
 /tests/
