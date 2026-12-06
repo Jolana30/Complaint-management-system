@@ -38,18 +38,9 @@ try {
     $dispatcher = new NotificationDispatcher($pdo, new CurlHttpClient());
     $alerted = 0;
     foreach ($overdue as $complaint) {
-        // Disciplinary: the Disciplinary Committee (the Gender Directorate is read-only).
-        // Academic: whoever handles it, the HoD or, if it names the HoD, the VPAA.
-        $targetRole = ($complaint['track'] ?? 'academic') === 'disciplinary'
-            ? 'dc'
-            : ((($complaint['handler_role'] ?? 'hod') === 'president') ? 'president' : 'hod');
-        $profStmt = $pdo->prepare('SELECT * FROM profiles WHERE role = :role LIMIT 1');
-        $profStmt->execute(['role' => $targetRole]);
-        $official = $profStmt->fetch();
-        if (is_array($official)) {
-            $dispatcher->notifyProfile($official, $complaint, 'SLA Overdue Reminder', sendSms: true);
-            $alerted++;
-        }
+        // Whoever has to act next: the teacher (and their HoD), the HoD or VPAA,
+        // the Disciplinary Committee, or the Office of the President.
+        $alerted += count($dispatcher->dispatchOverdue($complaint));
     }
 
     // 3. Confirm false-complaint warnings whose 7-day appeal window passed unused.

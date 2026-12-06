@@ -6,15 +6,44 @@ namespace AmboCMS\Notifications;
 
 use AmboCMS\Config\Env;
 use AmboCMS\Http\HttpClientInterface;
+use AmboCMS\Mail\SmtpMailer;
 
 /**
- * Transactional Email delivery via Brevo Free HTTP REST API (300 emails/day free,
- * no custom domain purchase required when sender address is verified).
+ * Sends the system's emails.
+ *
+ * MAIL_DRIVER picks how:
+ *   gmail (or smtp)  a dedicated Gmail account with an app password, over SMTP. In use now:
+ *                    the team has no domain of its own (decided 7 Dec 2026).
+ *   brevo            Brevo's HTTP API. Use it once the university gives us an address on a
+ *                    domain we can authenticate (e.g. cms@ambou.edu.et).
+ *   log              send nothing; every email is recorded as 'simulated'.
+ *
+ * Missing settings never pass silently on the live site: in demo mode the email is
+ * recorded as 'simulated', anywhere else as 'failed' with the reason.
  */
 final class EmailChannel
 {
-    public function __construct(private readonly HttpClientInterface $http)
+    private ?SmtpMailer $smtp;
+
+    public function __construct(private readonly HttpClientInterface $http, ?SmtpMailer $smtp = null)
     {
+        $this->smtp = $smtp;
+    }
+
+    public static function driver(): string
+    {
+        $driver = strtolower(trim(Env::get('MAIL_DRIVER')));
+        if ($driver === 'gmail') {
+            return 'smtp';
+        }
+        if (in_array($driver, ['smtp', 'brevo', 'log'], true)) {
+            return $driver;
+        }
+        // Not set: use whichever service has its secret filled in.
+        if (Env::get('SMTP_PASSWORD') !== '') {
+            return 'smtp';
+        }
+        return 'brevo';
     }
 
     /**
@@ -22,25 +51,65 @@ final class EmailChannel
      */
     public function send(string $toEmail, string $toName, string $subject, string $htmlBody, string $textBody = ''): array
     {
-        $apiKey = Env::get('BREVO_API_KEY');
-        if ($apiKey === '') {
-            return [
-                'ok' => true,
-                'status' => 'simulated',
-                'message_id' => 'mail-sim-' . bin2hex(random_bytes(4)),
-                'error' => null,
-            ];
+        $text = $textBody !== '' ? $textBody : self::htmlToText($htmlBody);
+
+        return match (self::driver()) {
+            'log' => self::simulated(),
+            'smtp' => $this->sendSmtp($toEmail, $toName, $subject, $htmlBody, $text),
+            default => $this->sendBrevo($toEmail, $toName, $subject, $htmlBody, $text),
+        };
+    }
+
+    /**
+     * @return array{ok: bool, status: string, message_id: ?string, error: ?string}
+     */
+    private function sendSmtp(string $toEmail, string $toName, string $subject, string $html, string $text): array
+    {
+        // Google shows app passwords in groups of four ("abcd efgh ijkl mnop"); the spaces aren't part of it.
+        $password = str_replace(' ', '', Env::get('SMTP_PASSWORD'));
+        $username = Env::get('SMTP_USERNAME', Env::get('MAIL_FROM_EMAIL'));
+        if ($password === '' || $username === '') {
+            return self::notConfigured('SMTP_USERNAME and SMTP_PASSWORD (the Gmail app password) are not set.');
         }
 
-        $fromEmail = Env::get('MAIL_FROM_EMAIL', 'noreply@ambo-cms.example.com');
-        $fromName = Env::get('MAIL_FROM_NAME', 'Ambo University CMS');
+        if ($this->smtp === null) {
+            $port = (int) Env::get('SMTP_PORT', '465');
+            $this->smtp = new SmtpMailer([
+                'host' => Env::get('SMTP_HOST', 'smtp.gmail.com'),
+                'port' => $port,
+                'username' => $username,
+                'password' => $password,
+                'encryption' => strtolower(Env::get('SMTP_ENCRYPTION', $port === 465 ? 'ssl' : 'tls')),
+                'timeout' => 10,
+                'helo' => (string) (parse_url(Env::get('APP_URL', 'https://ambo-cms.vercel.app'), PHP_URL_HOST) ?: 'localhost'),
+            ]);
+        }
+
+        // Gmail sends only as the account that signed in, so that is the default sender.
+        $from = Env::get('MAIL_FROM_EMAIL', $username);
+        return $this->smtp->send($from, self::fromName(), $toEmail, $toName, $subject, $html, $text, Env::get('MAIL_REPLY_TO'));
+    }
+
+    /**
+     * @return array{ok: bool, status: string, message_id: ?string, error: ?string}
+     */
+    private function sendBrevo(string $toEmail, string $toName, string $subject, string $html, string $text): array
+    {
+        $apiKey = Env::get('BREVO_API_KEY');
+        if ($apiKey === '') {
+            return self::notConfigured('BREVO_API_KEY is not set.');
+        }
+        $fromEmail = Env::get('MAIL_FROM_EMAIL');
+        if ($fromEmail === '') {
+            return self::notConfigured('MAIL_FROM_EMAIL is not set.');
+        }
 
         $payload = [
-            'sender' => ['name' => $fromName, 'email' => $fromEmail],
+            'sender' => ['name' => self::fromName(), 'email' => $fromEmail],
             'to' => [['email' => $toEmail, 'name' => $toName]],
             'subject' => $subject,
-            'htmlContent' => $htmlBody,
-            'textContent' => $textBody !== '' ? $textBody : strip_tags($htmlBody),
+            'htmlContent' => $html,
+            'textContent' => $text,
         ];
 
         $res = $this->http->request('POST', 'https://api.brevo.com/v3/smtp/email', [
@@ -67,41 +136,34 @@ final class EmailChannel
         ];
     }
 
-    public static function renderInstitutionalTemplate(string $heading, string $caseId, string $bodyHtml, ?string $ctaUrl): string
+    private static function fromName(): string
     {
-        $safeHeading = htmlspecialchars($heading, ENT_QUOTES, 'UTF-8');
-        $safeId = htmlspecialchars($caseId, ENT_QUOTES, 'UTF-8');
-        // No button when the recipient cannot open the case (e.g. a teacher told a disciplinary outcome).
-        $cta = $ctaUrl === null ? '' : '<p style="margin:24px 0 4px;">
-        <a href="' . htmlspecialchars($ctaUrl, ENT_QUOTES, 'UTF-8') . '" style="display:inline-block;background:#0B427A;color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:4px;font-weight:600;font-size:15px;">Track this case</a>
-      </p>';
+        return Env::get('MAIL_FROM_NAME', 'Ambo University Complaints');
+    }
 
-        // Mail clients won't load webfonts, so this uses the fallback chains from
-        // DESIGN.md: Georgia for the institutional serif, a system sans for the body.
-        // Colours are the Ambo tokens, not a second palette. Gold is left out on
-        // purpose: by the gold rule it would read as "an authority signed this",
-        // and this same shell carries routine notices too.
-        return <<<HTML
-<!DOCTYPE html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{$safeHeading}</title></head>
-<body style="margin:0;padding:24px 12px;background:#FAF8F3;color:#1A1F2B;-webkit-font-smoothing:antialiased;">
-  <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E4DED1;border-radius:6px;overflow:hidden;">
-    <div style="background:#0B427A;color:#FFFFFF;padding:20px 24px;">
-      <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#C8D8E8;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;">Ambo University</div>
-      <h1 style="margin:8px 0 0;font-size:20px;line-height:1.3;font-weight:600;font-family:Georgia,'Times New Roman',serif;">{$safeHeading}</h1>
-    </div>
-    <div style="padding:24px;line-height:1.6;font-size:15px;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;">
-      <p style="margin:0 0 16px;font-size:13px;color:#5C6270;">Case reference<br><strong style="font-size:17px;color:#0B427A;letter-spacing:0.5px;">{$safeId}</strong></p>
-      {$bodyHtml}
-      {$cta}
-    </div>
-    <div style="background:#E9EFF6;padding:16px 24px;font-size:12px;line-height:1.5;color:#5C6270;border-top:1px solid #E4DED1;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;">
-      Complaint Management System, Ambo University. This notice is automatic &mdash; replies to it are not read. Sign in to the portal to respond to the case.
-    </div>
-  </div>
-</body>
-</html>
-HTML;
+    /**
+     * @return array{ok: bool, status: string, message_id: ?string, error: ?string}
+     */
+    private static function notConfigured(string $why): array
+    {
+        if (Env::isDemo()) {
+            return self::simulated();
+        }
+        return ['ok' => false, 'status' => 'failed', 'message_id' => null, 'error' => 'Email is not set up: ' . $why];
+    }
+
+    /**
+     * @return array{ok: bool, status: string, message_id: ?string, error: ?string}
+     */
+    private static function simulated(): array
+    {
+        return ['ok' => true, 'status' => 'simulated', 'message_id' => 'mail-sim-' . bin2hex(random_bytes(4)), 'error' => null];
+    }
+
+    private static function htmlToText(string $html): string
+    {
+        $text = preg_replace(['/<br\s*\/?>/i', '/<\/(p|div|h[1-6]|li|tr)>/i'], ["\n", "\n\n"], $html) ?? $html;
+        $text = html_entity_decode(strip_tags($text), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        return trim(preg_replace("/\n{3,}/", "\n\n", preg_replace('/[ \t]+/', ' ', $text) ?? $text) ?? $text);
     }
 }
