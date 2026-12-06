@@ -137,7 +137,7 @@ final class NotificationDispatcher
         }
 
         // Disciplinary complaints go straight to Disciplinary Committee (decided 2 Dec 2026).
-        $triageRole = $track === 'disciplinary' ? 'dc' : ((($complaint['handler_role'] ?? 'hod') === 'president') ? 'president' : 'hod');
+        $triageRole = $track === 'disciplinary' ? 'dc' : AccessPolicy::handlerRole($complaint);
         $triageOfficial = $this->findFirstByRole($triageRole);
         if ($triageOfficial !== null) {
             $label = $track === 'disciplinary' ? 'New Disciplinary Complaint for Disciplinary Committee' : 'New Academic Complaint Pending Triage';

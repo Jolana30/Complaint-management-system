@@ -29,6 +29,7 @@ final class AccessPolicy
     ];
 
     /** Roles with institution-wide read access. */
+    // The President sees every case: they endorse decrees and hear the appeals that end one.
     private const INSTITUTIONAL_ROLES = ['president'];
 
     /**
@@ -58,10 +59,15 @@ final class AccessPolicy
             case 'teacher':
                 return self::isNamedTeacherView($user, $complaint);
 
+            case 'vpaa':
+                // Academic authority: the academic track only. Disciplinary cases belong to
+                // the Disciplinary Committee, the Council and the President.
+                return !self::isDisciplinary($complaint);
+
             case 'hod':
                 // Nobody handles a complaint that names them (decided 6 Dec 2026). An HoD named
                 // in a complaint sees it only as the teacher concerned; a complaint about the
-                // department's own HoD is handed to the VPAA (handler_role = 'president').
+                // department's own HoD is handed to the VPAA (handler_role = 'vpaa').
                 if (self::namesUser($complaint, $user)) {
                     return self::isNamedTeacherView($user, $complaint);
                 }
@@ -84,13 +90,15 @@ final class AccessPolicy
     }
 
     /**
-     * Who handles an academic complaint: the HoD, or the VPAA ('president') when it names the HoD.
+     * Who handles an academic complaint: the HoD, or the VPAA when it names the HoD.
+     * Rows written before the offices were split still say 'president'; both mean the VPAA.
      *
      * @param array<string, mixed> $complaint
      */
     public static function handlerRole(array $complaint): string
     {
-        return ($complaint['handler_role'] ?? 'hod') === 'president' ? 'president' : 'hod';
+        $handler = (string) ($complaint['handler_role'] ?? 'hod');
+        return in_array($handler, ['vpaa', 'president'], true) ? 'vpaa' : 'hod';
     }
 
     /**

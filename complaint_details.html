@@ -503,14 +503,21 @@
       // answers it as the teacher; the VPAA takes the HoD's place on a complaint about the HoD.
       const HOD_REVIEW = ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'remark_panel'];
       const namedHod = !!user && user.role === 'hod' && complaint.assignedTeacher === user.name;
-      const vpaaHandles = !!user && user.role === 'president' && (complaint.handlerRole || 'hod') === 'president'
+      const vpaaHandles = !!user && user.role === 'vpaa' && (complaint.handlerRole || 'hod') === 'vpaa'
         && !window.AmboCMS.isDisciplinary(complaint) && HOD_REVIEW.includes(complaint.status);
       const isStudent = user && user.role === 'student';
       const isTeacher = user && (user.role === 'teacher' || namedHod);
       const isHod = user && ((user.role === 'hod' && !namedHod) || vpaaHandles);
       const isGender = user && user.role === 'gender';
       const isCommittee = user && (user.role === 'dc');
-      const isPresident = user && user.role === 'president' && !vpaaHandles;
+      const isPresident = user && user.role === 'president';
+      const isVpaa = user && user.role === 'vpaa';
+      // An academic appeal is the VPAA's to decide, unless the VPAA is the office that
+      // handled the complaint in the first place. Then it goes up to the President, because
+      // the VPAA ruling on their own determination would not be an appeal at all.
+      const appealHandler = complaint.handlerRole || 'hod';
+      const decidesAcademicAppeal = complaint.status === 'academic_appeal'
+        && (appealHandler === 'vpaa' ? isPresident : isVpaa);
 
       // Every decline states its facts. "False complaint" also needs proof and gives a warning.
       const askFacts = (question) => {
@@ -757,7 +764,7 @@
           `;
           actionsEl.appendChild(decisionBtn);
         }
-      } else if (isPresident) {
+      } else if (isPresident || decidesAcademicAppeal) {
         backBtn.href = 'committee_dashboard.html?view=executive';
         backBtn.textContent = 'Back to Dashboard';
         topBackLink.href = 'committee_dashboard.html?view=executive';
@@ -893,6 +900,8 @@
           addRemandButton();
         } else if (complaint.status === 'academic_appeal' || complaint.status === 'president_review') {
           const isMisconductAppeal = complaint.status === 'president_review';
+          // Mirrors the server rule, so the button never offers what the API would refuse.
+          if (isMisconductAppeal ? !isPresident : !decidesAcademicAppeal) return;
           const vpaaBtn = document.createElement('button');
           vpaaBtn.className = 'btn btn-primary';
           vpaaBtn.innerHTML = `

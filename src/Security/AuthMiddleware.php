@@ -13,7 +13,7 @@ use PDO;
  */
 final class AuthMiddleware
 {
-    public const VALID_ROLES = ['student', 'teacher', 'hod', 'gender', 'dc', 'president', 'sysadmin'];
+    public const VALID_ROLES = ['student', 'teacher', 'hod', 'gender', 'dc', 'vpaa', 'president', 'sysadmin'];
 
     /**
      * Role keys were renamed: `admin` -> `hod` (5 Dec 2026); `committee` -> `asdc` -> `dc`

@@ -22,7 +22,8 @@ use PDO;
 final class RoleManager
 {
     /** Roles that judge or administer: granting one needs a second sysadmin. */
-    public const SENSITIVE_ROLES = ['dc', 'president', 'sysadmin'];
+    // Roles that judge or administer: granting one needs a second system administrator.
+    public const SENSITIVE_ROLES = ['dc', 'vpaa', 'president', 'sysadmin'];
 
     public function __construct(private readonly PDO $pdo)
     {

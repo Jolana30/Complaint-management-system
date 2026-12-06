@@ -126,23 +126,28 @@
       // One page, two dockets. Which one you see depends only on who is logged in,
       // never on the address: the Committee gets its hearing docket, the President the
       // executive docket. Anyone else is sent to their own dashboard.
-      if (user.role !== 'dc' && user.role !== 'president') {
+      if (user.role !== 'dc' && user.role !== 'president' && user.role !== 'vpaa') {
         const home = { student: 'student_dashboard.html', teacher: 'teacher_dashboard.html', hod: 'admin_dashboard.html',
           gender: 'admin_dashboard.html', sysadmin: 'sysadmin_dashboard.html' }[user.role] || 'login.html';
         window.location.replace(home);
         return;
       }
-      const isExecutive = user.role === 'president';
+      const isExecutive = user.role === 'president' || user.role === 'vpaa';
+      const isVpaa = user.role === 'vpaa';
 
-      if (isExecutive) {
+      if (isVpaa) {
+        document.getElementById('committeeHeaderTitle').textContent = 'Academic Affairs';
+        document.getElementById('committeeHeaderSubtitle').textContent = 'Decide academic appeals, and handle complaints that name a Head of Department.';
+        document.getElementById('docketTitle').textContent = 'Cases for the VPAA';
+      } else if (isExecutive) {
         document.getElementById('committeeHeaderTitle').textContent = 'Office of the President';
-        document.getElementById('committeeHeaderSubtitle').textContent = "Receive the University Council's decisions, issue decrees or send cases back, decide appeals, and handle complaints that name a Head of Department.";
+        document.getElementById('committeeHeaderSubtitle').textContent = "Receive the University Council's decisions, issue decrees or send cases back, and decide disciplinary appeals.";
         document.getElementById('docketTitle').textContent = 'Cases for the President\'s Office';
       }
 
       const all = window.AmboCMS.getComplaintsForUser(window.AmboCMS.getCurrentUser());
       // Complaints that name a department's Head: the VPAA handles them in the Head's place.
-      const vpaaTriage = c => isExecutive && (c.handlerRole || 'hod') === 'president' && c.track !== 'disciplinary'
+      const vpaaTriage = c => isVpaa && (c.handlerRole || 'hod') === 'vpaa' && c.track !== 'disciplinary'
         && ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'remark_panel'].includes(c.status);
       const escalatedCases = all.filter(c =>
         vpaaTriage(c) ||
