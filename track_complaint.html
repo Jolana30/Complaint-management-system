@@ -149,7 +149,11 @@
         const user = window.AmboCMS.getCurrentUser();
         const role = user ? user.role : 'student';
 
-        document.getElementById('trkIdBadge').textContent = t.id;
+        const idBadge = document.getElementById('trkIdBadge');
+        idBadge.textContent = t.id;
+        const oldCopy = idBadge.nextElementSibling;
+        if (oldCopy && oldCopy.classList.contains('copy-ref-btn')) oldCopy.remove();
+        idBadge.insertAdjacentHTML('afterend', window.AmboCMS.copyRefButton(t.id));
         document.getElementById('trkTrackBadge').innerHTML = t.track === 'disciplinary'
           ? '<span class="badge-track badge-track-misconduct">Misconduct Track</span>'
           : '<span class="badge-track badge-track-academic">Academic Track</span>';

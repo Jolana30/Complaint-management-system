@@ -340,7 +340,9 @@
       const displayStatus = window.AmboCMS.getDisplayStatus(complaint.status, userRole);
       const statusLabel = window.AmboCMS.getStatusLabel(complaint.status, userRole);
 
-      document.getElementById('complaintIdBadge').textContent = complaint.id;
+      const idBadge = document.getElementById('complaintIdBadge');
+      idBadge.textContent = complaint.id;
+      idBadge.insertAdjacentHTML('afterend', window.AmboCMS.copyRefButton(complaint.id));
       document.getElementById('headerCategory').textContent = complaint.category || 'Academic Complaint';
       document.getElementById('complaintTitle').textContent = complaint.title;
       const trackBadge = complaint.track === 'disciplinary'

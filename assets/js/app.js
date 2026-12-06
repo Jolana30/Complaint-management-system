@@ -314,6 +314,53 @@
     return upper;
   }
 
+  // A small copy button for a case reference. Markup only: one listener on the page
+  // (below) handles every button, including ones in tables drawn later.
+  const COPY_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>';
+  const COPIED_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>';
+
+  function copyRefButton(ref) {
+    const safe = String(ref || '').replace(/[^A-Za-z0-9-]/g, '');
+    return `<button type="button" class="copy-ref-btn" data-ref="${safe}" title="Copy reference" aria-label="Copy reference ${safe}">${COPY_ICON}</button>`;
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (_) {
+      // Older phones, or a page not served over HTTPS.
+      const area = document.createElement('textarea');
+      area.value = text;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+      area.remove();
+      return ok;
+    }
+  }
+
+  document.addEventListener('click', async (e) => {
+    const btn = e.target.closest && e.target.closest('.copy-ref-btn');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation(); // don't also open the row or card it sits in
+    const ref = btn.dataset.ref || '';
+    if (!ref) return;
+    if (await copyText(ref)) {
+      btn.classList.add('copied');
+      btn.innerHTML = COPIED_ICON;
+      showToast(`Reference ${ref} copied`, 'success', 2000);
+      setTimeout(() => { btn.classList.remove('copied'); btn.innerHTML = COPY_ICON; }, 1600);
+    } else {
+      showToast('Could not copy. Select the reference and copy it yourself.', 'error', 3500);
+    }
+  });
+
   function getComplaintById(id) {
     const list = getComplaints();
     const ref = normalizeReference(id);
@@ -2205,6 +2252,7 @@
     apiRequest,
     trackComplaint,
     normalizeReference,
+    copyRefButton,
     requestTelegramLink,
     saveNotificationPrefs,
     getCurrentUser,
