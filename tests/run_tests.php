@@ -585,12 +585,14 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 // ---- System administrator, role approvals and course roster (5 Dec 2026) ----
 $sysA = ['id' => 'u-sys-a', 'role' => 'sysadmin', 'name' => 'ICT A', 'department' => 'ICT Directorate'];
 assertTrue(!AccessPolicy::canView($sysA, $academic) && !AccessPolicy::canView($sysA, $misconduct), 'A system administrator can never read complaints');
-assertSame('student', AmboCMS\Security\AuthMiddleware::loadProfileById('u-new', ['user_metadata' => ['role' => 'sysadmin']], null)['role'] ?? null,
-    'A role in user-editable token metadata is ignored: no profile means student');
+// A person can edit their own user_metadata in Supabase, so a role claimed there counts
+// for nothing: the role is read from profiles, and a login with no profile gets no access.
+assertSame(null, AmboCMS\Security\AuthMiddleware::loadProfileById('u-new', ['user_metadata' => ['role' => 'sysadmin']], null),
+    'A login with no profile behind it is refused, whatever its token claims');
 
 if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $adb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-    $adb->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT, email TEXT, is_active TEXT DEFAULT \'true\', created_at TEXT)');
+    $adb->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT, email TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, is_active TEXT DEFAULT \'true\', created_at TEXT)');
     $adb->exec('CREATE TABLE role_change_requests (id TEXT PRIMARY KEY, target_uuid TEXT, from_role TEXT, to_role TEXT, reason TEXT, status TEXT, requested_by TEXT, requested_at TEXT, decided_by TEXT, decided_at TEXT)');
     $adb->exec('CREATE TABLE admin_audit_log (id INTEGER PRIMARY KEY, actor_uuid TEXT, actor_role TEXT, action TEXT, target_type TEXT, target_id TEXT, details TEXT, created_at TEXT)');
     $adb->exec('CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT, updated_by TEXT, updated_at TEXT)');
@@ -642,11 +644,28 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     assertSame('teacher', $adb->query("SELECT role FROM profiles WHERE id = 'u-t-2'")->fetch()['role'], 'Stale approval did not grant president');
 
     $expect(fn () => $rm->createAccount($sysA, ['full_name' => 'X', 'institutional_id' => 'P/1', 'email' => 'x@ambou.edu.et', 'role' => 'president', 'department' => 'Office'],
-        new class implements AmboCMS\Admin\AccountProvisioner { public function invite(string $e, array $p): string { return 'never'; } }), 422,
+        new class implements AmboCMS\Auth\AuthDirectory {
+            public function createUser(string $e, string $pw, array $m = []): string { return 'never'; }
+            public function setPassword(string $u, string $pw): void {}
+            public function signIn(string $e, string $pw): ?array { return null; }
+        }), 422,
         'Creating an account cannot skip the approval for a sensitive role');
-    $fakeInvite = new class implements AmboCMS\Admin\AccountProvisioner { public int $calls = 0; public function invite(string $e, array $p): string { $this->calls++; return 'u-new-1'; } };
+    $fakeInvite = new class implements AmboCMS\Auth\AuthDirectory {
+        public int $calls = 0;
+        public string $lastEmail = '';
+        public function createUser(string $e, string $pw, array $m = []): string { $this->calls++; $this->lastEmail = $e; return 'u-new-' . $this->calls; }
+        public function setPassword(string $u, string $pw): void {}
+        public function signIn(string $e, string $pw): ?array { return null; }
+    };
     $new = $rm->createAccount($sysA, ['full_name' => 'Mr. Bekele', 'institutional_id' => 'FAC/7000/12', 'email' => 'bekele@ambou.edu.et', 'role' => 'teacher', 'department' => 'Information Technology'], $fakeInvite);
     assertSame('teacher', $new['role'] ?? null, 'Teacher account created');
+    assertSame(AmboCMS\Auth\SupabaseAuthAdmin::authEmailFor('FAC/7000/12'), $fakeInvite->lastEmail, 'The login address is derived from the staff ID, not typed in');
+    $storedNew = $adb->query("SELECT id, auth_email, auth_user_id FROM profiles WHERE institutional_id = 'FAC/7000/12'")->fetch();
+    assertSame($fakeInvite->lastEmail, $storedNew['auth_email'], 'The profile records which login belongs to it');
+    assertTrue($storedNew['auth_user_id'] !== $storedNew['id'], 'Our person id and the login id are kept apart, so complaints never need repointing');
+    assertTrue(preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', $storedNew['id']) === 1, 'The profile id is a real UUID we minted');
+    $noEmail = $rm->createAccount($sysA, ['full_name' => 'Student With No Mailbox', 'institutional_id' => 'ugr/55555/16', 'role' => 'student', 'department' => 'Information Technology'], $fakeInvite);
+    assertSame('student', $noEmail['role'] ?? null, 'An account can be created with no email at all, because a code is what starts it');
     $expect(fn () => $rm->createAccount($sysA, ['full_name' => 'Dup', 'institutional_id' => 'fac/7000/12', 'email' => 'd@ambou.edu.et', 'role' => 'teacher', 'department' => 'IT'], $fakeInvite), 422, 'Staff IDs are unique (case-insensitive)');
 
     $expect(fn () => $rm->setActive($sysA, 'u-sys-a', false, 'leaving'), 403, 'Nobody deactivates their own account');
@@ -711,6 +730,235 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $anyId = $adb->query('SELECT id FROM course_offerings LIMIT 1')->fetch()['id'];
     $expect(fn () => $roster->removeEntry(['id' => 'u-hod-cs', 'role' => 'hod', 'department' => 'Computer Science'], $anyId), 403, 'A HoD cannot remove another department\'s entry');
     assertTrue(in_array('roster_imported', array_column($adb->query('SELECT action FROM admin_audit_log')->fetchAll(), 'action'), true), 'Imports are logged');
+}
+
+
+// ---------------------------------------------------------------------------
+// Supabase token verification (HS256 and the key-pair algorithms)
+// ---------------------------------------------------------------------------
+putenv('SUPABASE_URL=https://testproject.supabase.co');
+unset($_ENV['SUPABASE_URL']);
+
+$b64u = static fn (string $raw): string => rtrim(strtr(base64_encode($raw), '+/', '-_'), '=');
+$makeJwt = static function (array $header, array $payload, callable $sign) use ($b64u): string {
+    $input = $b64u(json_encode($header, JSON_THROW_ON_ERROR)) . '.' . $b64u(json_encode($payload, JSON_THROW_ON_ERROR));
+    return $input . '.' . $b64u($sign($input));
+};
+// OpenSSL emits ECDSA signatures as DER; a JWT carries r and s laid end to end.
+$derToRaw = static function (string $der): string {
+    $offset = 2 + (ord($der[1]) > 0x80 ? ord($der[1]) & 0x7F : 0);
+    $part = static function (string $der, int &$offset): string {
+        $len = ord($der[$offset + 1]);
+        $value = substr($der, $offset + 2, $len);
+        $offset += 2 + $len;
+        return str_pad(ltrim($value, "\x00"), 32, "\x00", STR_PAD_LEFT);
+    };
+    $r = $part($der, $offset);
+    $s = $part($der, $offset);
+    return $r . $s;
+};
+
+$ecKey = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+$ecDetails = openssl_pkey_get_details($ecKey);
+$jwks = ['keys' => [[
+    'kty' => 'EC', 'crv' => 'P-256', 'kid' => 'key-one', 'alg' => 'ES256', 'use' => 'sig',
+    'x' => $b64u($ecDetails['ec']['x']), 'y' => $b64u($ecDetails['ec']['y']),
+]]];
+$jwksClient = new MockHttpClient(static fn (): array => ['status' => 200, 'body' => json_encode($jwks), 'error' => null]);
+
+$goodClaims = ['sub' => '00000000-0000-4000-8000-000000000001', 'iss' => 'https://testproject.supabase.co/auth/v1', 'aud' => 'authenticated', 'exp' => time() + 3600];
+$signEc = static function (string $input) use ($ecKey, $derToRaw): string {
+    openssl_sign($input, $der, $ecKey, OPENSSL_ALGO_SHA256);
+    return $derToRaw($der);
+};
+
+AmboCMS\Security\Jwt::resetCache();
+$esToken = $makeJwt(['alg' => 'ES256', 'typ' => 'JWT', 'kid' => 'key-one'], $goodClaims, $signEc);
+$verified = AmboCMS\Security\Jwt::verify($esToken, $jwksClient);
+assertSame('00000000-0000-4000-8000-000000000001', $verified['sub'] ?? null, 'ES256 token signed by the published key is accepted');
+
+// Tampering with the payload must break the signature.
+[$h, $p, $s] = explode('.', $esToken);
+$forgedPayload = $b64u(json_encode(['sub' => 'attacker', 'iss' => 'https://testproject.supabase.co/auth/v1', 'aud' => 'authenticated', 'exp' => time() + 3600], JSON_THROW_ON_ERROR));
+AmboCMS\Security\Jwt::resetCache();
+assertSame(null, AmboCMS\Security\Jwt::verify("{$h}.{$forgedPayload}.{$s}", $jwksClient), 'A swapped payload is refused');
+
+// A token from a different key pair, same shape, must not pass.
+$otherKey = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+$strangerToken = $makeJwt(['alg' => 'ES256', 'typ' => 'JWT', 'kid' => 'key-one'], $goodClaims, static function (string $input) use ($otherKey, $derToRaw): string {
+    openssl_sign($input, $der, $otherKey, OPENSSL_ALGO_SHA256);
+    return $derToRaw($der);
+});
+AmboCMS\Security\Jwt::resetCache();
+assertSame(null, AmboCMS\Security\Jwt::verify($strangerToken, $jwksClient), 'A token signed by another key pair is refused');
+
+// Expiry, algorithm downgrade and the unsigned "none" trick.
+AmboCMS\Security\Jwt::resetCache();
+$expired = $makeJwt(['alg' => 'ES256', 'typ' => 'JWT', 'kid' => 'key-one'], ['sub' => 'u', 'aud' => 'authenticated', 'exp' => time() - 3600], $signEc);
+assertSame(null, AmboCMS\Security\Jwt::verify($expired, $jwksClient), 'An expired token is refused');
+AmboCMS\Security\Jwt::resetCache();
+$noExpiry = $makeJwt(['alg' => 'ES256', 'typ' => 'JWT', 'kid' => 'key-one'], ['sub' => 'u', 'aud' => 'authenticated'], $signEc);
+assertSame(null, AmboCMS\Security\Jwt::verify($noExpiry, $jwksClient), 'A token with no expiry is refused');
+AmboCMS\Security\Jwt::resetCache();
+$unsigned = $b64u(json_encode(['alg' => 'none', 'typ' => 'JWT'], JSON_THROW_ON_ERROR)) . '.' . $b64u(json_encode($goodClaims, JSON_THROW_ON_ERROR)) . '.';
+assertSame(null, AmboCMS\Security\Jwt::verify($unsigned, $jwksClient), 'alg "none" is refused');
+AmboCMS\Security\Jwt::resetCache();
+$wrongIssuer = $makeJwt(['alg' => 'ES256', 'typ' => 'JWT', 'kid' => 'key-one'], ['sub' => 'u', 'iss' => 'https://someone-else.supabase.co/auth/v1', 'aud' => 'authenticated', 'exp' => time() + 3600], $signEc);
+assertSame(null, AmboCMS\Security\Jwt::verify($wrongIssuer, $jwksClient), 'A token issued by another project is refused');
+
+// The shared-secret projects still work.
+putenv('SUPABASE_JWT_SECRET=a-very-long-test-signing-secret-value');
+unset($_ENV['SUPABASE_JWT_SECRET']);
+$hsToken = $makeJwt(['alg' => 'HS256', 'typ' => 'JWT'], $goodClaims, static fn (string $input): string => hash_hmac('sha256', $input, 'a-very-long-test-signing-secret-value', true));
+assertSame('00000000-0000-4000-8000-000000000001', (AmboCMS\Security\Jwt::verify($hsToken) ?? [])['sub'] ?? null, 'HS256 token signed with the shared secret is accepted');
+$hsForged = $makeJwt(['alg' => 'HS256', 'typ' => 'JWT'], $goodClaims, static fn (string $input): string => hash_hmac('sha256', $input, 'not-the-secret', true));
+assertSame(null, AmboCMS\Security\Jwt::verify($hsForged), 'HS256 token signed with the wrong secret is refused');
+putenv('SUPABASE_JWT_SECRET=');
+
+// A JWKS the project has rotated: the old cached copy must not lock out a new key.
+AmboCMS\Security\Jwt::resetCache();
+$rotatedKey = openssl_pkey_new(['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+$rotatedDetails = openssl_pkey_get_details($rotatedKey);
+$serveCount = 0;
+$rotatingClient = new MockHttpClient(static function () use (&$serveCount, $jwks, $rotatedDetails, $b64u): array {
+    $serveCount++;
+    $body = $serveCount === 1 ? $jwks : ['keys' => [[
+        'kty' => 'EC', 'crv' => 'P-256', 'kid' => 'key-two', 'alg' => 'ES256',
+        'x' => $b64u($rotatedDetails['ec']['x']), 'y' => $b64u($rotatedDetails['ec']['y']),
+    ]]];
+    return ['status' => 200, 'body' => json_encode($body), 'error' => null];
+});
+$rotatedToken = $makeJwt(['alg' => 'ES256', 'typ' => 'JWT', 'kid' => 'key-two'], $goodClaims, static function (string $input) use ($rotatedKey, $derToRaw): string {
+    openssl_sign($input, $der, $rotatedKey, OPENSSL_ALGO_SHA256);
+    return $derToRaw($der);
+});
+assertTrue((AmboCMS\Security\Jwt::verify($rotatedToken, $rotatingClient) ?? [])['sub'] === $goodClaims['sub'], 'An unknown key id triggers one refetch, so a rotated key works');
+AmboCMS\Security\Jwt::resetCache();
+putenv('SUPABASE_URL=');
+
+
+// ---------------------------------------------------------------------------
+// First login: activation codes, throttling, and what each failure reveals
+// ---------------------------------------------------------------------------
+if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+    $adb2 = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $adb2->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT,
+        phone_e164 TEXT, telegram_chat_id TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, is_active INTEGER DEFAULT 1)');
+    $adb2->exec('CREATE TABLE activation_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id TEXT, code_hash TEXT, issued_by TEXT,
+        issued_at TEXT, expires_at TEXT, used_at TEXT, attempts INTEGER DEFAULT 0, delivered_to TEXT)');
+    $adb2->exec('CREATE TABLE auth_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, identifier TEXT, kind TEXT, succeeded INTEGER, attempted_at TEXT)');
+    $adb2->exec('CREATE TABLE admin_audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_uuid TEXT, actor_role TEXT, action TEXT,
+        target_type TEXT, target_id TEXT, details TEXT, created_at TEXT)');
+
+    // A stand-in for Supabase Auth: remembers passwords instead of calling out.
+    $fakeAuth = new class implements AmboCMS\Auth\AuthDirectory {
+        /** @var array<string, string> user id => login address */
+        public array $emailById = [];
+        /** @var array<string, string> user id => password */
+        public array $byId = [];
+        public function createUser(string $email, string $password, array $metadata = []): string
+        {
+            $id = 'auth-' . count($this->emailById);
+            $this->emailById[$id] = $email;
+            $this->byId[$id] = $password;
+            return $id;
+        }
+        public function setPassword(string $userId, string $password): void
+        {
+            $this->byId[$userId] = $password;
+        }
+        public function signIn(string $email, string $password): ?array
+        {
+            $userId = array_search($email, $this->emailById, true);
+            if ($userId === false || ($this->byId[$userId] ?? null) !== $password) {
+                return null;
+            }
+            return ['access_token' => 'token-for-' . $userId, 'refresh_token' => 'r', 'expires_at' => time() + 3600, 'user_id' => $userId];
+        }
+    };
+
+    // A profile and its login are created together, and share one id.
+    $addPerson = static function (PDO $db, object $auth, string $id, string $sid, string $role, string $dept, string $phone = '+251911223344'): void {
+        $email = AmboCMS\Auth\SupabaseAuthAdmin::authEmailFor($sid);
+        // The login has an id of its own; the profile records which login belongs to it.
+        $loginId = 'login-' . $id;
+        $auth->emailById[$loginId] = $email;
+        $db->prepare('INSERT INTO profiles (id, full_name, institutional_id, role, department, phone_e164, auth_email, auth_user_id)
+                      VALUES (:id, :n, :sid, :r, :d, :p, :ae, :au)')
+           ->execute(['id' => $id, 'n' => 'Person ' . $id, 'sid' => $sid, 'r' => $role, 'd' => $dept, 'p' => $phone, 'ae' => $email, 'au' => $loginId]);
+    };
+    $addPerson($adb2, $fakeAuth, 'p-stu', 'ugr/12345/16', 'student', 'Information Technology');
+    $addPerson($adb2, $fakeAuth, 'p-tch', 'FAC/4891/08', 'teacher', 'Information Technology');
+    $addPerson($adb2, $fakeAuth, 'p-pres', 'EXEC/0001/01', 'president', 'Office of the President');
+    $addPerson($adb2, $fakeAuth, 'p-cs-stu', 'ugr/77777/16', 'student', 'Computer Science');
+
+    $activation = new AmboCMS\Auth\AccountActivation($adb2, $fakeAuth);
+    $sysadmin = ['id' => 'p-sys', 'role' => 'sysadmin', 'department' => 'ICT Directorate'];
+    $hodIt = ['id' => 'p-hod', 'role' => 'hod', 'department' => 'Information Technology'];
+
+    // Who may start whose account
+    $expect(fn () => $activation->issueCode($hodIt, 'p-cs-stu', 'sms'), 403, 'A HoD cannot start an account in another department');
+    $expect(fn () => $activation->issueCode($hodIt, 'p-pres', 'sms'), 403, 'A HoD cannot issue a code for the President');
+    $expect(fn () => $activation->issueCode($sysadmin, 'p-pres', 'screen'), 422, 'A code for a judging role never goes to the issuer\'s screen');
+    $expect(fn () => $activation->issueCode($sysadmin, 'nobody', 'sms'), 404, 'Unknown account');
+
+    $issued = $activation->issueCode($hodIt, 'p-stu', 'sms');
+    assertTrue(preg_match('/^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/', $issued['code']) === 1, 'The code is ten readable characters in two groups');
+    assertSame('+2519******44', $issued['delivered_to'], 'The audit trail keeps only a masked destination');
+    $stored = $adb2->query('SELECT code_hash FROM activation_codes WHERE used_at IS NULL')->fetch();
+    assertTrue($stored['code_hash'] !== $issued['code'], 'Only the hash of the code is stored');
+    assertTrue(in_array('activation_code_issued', array_column($adb2->query('SELECT action FROM admin_audit_log')->fetchAll(), 'action'), true), 'Issuing a code is logged');
+
+    // Redeeming it
+    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'short'), 422, 'A short password is refused');
+    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'ugr1234516'), 422, 'A password that is just the ID is refused');
+    $expect(fn () => $activation->activate('ugr/12345/16', 'AAAAA-BBBBB', 'a-good-long-password'), 401, 'A wrong code is refused');
+    $expect(fn () => $activation->activate('ugr/99999/16', $issued['code'], 'a-good-long-password'), 401, 'An unknown ID gets the same answer as a wrong code');
+
+    $done = $activation->activate('ugr/12345/16', strtolower(str_replace('-', ' ', $issued['code'])), 'a-good-long-password');
+    assertSame('student', $done['user']['role'], 'Activation signs the person in with their real role');
+    assertTrue(!isset($done['user']['auth_email']), 'The internal login address is never sent to the browser');
+    assertTrue($fakeAuth->byId['login-p-stu'] === 'a-good-long-password', 'The chosen password is set on the login, not stored here');
+    assertSame(0, (int) $adb2->query("SELECT COUNT(*) AS n FROM activation_codes WHERE profile_id = 'p-stu' AND used_at IS NULL")->fetch()['n'], 'The code is spent');
+    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'another-long-password'), 401, 'The same code cannot be used twice');
+
+    // Signing in afterwards
+    $signedIn = $activation->login('UGR/12345/16', 'a-good-long-password');
+    assertSame('token-for-login-p-stu', $signedIn['session']['access_token'], 'The ID is matched whatever its case');
+    $expect(fn () => $activation->login('ugr/12345/16', 'wrong-password-here'), 401, 'A wrong password is refused');
+    $expect(fn () => $activation->login('FAC/4891/08', 'a-good-long-password'), 409, 'An account nobody has activated yet says so, rather than failing silently');
+
+    // A new code retires the old one
+    $first = $activation->issueCode($sysadmin, 'p-tch', 'screen');
+    $second = $activation->issueCode($sysadmin, 'p-tch', 'screen');
+    assertSame(1, (int) $adb2->query("SELECT COUNT(*) AS n FROM activation_codes WHERE profile_id = 'p-tch' AND used_at IS NULL")->fetch()['n'], 'Only one code is ever live for a person');
+    $expect(fn () => $activation->activate('FAC/4891/08', $first['code'], 'a-good-long-password'), 401, 'Issuing a new code kills the previous one');
+
+    // Guessing at a code burns it; guessing at an account pauses it
+    $adb2->exec("DELETE FROM auth_attempts");
+    $target = $activation->issueCode($sysadmin, 'p-tch', 'screen');
+    for ($i = 0; $i < 5; $i++) {
+        try { $activation->activate('FAC/4891/08', 'ZZZZZ-ZZZZ' . $i, 'a-good-long-password'); } catch (DomainException $e) { /* expected */ }
+    }
+    $expect(fn () => $activation->activate('FAC/4891/08', $target['code'], 'a-good-long-password'), 401, 'After five wrong guesses even the right code is dead');
+
+    $adb2->exec("DELETE FROM auth_attempts");
+    for ($i = 0; $i < 8; $i++) {
+        try { $activation->login('ugr/12345/16', 'wrong-password-' . $i); } catch (DomainException $e) { /* expected */ }
+    }
+    $expect(fn () => $activation->login('ugr/12345/16', 'a-good-long-password'), 429, 'Repeated failures pause the account, even for the right password');
+
+    // The login address is derived, stable, and does not collide on punctuation alone
+    assertSame(
+        AmboCMS\Auth\SupabaseAuthAdmin::authEmailFor('ugr/12345/16'),
+        AmboCMS\Auth\SupabaseAuthAdmin::authEmailFor('UGR/12345/16 '),
+        'The same ID always maps to the same login address'
+    );
+    assertTrue(
+        AmboCMS\Auth\SupabaseAuthAdmin::authEmailFor('ugr/12345/16') !== AmboCMS\Auth\SupabaseAuthAdmin::authEmailFor('ugr-12345-16'),
+        'Two IDs differing only in punctuation get different login addresses'
+    );
+    assertTrue(str_ends_with(AmboCMS\Auth\SupabaseAuthAdmin::authEmailFor('ugr/12345/16'), '.invalid'), 'Login addresses sit in reserved space, so no mail can ever go there');
 }
 
 echo "ALL_PHP_TESTS_PASSED\n";

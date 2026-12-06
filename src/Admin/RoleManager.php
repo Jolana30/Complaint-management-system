@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace AmboCMS\Admin;
 
+use AmboCMS\Auth\AuthDirectory;
+use AmboCMS\Auth\SupabaseAuthAdmin;
 use AmboCMS\Security\AuthMiddleware;
 use DomainException;
 use PDO;
@@ -44,10 +46,10 @@ final class RoleManager
      * separately, so creating an account can never skip the second approval.
      *
      * @param array<string, mixed> $actor
-     * @param array<string, mixed> $input full_name, institutional_id, email, role, department
+     * @param array<string, mixed> $input full_name, institutional_id, role, department, optional email
      * @return array<string, mixed>
      */
-    public function createAccount(array $actor, array $input, AccountProvisioner $provisioner): array
+    public function createAccount(array $actor, array $input, AuthDirectory $directory): array
     {
         self::requireSysadmin($actor);
         $name = trim((string) ($input['full_name'] ?? ''));
@@ -62,8 +64,10 @@ final class RoleManager
         if ($staffId === '' || mb_strlen($staffId) > 40) {
             throw new DomainException('Enter the staff or student ID.', 422);
         }
-        if (filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            throw new DomainException('Enter a valid email address. The invitation is sent there.', 422);
+        // Email is optional: students here rarely read their university mailbox, so the
+        // person is started with an activation code sent to their phone or Telegram instead.
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new DomainException('That email address does not look right. You can also leave it blank.', 422);
         }
         if (!in_array($role, AuthMiddleware::VALID_ROLES, true)) {
             throw new DomainException('Choose a valid role.', 422);
@@ -80,15 +84,30 @@ final class RoleManager
             throw new DomainException('An account with this ID already exists.', 422);
         }
 
-        $id = $provisioner->invite($email, ['full_name' => $name, 'institutional_id' => $staffId, 'department' => $department]);
+        // The login is created first and the profile takes its id, because everything in
+        // the system identifies a person by that one id. The password set here is random and
+        // thrown away: the person never uses it, and replaces it when they redeem their code.
+        $authEmail = SupabaseAuthAdmin::authEmailFor($staffId);
+        $authUserId = $directory->createUser($authEmail, bin2hex(random_bytes(24)), ['full_name' => $name]);
+        $id = self::newUuid();
 
         $this->pdo->beginTransaction();
         try {
             $stmt = $this->pdo->prepare(
-                'INSERT INTO profiles (id, full_name, institutional_id, role, department, email, is_active)
-                 VALUES (:id, :name, :sid, :role, :dept, :email, :active)'
+                'INSERT INTO profiles (id, full_name, institutional_id, role, department, email, auth_email, auth_user_id, is_active)
+                 VALUES (:id, :name, :sid, :role, :dept, :email, :auth_email, :auth_user_id, :active)'
             );
-            $stmt->execute(['id' => $id, 'name' => $name, 'sid' => $staffId, 'role' => $role, 'dept' => $department, 'email' => $email, 'active' => 'true']);
+            $stmt->execute([
+                'id' => $id,
+                'auth_user_id' => $authUserId,
+                'name' => $name,
+                'sid' => $staffId,
+                'role' => $role,
+                'dept' => $department,
+                'email' => $email !== '' ? $email : null,
+                'auth_email' => $authEmail,
+                'active' => 'true',
+            ]);
             AdminLog::append($this->pdo, $actor, 'account_created', 'profile', $id, ['role' => $role, 'institutional_id' => $staffId, 'department' => $department]);
             $this->pdo->commit();
         } catch (\Throwable $e) {
@@ -275,6 +294,15 @@ final class RoleManager
             $this->pdo->rollBack();
             throw $e;
         }
+    }
+
+    /** profiles.id is ours; the login's id is recorded separately (migration 011). */
+    private static function newUuid(): string
+    {
+        $bytes = random_bytes(16);
+        $bytes[6] = chr((ord($bytes[6]) & 0x0f) | 0x40);
+        $bytes[8] = chr((ord($bytes[8]) & 0x3f) | 0x80);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
     }
 
     private function assertNotLastSysadmin(string $targetId): void
