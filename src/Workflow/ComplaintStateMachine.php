@@ -296,6 +296,20 @@ final class ComplaintStateMachine
         return preg_match('/^AMB-[0-9A-HJKMNP-TV-Z]{4}-[0-9A-HJKMNP-TV-Z]{4}$/', $ref) === 1;
     }
 
+    /**
+     * Does this action close the case with a decision the student is entitled to read?
+     *
+     * Read straight off the transition table, so an action added later is counted
+     * without anyone having to remember this list. Students are emailed only for
+     * these (decided 6 Dec 2026); every other step reaches them on Telegram and in
+     * the portal, which keeps the mailbox for the things that actually need it.
+     */
+    public static function isDecisionAction(string $action): bool
+    {
+        $to = self::TRANSITIONS[$action]['to'] ?? null;
+        return $to === 'resolved' || $to === 'declined';
+    }
+
     public static function computeSlaDueAt(string $track, string $status): ?string
     {
         if (in_array($status, ['resolved', 'declined', 'withdrawn'], true)) {

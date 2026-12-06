@@ -1017,4 +1017,52 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     assertSame('overturned', $decided['status'] ?? null, 'A President with no part in the warnings decides the appeal');
 }
 
+// ---------------------------------------------------------------------------
+// Email reaches a student for decisions only; Telegram still carries every step
+// ---------------------------------------------------------------------------
+$sm = AmboCMS\Workflow\ComplaintStateMachine::class;
+
+foreach (['endorse_grade', 'decline_complaint', 'mark_false_complaint', 'promulgate_decree', 'vpaa_determination'] as $decision) {
+    assertTrue($sm::isDecisionAction($decision), "{$decision} closes the case, so the student is emailed");
+}
+foreach (['assign_teacher', 'teacher_respond', 'request_revision', 'refer_to_dc', 'schedule_hearing',
+          'submit_dc_recommendation', 'record_council_resolution', 'remand_dc', 'escalate_vpaa',
+          'convene_remark_panel', 'return_to_hod', 'file_appeal', 'withdraw'] as $step) {
+    assertTrue(!$sm::isDecisionAction($step), "{$step} is a step, not a decision, so it sends no email");
+}
+assertTrue(!$sm::isDecisionAction('no_such_action'), 'An unknown action never counts as a decision');
+
+// Every action that lands on resolved or declined must be covered, so that an
+// action added later cannot silently stop emailing the student their decision.
+$table = (new ReflectionClass($sm))->getConstant('TRANSITIONS');
+foreach ($table as $action => $spec) {
+    $closes = in_array($spec['to'] ?? '', ['resolved', 'declined'], true);
+    assertSame($closes, $sm::isDecisionAction($action), "isDecisionAction agrees with the transition table for {$action}");
+}
+
+// The notifier must honour sendEmail: false even when the recipient has email on.
+$spy = new class implements AmboCMS\Http\HttpClientInterface {
+    /** @var array<int, string> */
+    public array $urls = [];
+
+    public function request(string $method, string $url, array $headers = [], ?string $body = null, int $timeout = 10): array
+    {
+        $this->urls[] = $url;
+        return ['status' => 201, 'body' => '{"messageId":"spy-1"}', 'error' => null];
+    }
+};
+putenv('BREVO_API_KEY=test-key-not-a-secret');
+$recipient = ['id' => 'u-stu-9', 'role' => 'student', 'full_name' => 'Test Student',
+    'email' => 'student@example.com', 'notify_email' => true];
+$case = ['id' => 'AMB-7K3Q-X9PD', 'track' => 'academic', 'course' => 'Maths 101', 'status' => 'pending'];
+
+$dispatcher = new AmboCMS\Notifications\NotificationDispatcher(null, $spy);
+$dispatcher->notifyProfile($recipient, $case, 'Assign Teacher', sendSms: false, sendEmail: false);
+assertSame([], $spy->urls, 'A step sends no email to the student even with email switched on');
+
+$dispatcher->notifyProfile($recipient, $case, 'Endorse Grade', sendSms: false, sendEmail: true);
+assertSame(1, count($spy->urls), 'A decision does send the student one email');
+assertTrue(str_contains($spy->urls[0] ?? '', 'api.brevo.com'), 'Email goes out through Brevo');
+putenv('BREVO_API_KEY');
+
 echo "ALL_PHP_TESTS_PASSED\n";

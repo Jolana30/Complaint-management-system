@@ -7,6 +7,7 @@ namespace AmboCMS\Notifications;
 use AmboCMS\Security\AccessPolicy;
 use AmboCMS\Config\Env;
 use AmboCMS\Http\HttpClientInterface;
+use AmboCMS\Workflow\ComplaintStateMachine;
 use PDO;
 
 /**
@@ -133,7 +134,10 @@ final class NotificationDispatcher
 
         $student = $this->findProfile((string) ($complaint['student_uuid'] ?? ''), 'student');
         if ($student !== null) {
-            $events[] = $this->notifyProfile($student, $complaint, 'Complaint Submitted', sendSms: $track === 'disciplinary');
+            // The student has the reference code in front of them on the page that
+            // files the complaint, so the submission receipt goes to Telegram, not
+            // the mailbox they rarely open.
+            $events[] = $this->notifyProfile($student, $complaint, 'Complaint Submitted', sendSms: $track === 'disciplinary', sendEmail: false);
         }
 
         // Disciplinary complaints go straight to Disciplinary Committee (decided 2 Dec 2026).
@@ -160,7 +164,15 @@ final class NotificationDispatcher
         $student = $this->findProfile((string) ($complaint['student_uuid'] ?? ''), 'student');
         if ($student !== null && $actor['role'] !== 'student') {
             $urgentSms = in_array($action, ['endorse_grade', 'promulgate_decree', 'issue_protective_order', 'vpaa_determination'], true);
-            $results[] = $this->notifyProfile($student, $complaint, $label, sendSms: $urgentSms);
+            // A decision starts the 7-day appeal window, so it is the one thing the
+            // student must have in writing. Intermediate steps stay on Telegram.
+            $results[] = $this->notifyProfile(
+                $student,
+                $complaint,
+                $label,
+                sendSms: $urgentSms,
+                sendEmail: ComplaintStateMachine::isDecisionAction($action)
+            );
         }
 
         // Never tell a teacher about a disciplinary case: the notification alone would tip off the accused.
@@ -259,11 +271,11 @@ final class NotificationDispatcher
      * @param array<string, mixed> $complaint
      * @return array<string, mixed>
      */
-    public function notifyProfile(array $profile, array $complaint, string $eventLabel, bool $sendSms = false): array
+    public function notifyProfile(array $profile, array $complaint, string $eventLabel, bool $sendSms = false, bool $sendEmail = true): array
     {
         $role = (string) ($profile['role'] ?? 'student');
         $content = self::buildSafeContent($complaint, $role, $eventLabel);
-        return $this->notifyWithContent($profile, (string) $complaint['id'], $eventLabel, $content, $sendSms);
+        return $this->notifyWithContent($profile, (string) $complaint['id'], $eventLabel, $content, $sendSms, $sendEmail);
     }
 
     /**
@@ -273,7 +285,7 @@ final class NotificationDispatcher
      * @param array{subject: string, telegram_html: string, email_html: string, sms_text: string, track_button?: bool} $content
      * @return array<string, mixed>
      */
-    public function notifyWithContent(array $profile, string $complaintId, string $eventLabel, array $content, bool $sendSms = false): array
+    public function notifyWithContent(array $profile, string $complaintId, string $eventLabel, array $content, bool $sendSms = false, bool $sendEmail = true): array
     {
         $role = (string) ($profile['role'] ?? 'student');
         $appUrl = rtrim(Env::get('APP_URL', 'https://ambo-cms.vercel.app'), '/');
@@ -292,7 +304,7 @@ final class NotificationDispatcher
             $summary['channels']['telegram'] = $res['status'];
         }
 
-        if (!empty($profile['notify_email']) && !empty($profile['email'])) {
+        if ($sendEmail && !empty($profile['notify_email']) && !empty($profile['email'])) {
             $res = $this->email->send((string) $profile['email'], (string) ($profile['full_name'] ?? 'User'), $content['subject'], $content['email_html']);
             $this->logOutbox($complaintId, (string) $profile['id'], 'email', $eventLabel, self::maskEmail((string) $profile['email']), ['subject' => $content['subject']], $res);
             $summary['channels']['email'] = $res['status'];

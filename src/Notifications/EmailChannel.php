@@ -72,26 +72,32 @@ final class EmailChannel
         $safeHeading = htmlspecialchars($heading, ENT_QUOTES, 'UTF-8');
         $safeId = htmlspecialchars($caseId, ENT_QUOTES, 'UTF-8');
         // No button when the recipient cannot open the case (e.g. a teacher told a disciplinary outcome).
-        $cta = $ctaUrl === null ? '' : '<p style="margin:24px 0 8px;">
-        <a href="' . htmlspecialchars($ctaUrl, ENT_QUOTES, 'UTF-8') . '" style="display:inline-block;background:#1e3a8a;color:#ffffff;text-decoration:none;padding:10px 18px;border-radius:6px;font-weight:bold;">Open Live Case Tracker</a>
+        $cta = $ctaUrl === null ? '' : '<p style="margin:24px 0 4px;">
+        <a href="' . htmlspecialchars($ctaUrl, ENT_QUOTES, 'UTF-8') . '" style="display:inline-block;background:#0B427A;color:#FFFFFF;text-decoration:none;padding:12px 20px;border-radius:4px;font-weight:600;font-size:15px;">Track this case</a>
       </p>';
 
+        // Mail clients won't load webfonts, so this uses the fallback chains from
+        // DESIGN.md: Georgia for the institutional serif, a system sans for the body.
+        // Colours are the Ambo tokens, not a second palette. Gold is left out on
+        // purpose: by the gold rule it would read as "an authority signed this",
+        // and this same shell carries routine notices too.
         return <<<HTML
 <!DOCTYPE html>
-<html>
-<body style="font-family:Arial,sans-serif;background:#f1f5f9;padding:24px;color:#0f172a;">
-  <div style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:10px;border:1px solid #cbd5e1;overflow:hidden;">
-    <div style="background:#1e3a8a;color:#ffffff;padding:18px 24px;">
-      <div style="font-size:12px;letter-spacing:1px;text-transform:uppercase;opacity:0.85;">Ambo University CMS</div>
-      <h2 style="margin:6px 0 0;font-size:18px;">{$safeHeading}</h2>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{$safeHeading}</title></head>
+<body style="margin:0;padding:24px 12px;background:#FAF8F3;color:#1A1F2B;-webkit-font-smoothing:antialiased;">
+  <div style="max-width:600px;margin:0 auto;background:#FFFFFF;border:1px solid #E4DED1;border-radius:6px;overflow:hidden;">
+    <div style="background:#0B427A;color:#FFFFFF;padding:20px 24px;">
+      <div style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#C8D8E8;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;">Ambo University</div>
+      <h1 style="margin:8px 0 0;font-size:20px;line-height:1.3;font-weight:600;font-family:Georgia,'Times New Roman',serif;">{$safeHeading}</h1>
     </div>
-    <div style="padding:24px;line-height:1.6;font-size:14px;">
-      <p style="margin-top:0;">Reference ID: <strong style="color:#1e3a8a;">{$safeId}</strong></p>
+    <div style="padding:24px;line-height:1.6;font-size:15px;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;">
+      <p style="margin:0 0 16px;font-size:13px;color:#5C6270;">Case reference<br><strong style="font-size:17px;color:#0B427A;letter-spacing:0.5px;">{$safeId}</strong></p>
       {$bodyHtml}
       {$cta}
     </div>
-    <div style="background:#f8fafc;padding:14px 24px;font-size:12px;color:#64748b;border-top:1px solid #e2e8f0;">
-      Ambo University Academic Quality &amp; Statutory Grievance Portal. Do not reply directly to automated notices.
+    <div style="background:#E9EFF6;padding:16px 24px;font-size:12px;line-height:1.5;color:#5C6270;border-top:1px solid #E4DED1;font-family:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;">
+      Complaint Management System, Ambo University. This notice is automatic &mdash; replies to it are not read. Sign in to the portal to respond to the case.
     </div>
   </div>
 </body>
