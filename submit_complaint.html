@@ -743,7 +743,7 @@
       }
 
       const form = document.getElementById('complaintForm');
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
         const studentName = nameInput.value.trim();
@@ -835,7 +835,8 @@
             attachmentName
           };
 
-          const created = window.AmboCMS.addComplaint(newComplaint);
+          const res = await window.AmboCMS.submitComplaint(newComplaint);
+          const created = res.complaint;
 
           const badgeEl = document.querySelector('.page-header .header-badge');
           if (badgeEl) badgeEl.textContent = 'Submission Confirmed';

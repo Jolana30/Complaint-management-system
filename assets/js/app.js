@@ -11,7 +11,7 @@
   };
 
   // Bump when the demo records change shape, so browsers drop their old copy.
-  const DATA_VERSION = '2026-12-06-dc-warnings';
+  const DATA_VERSION = '2026-12-07-random-ref-sample';
 
   // Teachers per course. A course can have more than one teacher, so the student
   // names the teacher concerned when filing and the HoD checks the name in triage.
@@ -264,6 +264,31 @@
       timeline: [
         { time: '2026-12-04 10:05', title: 'Submitted', text: 'Complaint filed under Academic Track. Teacher named by the student: Dr. Gemechu.' },
         { time: '2026-12-04 10:06', title: 'Sent to the VPAA', text: "The teacher named is this department's Head, so the VPAA handles the complaint in the Head's place." }
+      ]
+    },
+    {
+      id: 'AMB-7K3Q-X9PD',
+      studentName: 'Seladin Bergecho',
+      studentId: 'ugr/14298/16',
+      department: 'Information Technology',
+      course: 'IP',
+      category: 'Assessment & Grading',
+      track: 'academic',
+      isIdentitySealed: false,
+      severity: 'normal',
+      urgency: 'medium',
+      title: 'Midterm Question 3 Marking Review',
+      message: 'My written solution for Question 3 matches the rubric steps shown in class, but 0 points were recorded on the midterm sheet.',
+      status: 'assigned',
+      assignedTeacher: 'Mr. Eyuel',
+      handlerRole: 'hod',
+      adminRemark: 'Assigned to Mr. Eyuel for script re-check and response within 72 hours.',
+      teacherReply: null,
+      declineReason: null,
+      submittedDate: '2026-12-06',
+      timeline: [
+        { time: '2026-12-06 09:15', title: 'Complaint Submitted', text: 'Complaint registered under Academic Track. Teacher named by the student: Mr. Eyuel.' },
+        { time: '2026-12-06 11:40', title: 'Assigned to Instructor', text: 'Dr. Gemechu assigned the complaint to Mr. Eyuel for review.' }
       ]
     }
   ];
@@ -780,8 +805,12 @@
 
   function addComplaint(data) {
     const list = getComplaints();
-    let newId = newReference();
-    while (list.some(c => c.id === newId)) newId = newReference();
+    let newId = data.id ? normalizeReference(data.id) : newReference();
+    if (!data.id) {
+      while (list.some(c => c.id === newId)) newId = newReference();
+    } else if (list.some(c => c.id === newId)) {
+      return list.find(c => c.id === newId);
+    }
     const now = new Date();
     const dateStr = now.toISOString().split('T')[0];
     const timeStr = now.toISOString().replace('T', ' ').substring(0, 16);
@@ -1714,11 +1743,7 @@
         </div>
         <div class="popover-notif-box">
           <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">
-            Alerts by Telegram, email and SMS
-          </div>
-          <div style="display:flex;gap:6px;align-items:center;">
-            <input type="tel" id="popoverPhoneInput" placeholder="+2519XXXXXXXX" value="${active.phone_e164 || ''}" style="flex:1;padding:6px 8px;font-size:0.8rem;border-radius:6px;border:1px solid var(--border-color);">
-            <button type="button" id="popoverSavePhoneBtn" class="btn btn-secondary btn-sm" style="padding:6px 10px;font-size:0.76rem;">Save</button>
+            Alerts by Telegram and email
           </div>
           <button type="button" id="popoverConnectTgBtn" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;font-size:0.8rem;">
             Connect Telegram
@@ -1732,19 +1757,6 @@
       closeBtn.onclick = (e) => {
         e.stopPropagation();
         closePopover();
-      };
-    }
-
-    const savePhoneBtn = document.getElementById('popoverSavePhoneBtn');
-    if (savePhoneBtn) {
-      savePhoneBtn.onclick = async (e) => {
-        e.stopPropagation();
-        const phoneInput = document.getElementById('popoverPhoneInput');
-        const phone = phoneInput ? phoneInput.value.trim() : '';
-        const updatedUser = { ...active, phone_e164: phone };
-        setCurrentUser(updatedUser);
-        const res = await saveNotificationPrefs({ phone_e164: phone, notify_email: true, notify_sms: true, notify_telegram: true });
-        showToast(res.ok ? 'Notification phone saved to Supabase.' : 'Phone saved locally (connect Supabase to enable live SMS).', res.ok ? 'success' : 'info');
       };
     }
 
@@ -2282,6 +2294,39 @@
     }
   }
 
+  async function submitComplaint(data) {
+    const payload = {
+      department: data.department,
+      course: data.course,
+      category: data.category,
+      track: data.track,
+      is_identity_sealed: !!data.isIdentitySealed,
+      is_gender_related: !!data.isGenderRelated,
+      severity: data.severity,
+      urgency: data.urgency,
+      title: data.title,
+      message: data.message,
+      teacher_name: data.teacherName || null,
+      incident_date: data.incidentDate || null,
+      attachment_name: data.attachmentName || null,
+      student_id: data.studentId || null
+    };
+    const apiRes = await apiRequest('api/complaints/create.php', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    if (apiRes.ok && apiRes.complaint && apiRes.complaint.id) {
+      const serverRecord = apiRes.complaint;
+      const synced = addComplaint({
+        ...data,
+        id: serverRecord.id
+      });
+      return { ok: true, source: 'api', complaint: synced };
+    }
+    const created = addComplaint(data);
+    return { ok: true, source: 'local', complaint: created };
+  }
+
   async function trackComplaint(rawId) {
     const id = normalizeReference(rawId);
     const query = `api/complaints/track.php?id=${encodeURIComponent(id)}`;
@@ -2392,6 +2437,7 @@
     getStatusLabel,
     buildTrackingStages,
     apiRequest,
+    submitComplaint,
     trackComplaint,
     normalizeReference,
     copyRefButton,
