@@ -191,9 +191,14 @@
               <a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a" title="Check the teacher the student named and send it on">Check &amp; Send</a>
               <a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="This is really a disciplinary matter">Refer to Disciplinary Committee</a>
             `;
-          } else if (c.status === 'needs_confirmation' || c.status === 'remark_panel') {
+          } else if (c.status === 'needs_confirmation') {
             actionBtns += `
-              <a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Endorse Fix</a>
+              <a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Endorse Resolution</a>
+            `;
+          } else if (c.status === 'remark_panel') {
+            // Nothing to endorse until the panel has marked the paper.
+            actionBtns += `
+              <a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Record Panel Result</a>
             `;
           }
         }
