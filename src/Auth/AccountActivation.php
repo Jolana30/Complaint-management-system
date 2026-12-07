@@ -14,8 +14,8 @@ use PDO;
  * First login, and every login after it.
  *
  * Students here rarely open their university mailbox, so the first credential is a
- * one-time code issued by the sysadmin or the HoD and sent to the person's own phone or
- * Telegram. They redeem it once and choose their own password in the same step.
+ * one-time code issued by the sysadmin or the HoD and sent to the person's Telegram or
+ * handed to them in person. They redeem it once and choose their own password in the same step.
  *
  * The university portal password is never asked for. A student typing their portal
  * secret into this system would put their grades, registration and mail behind this
@@ -59,7 +59,7 @@ final class AccountActivation
      * hash is stored, so this is the only moment the code exists in readable form.
      *
      * @param array<string, mixed> $actor
-     * @param string $delivery 'sms', 'telegram' or 'screen'
+     * @param string $delivery 'telegram' or 'screen'
      * @return array{code: string, expires_at: string, delivered_to: string, profile: array<string, mixed>}
      */
     public function issueCode(array $actor, string $profileId, string $delivery): array
@@ -71,7 +71,7 @@ final class AccountActivation
             // Otherwise whoever issues the code could redeem it themselves and become the
             // Disciplinary Committee, the President or another system administrator.
             throw new DomainException(
-                'A code for this role has to go to the person\'s own phone or Telegram, not to your screen.',
+                'A code for this role has to go to the person\'s own Telegram, not to your screen.',
                 422
             );
         }
@@ -149,7 +149,6 @@ final class AccountActivation
                 'full_name' => (string) $target['full_name'],
                 'institutional_id' => (string) $target['institutional_id'],
                 'role' => (string) $target['role'],
-                'phone_e164' => (string) ($target['phone_e164'] ?? ''),
                 'telegram_chat_id' => (string) ($target['telegram_chat_id'] ?? ''),
             ],
         ];
@@ -294,8 +293,6 @@ final class AccountActivation
     private function destinationFor(array $target, string $delivery): string
     {
         return match ($delivery) {
-            'sms' => self::maskPhone((string) ($target['phone_e164'] ?? ''))
-                ?? throw new DomainException('This account has no phone number on file, so the code cannot be sent by SMS.', 422),
             'telegram' => ((string) ($target['telegram_chat_id'] ?? '')) !== ''
                 ? 'Telegram'
                 : throw new DomainException('This person has not linked Telegram, so the code cannot be sent there.', 422),
@@ -436,15 +433,6 @@ final class AccountActivation
     private static function hashCode(string $code): string
     {
         return hash('sha256', self::normalizeCode($code));
-    }
-
-    private static function maskPhone(string $phone): ?string
-    {
-        $digits = preg_replace('/[^0-9+]/', '', $phone) ?? '';
-        if (strlen($digits) < 7) {
-            return null;
-        }
-        return substr($digits, 0, 5) . str_repeat('*', max(0, strlen($digits) - 7)) . substr($digits, -2);
     }
 
     /**

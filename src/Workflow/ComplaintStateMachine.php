@@ -338,11 +338,11 @@ final class ComplaintStateMachine
     {
         if ($track === self::TRACK_DISCIPLINARY) {
             $stages = [
-                ['key' => 'intake', 'label' => 'Received by Disciplinary Committee'],
-                ['key' => 'hearing', 'label' => 'Disciplinary Committee Hearing'],
-                ['key' => 'recommendation', 'label' => 'Disciplinary Committee Recommendation'],
+                ['key' => 'intake', 'label' => 'Received by Committee'],
+                ['key' => 'hearing', 'label' => 'Committee Hearing'],
+                ['key' => 'recommendation', 'label' => 'Committee Recommendation'],
                 ['key' => 'council', 'label' => 'Council Decision'],
-                ['key' => 'decree', 'label' => 'Presidential Decree'],
+                ['key' => 'decree', 'label' => "President's Final Decision"],
             ];
             $stepIdx = match ($status) {
                 'pending', 'dc_intake', 'gender_triaged', 'joint_docket' => 0,
@@ -355,9 +355,9 @@ final class ComplaintStateMachine
         } else {
             $stages = [
                 ['key' => 'submitted', 'label' => 'Submitted'],
-                ['key' => 'triage', 'label' => 'HoD Triage & Assignment'],
-                ['key' => 'review', 'label' => 'Faculty / Panel Review'],
-                ['key' => 'endorsed', 'label' => $status === 'withdrawn' ? 'Withdrawn by Student' : 'Registrar Endorsed / Closed'],
+                ['key' => 'triage', 'label' => 'Department Head Review'],
+                ['key' => 'review', 'label' => 'Teacher or Panel Review'],
+                ['key' => 'endorsed', 'label' => $status === 'withdrawn' ? 'Withdrawn by Student' : 'Approved & Closed'],
             ];
             $stepIdx = match ($status) {
                 'pending' => 0,

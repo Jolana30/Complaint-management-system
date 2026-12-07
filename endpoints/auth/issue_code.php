@@ -9,7 +9,6 @@ use AmboCMS\Auth\SupabaseAuthAdmin;
 use AmboCMS\Database\SupabaseDb;
 use AmboCMS\Http\CurlHttpClient;
 use AmboCMS\Http\JsonResponse;
-use AmboCMS\Notifications\SmsChannel;
 use AmboCMS\Notifications\TelegramChannel;
 use AmboCMS\Security\AuthMiddleware;
 
@@ -27,22 +26,15 @@ try {
     }
 
     $body = JsonResponse::readJsonBody();
-    $delivery = (string) ($body['delivery'] ?? 'sms');
+    $delivery = (string) ($body['delivery'] ?? 'telegram');
     $http = new CurlHttpClient();
 
     $activation = new AccountActivation($pdo, new SupabaseAuthAdmin($http));
     $issued = $activation->issueCode($actor, (string) ($body['profile_id'] ?? ''), $delivery);
 
     $person = $issued['profile'];
-    $message = "Ambo University CMS\nYour activation code is {$issued['code']}\n"
-        . "Sign in with your ID {$person['institutional_id']} and this code, then choose your own password.\n"
-        . 'The code works once and expires in 7 days. Nobody from the university will ever ask you for it.';
-
     $delivered = true;
-    if ($delivery === 'sms') {
-        $res = (new SmsChannel($http))->send($person['phone_e164'], $message);
-        $delivered = ($res['status'] ?? '') !== 'failed';
-    } elseif ($delivery === 'telegram') {
+    if ($delivery === 'telegram') {
         $res = (new TelegramChannel($http, $pdo))->sendMessage(
             $person['telegram_chat_id'],
             '<b>Ambo University CMS</b>'
@@ -59,8 +51,8 @@ try {
         'delivered_to' => $issued['delivered_to'],
         'expires_at' => $issued['expires_at'],
         'person' => ['full_name' => $person['full_name'], 'institutional_id' => $person['institutional_id']],
-        // Only handed back when it is meant to be read out in person. For SMS and Telegram
-        // it goes to the account's own phone, so whoever issues it never sees it.
+        // Only handed back when it is meant to be read out in person. For Telegram
+        // it goes to the account's own chat, so whoever issues it never sees it.
         'code' => $delivery === 'screen' ? $issued['code'] : null,
     ]);
 } catch (\Throwable $e) {

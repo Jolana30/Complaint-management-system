@@ -8,7 +8,7 @@ use DateTimeImmutable;
 use DateTimeZone;
 
 /**
- * The words people see in Telegram, email and SMS messages.
+ * The words people see in Telegram and email messages.
  *
  * Internal status keys (pending, dc_intake, ...) never reach a message. These labels
  * match STATUS_LABELS in assets/js/app.js, so the bot and the website say the same thing:
@@ -23,9 +23,9 @@ final class StatusText
         'pending' => 'Received',
         'assigned' => 'With your teacher',
         'in_progress' => 'With your teacher',
-        'needs_confirmation' => 'Being reviewed by the Head of Department',
-        'remark_panel' => 'Being re-marked by a panel',
-        'dc_intake' => 'Received by the Disciplinary Committee',
+        'needs_confirmation' => 'With Department Head',
+        'remark_panel' => 'Being re-checked by a panel',
+        'dc_intake' => 'Received by Committee',
         'joint_docket' => 'With the Disciplinary Committee',
         'dc_hearing' => 'Hearing in progress',
         'escalated' => 'With the Disciplinary Committee',
@@ -33,30 +33,30 @@ final class StatusText
         'flagged_investigation' => 'With the Disciplinary Committee',
         'gender_triaged' => 'With the Disciplinary Committee',
         'sanction_recommended' => 'With the University Council',
-        'council_decided' => "Awaiting the President's decision",
-        'academic_appeal' => 'Appeal with the VPAA',
+        'council_decided' => "Waiting for the President's decision",
+        'academic_appeal' => 'Appeal with Academic Affairs',
         'president_review' => 'Appeal with the President',
-        'resolved' => 'Decided',
+        'resolved' => 'Resolved',
         'declined' => 'Not taken forward',
         'withdrawn' => 'Withdrawn by you',
     ];
 
     private const STAFF = [
-        'pending' => 'New, needs triage',
-        'assigned' => 'Teacher reviewing',
-        'in_progress' => 'Teacher reviewing',
-        'needs_confirmation' => 'Teacher responded, needs decision',
-        'remark_panel' => 'Panel re-marking',
+        'pending' => 'New — needs review',
+        'assigned' => 'With teacher',
+        'in_progress' => 'With teacher',
+        'needs_confirmation' => 'Teacher replied — needs approval',
+        'remark_panel' => 'Panel re-checking',
         'dc_intake' => 'New case',
         'joint_docket' => 'New case',
         'dc_hearing' => 'Hearing',
         'escalated' => 'Hearing',
         'committee_review' => 'Hearing',
-        'flagged_investigation' => 'Flagged as possibly false',
+        'flagged_investigation' => 'Flagged to check',
         'gender_triaged' => 'New case',
-        'sanction_recommended' => 'Awaiting Council decision',
-        'council_decided' => 'Awaiting decree',
-        'academic_appeal' => 'Appeal with the VPAA',
+        'sanction_recommended' => 'Waiting for Council decision',
+        'council_decided' => 'Waiting for final approval',
+        'academic_appeal' => 'Appeal with Academic Affairs',
         'president_review' => 'Appeal with the President',
         'resolved' => 'Closed',
         'declined' => 'Declined',

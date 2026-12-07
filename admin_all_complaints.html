@@ -59,11 +59,11 @@
           
           <div style="display: flex; gap: 8px; flex-wrap: wrap;" id="adminFilterPills">
             <button class="btn btn-sm btn-secondary active-filter" data-status="all">All Complaints</button>
-            <button class="btn btn-sm btn-secondary" data-status="pending">Pending</button>
-            <button class="btn btn-sm btn-secondary" data-status="in_progress">In Progress</button>
-            <button class="btn btn-sm btn-secondary" data-status="needs_confirmation">Needs Confirmation</button>
-            <button class="btn btn-sm btn-secondary" data-status="resolved">Resolved</button>
-            <button class="btn btn-sm btn-secondary" data-status="escalated">Escalated</button>
+            <button class="btn btn-sm btn-secondary" data-status="pending">New</button>
+            <button class="btn btn-sm btn-secondary" data-status="in_progress">With Teacher</button>
+            <button class="btn btn-sm btn-secondary" data-status="needs_confirmation">Needs Approval</button>
+            <button class="btn btn-sm btn-secondary" data-status="resolved">Closed</button>
+            <button class="btn btn-sm btn-secondary" data-status="escalated">With Committee</button>
             <button class="btn btn-sm btn-secondary" data-status="declined">Declined</button>
           </div>
 
@@ -197,10 +197,10 @@
           const handles = c.track !== 'disciplinary' && me &&
             (c.handlerRole || 'hod') === (me.role === 'vpaa' ? 'vpaa' : me.role);
           if (handles && c.status === 'pending') {
-            actions += `<a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a">Check &amp; Send</a>`;
-            actions += `<a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a">Refer</a>`;
+            actions += `<a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a">Review &amp; Send</a>`;
+            actions += `<a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a">Send to Committee</a>`;
           } else if (handles && (c.status === 'needs_confirmation' || c.status === 'remark_panel')) {
-            actions += `<a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Endorse</a>`;
+            actions += `<a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Approve</a>`;
           }
 
           return `

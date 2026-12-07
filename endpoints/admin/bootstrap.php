@@ -47,7 +47,6 @@ try {
     if ((int) ($existing['n'] ?? 0) === 0) {
         $name = trim((string) ($body['sysadmin_name'] ?? ''));
         $staffId = trim((string) ($body['sysadmin_id'] ?? ''));
-        $phone = trim((string) ($body['sysadmin_phone'] ?? ''));
         if ($name === '' || $staffId === '') {
             JsonResponse::error('Send sysadmin_name and sysadmin_id to create the first system administrator.', 422);
         }
@@ -58,8 +57,8 @@ try {
         $profileId = vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($bytes), 4));
 
         $insert = $pdo->prepare(
-            'INSERT INTO profiles (id, full_name, institutional_id, role, department, phone_e164, auth_email, auth_user_id, is_active)
-             VALUES (:id, :name, :sid, :role, :dept, :phone, :auth_email, :auth_user_id, true)'
+            'INSERT INTO profiles (id, full_name, institutional_id, role, department, auth_email, auth_user_id, is_active)
+             VALUES (:id, :name, :sid, :role, :dept, :auth_email, :auth_user_id, true)'
         );
         $insert->execute([
             'id' => $profileId,
@@ -67,7 +66,6 @@ try {
             'sid' => $staffId,
             'role' => 'sysadmin',
             'dept' => 'ICT Directorate',
-            'phone' => $phone !== '' ? $phone : null,
             'auth_email' => SupabaseAuthAdmin::authEmailFor($staffId),
             'auth_user_id' => $directory->createUser(
                 SupabaseAuthAdmin::authEmailFor($staffId),
@@ -124,7 +122,7 @@ try {
         'failed' => $failed,
         'first_sysadmin' => $createdSysadmin,
         // Shown once, to whoever holds the deployment secret. Every later code goes to the
-        // account's own phone or Telegram instead.
+        // account's own Telegram instead (or is handed over in person for non-sensitive roles).
         'first_activation_code' => $firstCode,
     ]);
 } catch (\Throwable $e) {

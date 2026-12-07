@@ -302,8 +302,8 @@
         </div>
 
         <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border-color); flex-wrap: wrap;" id="detailActionButtons">
-          <a href="track_complaint.html" class="btn btn-secondary" id="liveTrackBtn">Live SLA Tracker</a>
-          <button type="button" class="btn btn-secondary" onclick="window.print()">Print Case File</button>
+          <a href="track_complaint.html" class="btn btn-secondary" id="liveTrackBtn">Track Progress</a>
+          <button type="button" class="btn btn-secondary" onclick="window.print()">Print Details</button>
           <a href="my_complaints.html" class="btn btn-secondary" id="backBtn">Back to Complaints</a>
         </div>
 
@@ -558,7 +558,7 @@
             </div>
             <div class="decline-panel-actions">
               <button type="button" class="btn btn-secondary" id="declineCancelBtn">Cancel</button>
-              <button type="submit" class="btn btn-danger" id="declineSubmitBtn">Confirm: Not Upheld</button>
+              <button type="submit" class="btn btn-danger" id="declineSubmitBtn">Confirm: Not Supported</button>
             </div>
           </form>
         `;
@@ -583,12 +583,12 @@
           const kind = panel.querySelector('input[name="declineKind"]:checked').value;
           if (kind === 'false_complaint') {
             hint.textContent = `The student knew it was untrue. Proof used: ${complaint.teacherAttachment}. The student gets a warning and may appeal to the VPAA within 7 days.`;
-            submitBtn.textContent = 'Confirm: False Accusation';
+            submitBtn.textContent = 'Confirm: Mark as False';
           } else {
             hint.textContent = (allowFalse && !hasProof)
               ? 'Made in good faith, but not supported. No warning. To mark a false accusation, the teacher must first attach proof.'
               : 'Made in good faith, but not supported. No warning. The student may appeal within 7 days.';
-            submitBtn.textContent = 'Confirm: Not Upheld';
+            submitBtn.textContent = 'Confirm: Not Supported';
           }
         };
         panel.querySelectorAll('input[name="declineKind"]').forEach(r => r.addEventListener('change', syncKind));
@@ -656,7 +656,7 @@
               <line x1="20" y1="8" x2="20" y2="14"></line>
               <line x1="23" y1="11" x2="17" y2="11"></line>
             </svg>
-            <span>Check Teacher &amp; Send On</span>
+            <span>Review Teacher &amp; Send</span>
           `;
           actionsEl.appendChild(assignBtn);
 
@@ -671,7 +671,7 @@
               <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
               <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
             </svg>
-            <span>Convene Remark Panel</span>
+            <span>Set Up Re-Mark Panel</span>
           `;
           panelBtn.onclick = () => {
             const notes = prompt('What should the remark panel look at? (This note is kept on the case.)');
@@ -691,7 +691,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
             </svg>
-            <span>Refer to Disciplinary Committee</span>
+            <span>Send to Disciplinary Committee</span>
           `;
           actionsEl.appendChild(referBtn);
 
@@ -704,7 +704,7 @@
               <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
               <polyline points="22 4 12 14.01 9 11.01"></polyline>
             </svg>
-            <span>${complaint.status === 'remark_panel' ? 'Record Panel Result' : 'Endorse Resolution'}</span>
+            <span>${complaint.status === 'remark_panel' ? 'Save Panel Result' : 'Approve Result'}</span>
           `;
           actionsEl.appendChild(confirmBtn);
 
@@ -715,7 +715,7 @@
               <path d="M12 2l10 7-10 7-10-7 10-7z"></path>
               <path d="M2 17l10 7 10-7"></path>
             </svg>
-            <span>Escalate to Academic Affairs (VPAA)</span>
+            <span>Send to Academic Affairs (VPAA)</span>
           `;
           escalateVpaaBtn.onclick = () => {
             const reason = prompt('Explain the unresolved academic deadlock for Academic Affairs (VPAA) review:');
@@ -753,7 +753,7 @@
               <path d="M12 20h9"></path>
               <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
             </svg>
-            <span>Write Faculty Resolution</span>
+            <span>Write Your Response</span>
           `;
           actionsEl.appendChild(respondBtn);
         }
@@ -823,7 +823,7 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
             </svg>
-            <span>Render Finding &amp; Recommend Sanction</span>
+            <span>Decide &amp; Recommend Action</span>
           `;
           actionsEl.appendChild(decisionBtn);
         }
@@ -841,7 +841,7 @@
           remandBtn.className = 'btn btn-secondary';
           remandBtn.setAttribute('aria-expanded', 'false');
           remandBtn.setAttribute('aria-controls', 'remandForm');
-          remandBtn.textContent = 'Send Back for a New Hearing';
+          remandBtn.textContent = 'Send Back for New Hearing';
 
           const form = document.createElement('form');
           form.id = 'remandForm';
@@ -932,7 +932,7 @@
               <line x1="16" y1="13" x2="8" y2="13"></line>
               <line x1="16" y1="17" x2="8" y2="17"></line>
             </svg>
-            <span>Record Council Decision</span>
+            <span>Save Council Decision</span>
           `;
           actionsEl.appendChild(councilBtn);
           // No send-back yet: the President receives the case only after the Council decides.
@@ -945,7 +945,7 @@
               <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
               <polyline points="22 4 12 14.01 9 11.01"></polyline>
             </svg>
-            <span>Endorse &amp; Issue Decree</span>
+            <span>Approve &amp; Finalize</span>
           `;
           decreeBtn.onclick = () => {
             const penalty = complaint.council ? complaint.council.finalPenalty : '';
@@ -972,7 +972,7 @@
               <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
               <polyline points="22 4 12 14.01 9 11.01"></polyline>
             </svg>
-            <span>${isMisconductAppeal ? 'Record Appeal Decision' : 'Record Final Decision'}</span>
+            <span>${isMisconductAppeal ? 'Save Appeal Decision' : 'Save Final Decision'}</span>
           `;
           vpaaBtn.onclick = () => {
             const promptLabel = isMisconductAppeal
@@ -1061,7 +1061,7 @@
               <path d="M2 2l7.586 7.586"></path>
               <circle cx="11" cy="11" r="2"></circle>
             </svg>
-            <span>File 7-Day Appeal to ${targetAuthority}</span>
+            <span>Appeal to ${targetAuthority} (within 7 days)</span>
           `;
           appealBtn.onclick = () => {
             const grounds = prompt(`Enter grounds of appeal to the ${targetAuthority}:`);

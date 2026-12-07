@@ -10,7 +10,7 @@ use PDO;
 
 /**
  * Tells the right people when something happens to a case, on every channel each person
- * has switched on (Telegram, email, SMS), and logs every send in notification_outbox.
+ * has switched on (Telegram, email), and logs every send in notification_outbox.
  *
  * Who is told: NotificationMessages decides which audiences hear about an event and what
  * they read. This class finds the actual people:
@@ -34,17 +34,14 @@ final class NotificationDispatcher
 {
     private TelegramChannel $telegram;
     private EmailChannel $email;
-    private SmsChannel $sms;
 
     public function __construct(
         private readonly ?PDO $pdo,
         HttpClientInterface $http,
-        ?SmsProviderInterface $smsOverride = null,
         ?EmailChannel $emailOverride = null
     ) {
         $this->telegram = new TelegramChannel($http, $pdo);
         $this->email = $emailOverride ?? new EmailChannel($http);
-        $this->sms = new SmsChannel($http, $smsOverride);
     }
 
     /**
@@ -137,7 +134,7 @@ final class NotificationDispatcher
             if ((string) ($dc['id'] ?? '') === $studentUuid) {
                 continue;
             }
-            $results[] = $this->notifyWithContent($dc, '', 'conduct_case_opened', $content, sendSms: false);
+            $results[] = $this->notifyWithContent($dc, '', 'conduct_case_opened', $content);
         }
         return $results;
     }
@@ -174,7 +171,7 @@ final class NotificationDispatcher
                 }
                 $told[$id] = true;
                 $email = $audience !== 'student' || ComplaintStateMachine::isDecisionAction($event);
-                $results[] = $this->notifyWithContent($profile, $ref, $event, $content, sendSms: !empty($msg['sms']), sendEmail: $email) + ['audience' => $audience];
+                $results[] = $this->notifyWithContent($profile, $ref, $event, $content, sendEmail: $email) + ['audience' => $audience];
             }
         }
         return $results;
@@ -299,10 +296,10 @@ final class NotificationDispatcher
      * Send already-built content on every channel the recipient has switched on, and log each send.
      *
      * @param array<string, mixed> $profile
-     * @param array{subject: string, telegram_html: string, email_html: string, sms_text: string, email_text?: string, button?: ?array{label: string, url: string}, track_button?: bool} $content
+     * @param array{subject: string, telegram_html: string, email_html: string, email_text?: string, button?: ?array{label: string, url: string}, track_button?: bool} $content
      * @return array<string, mixed>
      */
-    public function notifyWithContent(array $profile, string $complaintId, string $eventLabel, array $content, bool $sendSms = false, bool $sendEmail = true): array
+    public function notifyWithContent(array $profile, string $complaintId, string $eventLabel, array $content, bool $sendEmail = true): array
     {
         $role = self::role($profile);
         $summary = ['recipient_role' => $role, 'channels' => []];
@@ -319,12 +316,6 @@ final class NotificationDispatcher
             $res = $this->email->send((string) $profile['email'], (string) ($profile['full_name'] ?? ''), $content['subject'], $content['email_html'], (string) ($content['email_text'] ?? ''));
             $this->logOutbox($complaintId, (string) $profile['id'], 'email', $eventLabel, self::maskEmail((string) $profile['email']), ['subject' => $content['subject']], $res);
             $summary['channels']['email'] = $res['status'];
-        }
-
-        if ($sendSms && self::on($profile['notify_sms'] ?? false) && !empty($profile['phone_e164'])) {
-            $res = $this->sms->send((string) $profile['phone_e164'], $content['sms_text']);
-            $this->logOutbox($complaintId, (string) $profile['id'], 'sms', $eventLabel, self::maskPhone((string) $profile['phone_e164']), ['message' => $content['sms_text']], $res);
-            $summary['channels']['sms'] = $res['status'];
         }
 
         return $summary;
@@ -390,13 +381,5 @@ final class NotificationDispatcher
             return '***';
         }
         return substr($parts[0], 0, 2) . '***@' . $parts[1];
-    }
-
-    public static function maskPhone(string $phone): string
-    {
-        if (strlen($phone) <= 6) {
-            return '***';
-        }
-        return substr($phone, 0, 5) . '****' . substr($phone, -3);
     }
 }

@@ -14,7 +14,6 @@ use AmboCMS\Notifications\EmailChannel;
 use AmboCMS\Notifications\NotificationDispatcher;
 use AmboCMS\Notifications\NotificationMessages;
 use AmboCMS\Notifications\NotificationRenderer;
-use AmboCMS\Notifications\SmsChannel;
 use AmboCMS\Notifications\TelegramChannel;
 use AmboCMS\Security\AuditLogger;
 use AmboCMS\Storage\SupabaseStorageClient;
@@ -148,13 +147,12 @@ $decisionMsg = NotificationRenderer::render(NotificationMessages::build('promulg
     'id' => 'CMP-202', 'track' => 'disciplinary', 'student_name' => 'Seladin Bergecho', 'student_id' => 'ugr/14298/16',
     'course' => 'CS-401', 'message' => 'Private statement', 'final_penalty' => '1-Year Suspension', 'council_resolution_ref' => 'UC/23/2026',
 ]), 'CMP-202');
-$allText = implode(' ', [$decisionMsg['subject'], $decisionMsg['telegram_html'], $decisionMsg['email_html'], $decisionMsg['sms_text']]);
+$allText = implode(' ', [$decisionMsg['subject'], $decisionMsg['telegram_html'], $decisionMsg['email_html']]);
 assertTrue(str_contains($decisionMsg['email_html'], '1-Year Suspension') && str_contains($decisionMsg['email_text'], '1-Year Suspension'), 'Teacher is told the final penalty by email');
 assertTrue(!str_contains($decisionMsg['telegram_html'], 'Suspension'), 'Telegram (shown on a lock screen) names no penalty');
 foreach (['Seladin', 'ugr/14298/16', 'CS-401', 'Private statement', 'track_complaint', 'complaint_details'] as $leak) {
     assertTrue(!str_contains($allText, $leak), "Teacher's decision notice does not reveal: {$leak}");
 }
-assertTrue(!str_contains($decisionMsg['sms_text'], 'Suspension'), 'The SMS (shown on a lock screen) names no penalty');
 assertSame(false, $decisionMsg['track_button'], 'No tracker button: the teacher cannot open a disciplinary case');
 
 // Withdrawal: academic only, by the student, before the case closes.
@@ -273,26 +271,20 @@ assertSame(4, count($publicTrack['stages']), 'Tracking view returns 4 ordered st
 assertSame('current', $publicTrack['stages'][1]['state'], 'Assigned academic complaint highlights stage 2');
 assertTrue(!isset($publicTrack['student_name']), 'Public tracking view omits student PII');
 
-// 5. Notification Redaction & Ethiopian SMS Normalization
+// 5. Notification Redaction
 $teacherContent = NotificationRenderer::render(NotificationMessages::build('assign_teacher', 'teacher', $sealedComplaint), (string) $sealedComplaint['id']);
 assertTrue(!str_contains($teacherContent['telegram_html'], 'Seladin'), 'Teacher Telegram alert never includes sealed student name');
 assertTrue(!str_contains($teacherContent['email_html'], 'ugr/14298/16'), 'Teacher Email alert never includes sealed student ID');
-assertTrue(!str_contains($teacherContent['sms_text'], 'Seladin'), 'Teacher SMS alert never includes sealed student name');
 
 $misconductCase = ['id' => 'CMP-108', 'track' => 'disciplinary', 'status' => 'joint_docket', 'is_identity_sealed' => true, 'severity' => 'serious'];
 $miscContent = NotificationRenderer::render(NotificationMessages::build('created', 'dc', $misconductCase + ['dc_recommended_penalty' => 'Dismissal']), 'CMP-108');
-assertTrue(str_contains($miscContent['sms_text'], 'A new report needs the Disciplinary Committee'), 'Disciplinary SMS uses discreet lock-screen wording');
+assertTrue(str_contains($miscContent['telegram_html'], 'A new report needs the Disciplinary Committee'), 'Disciplinary Telegram uses discreet lock-screen wording');
 assertSame('Ambo University: update on case CMP-108', $miscContent['subject'], 'Disciplinary email subject says only that there is an update');
 
-assertSame('+251911223344', SmsChannel::normalizeEthiopianPhone('0911-22-33-44'), 'Normalizes 09... to +2519...');
-assertSame('+251712345678', SmsChannel::normalizeEthiopianPhone('0712345678'), 'Normalizes Safaricom 07... to +2517...');
-
-// 6. Mocked Channel Dispatchers (Telegram, Brevo Email, AfroMessage SMS, Supabase Storage)
+// 6. Mocked Channel Dispatchers (Telegram, Brevo Email, Supabase Storage)
 putenv('TELEGRAM_BOT_TOKEN=test-tg-token');
 putenv('BREVO_API_KEY=test-brevo-key');
 putenv('MAIL_FROM_EMAIL=cms@ambou.edu.et');
-putenv('SMS_PROVIDER=afromessage');
-putenv('AFROMESSAGE_TOKEN=test-afro-token');
 putenv('SUPABASE_URL=https://demo.supabase.co');
 putenv('SUPABASE_SERVICE_ROLE_KEY=test-service-key');
 
@@ -302,9 +294,6 @@ $mockHttp = new MockHttpClient(static function (string $method, string $url): ar
     }
     if (str_contains($url, 'api.brevo.com')) {
         return ['status' => 201, 'body' => '{"messageId":"<brevo-1>"}', 'error' => null];
-    }
-    if (str_contains($url, 'api.afromessage.com')) {
-        return ['status' => 200, 'body' => '{"acknowledge":"success","response":{"message_id":"afro-1"}}', 'error' => null];
     }
     if (str_contains($url, '/storage/v1/object/upload/sign/')) {
         return ['status' => 200, 'body' => '{"url":"/object/upload/sign/complaint-evidence/CMP-101/test.pdf?token=abc"}', 'error' => null];
@@ -320,10 +309,6 @@ assertSame('https://api.telegram.org/bottest-tg-token/sendMessage', $mockHttp->r
 $mail = new EmailChannel($mockHttp);
 $mailRes = $mail->send('abebe.k@student.ambo.edu.et', 'Abebe', 'Test Subject', '<p>Hello</p>');
 assertSame('sent', $mailRes['status'], 'Brevo Email HTTP dispatch succeeded');
-
-$sms = new SmsChannel($mockHttp);
-$smsRes = $sms->send('0911223344', 'Ambo CMS test SMS');
-assertSame('sent', $smsRes['status'], 'AfroMessage SMS HTTP dispatch succeeded');
 
 $storage = new SupabaseStorageClient($mockHttp);
 $signed = $storage->createSignedUploadUrl('CMP-101', 'exam script.pdf');
@@ -871,7 +856,7 @@ putenv('SUPABASE_URL=');
 if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $adb2 = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $adb2->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT,
-        phone_e164 TEXT, telegram_chat_id TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, is_active INTEGER DEFAULT 1)');
+        telegram_chat_id TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, is_active INTEGER DEFAULT 1)');
     $adb2->exec('CREATE TABLE activation_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id TEXT, code_hash TEXT, issued_by TEXT,
         issued_at TEXT, expires_at TEXT, used_at TEXT, attempts INTEGER DEFAULT 0, delivered_to TEXT)');
     $adb2->exec('CREATE TABLE auth_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, identifier TEXT, kind TEXT, succeeded INTEGER, attempted_at TEXT)');
@@ -906,14 +891,14 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     };
 
     // A profile and its login are created together, and share one id.
-    $addPerson = static function (PDO $db, object $auth, string $id, string $sid, string $role, string $dept, string $phone = '+251911223344'): void {
+    $addPerson = static function (PDO $db, object $auth, string $id, string $sid, string $role, string $dept, string $tgChatId = '5550001'): void {
         $email = AmboCMS\Auth\SupabaseAuthAdmin::authEmailFor($sid);
         // The login has an id of its own; the profile records which login belongs to it.
         $loginId = 'login-' . $id;
         $auth->emailById[$loginId] = $email;
-        $db->prepare('INSERT INTO profiles (id, full_name, institutional_id, role, department, phone_e164, auth_email, auth_user_id)
-                      VALUES (:id, :n, :sid, :r, :d, :p, :ae, :au)')
-           ->execute(['id' => $id, 'n' => 'Person ' . $id, 'sid' => $sid, 'r' => $role, 'd' => $dept, 'p' => $phone, 'ae' => $email, 'au' => $loginId]);
+        $db->prepare('INSERT INTO profiles (id, full_name, institutional_id, role, department, telegram_chat_id, auth_email, auth_user_id)
+                      VALUES (:id, :n, :sid, :r, :d, :tg, :ae, :au)')
+           ->execute(['id' => $id, 'n' => 'Person ' . $id, 'sid' => $sid, 'r' => $role, 'd' => $dept, 'tg' => $tgChatId, 'ae' => $email, 'au' => $loginId]);
     };
     $addPerson($adb2, $fakeAuth, 'p-stu', 'ugr/12345/16', 'student', 'Information Technology');
     $addPerson($adb2, $fakeAuth, 'p-tch', 'FAC/4891/08', 'teacher', 'Information Technology');
@@ -925,14 +910,15 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $hodIt = ['id' => 'p-hod', 'role' => 'hod', 'department' => 'Information Technology'];
 
     // Who may start whose account
-    $expect(fn () => $activation->issueCode($hodIt, 'p-cs-stu', 'sms'), 403, 'A HoD cannot start an account in another department');
-    $expect(fn () => $activation->issueCode($hodIt, 'p-pres', 'sms'), 403, 'A HoD cannot issue a code for the President');
+    $expect(fn () => $activation->issueCode($hodIt, 'p-cs-stu', 'telegram'), 403, 'A HoD cannot start an account in another department');
+    $expect(fn () => $activation->issueCode($hodIt, 'p-pres', 'telegram'), 403, 'A HoD cannot issue a code for the President');
     $expect(fn () => $activation->issueCode($sysadmin, 'p-pres', 'screen'), 422, 'A code for a judging role never goes to the issuer\'s screen');
-    $expect(fn () => $activation->issueCode($sysadmin, 'nobody', 'sms'), 404, 'Unknown account');
+    $expect(fn () => $activation->issueCode($sysadmin, 'nobody', 'telegram'), 404, 'Unknown account');
+    $expect(fn () => $activation->issueCode($hodIt, 'p-stu', 'sms'), 422, 'SMS delivery is no longer supported');
 
-    $issued = $activation->issueCode($hodIt, 'p-stu', 'sms');
+    $issued = $activation->issueCode($hodIt, 'p-stu', 'telegram');
     assertTrue(preg_match('/^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/', $issued['code']) === 1, 'The code is ten readable characters in two groups');
-    assertSame('+2519******44', $issued['delivered_to'], 'The audit trail keeps only a masked destination');
+    assertSame('Telegram', $issued['delivered_to'], 'The audit trail records delivery channel');
     $stored = $adb2->query('SELECT code_hash FROM activation_codes WHERE used_at IS NULL')->fetch();
     assertTrue($stored['code_hash'] !== $issued['code'], 'Only the hash of the code is stored');
     assertTrue(in_array('activation_code_issued', array_column($adb2->query('SELECT action FROM admin_audit_log')->fetchAll(), 'action'), true), 'Issuing a code is logged');
@@ -1063,11 +1049,11 @@ $case = ['id' => 'AMB-7K3Q-X9PD', 'track' => 'academic', 'course' => 'Maths 101'
 
 $dispatcher = new AmboCMS\Notifications\NotificationDispatcher(null, $spy);
 $stepContent = NotificationRenderer::render(NotificationMessages::build('assign_teacher', 'student', $case), $case['id']);
-$dispatcher->notifyWithContent($recipient, $case['id'], 'assign_teacher', $stepContent, sendSms: false, sendEmail: false);
+$dispatcher->notifyWithContent($recipient, $case['id'], 'assign_teacher', $stepContent, sendEmail: false);
 assertSame([], $spy->urls, 'A step sends no email to the student even with email switched on');
 
 $decisionContent = NotificationRenderer::render(NotificationMessages::build('endorse_grade', 'student', ['status' => 'resolved'] + $case), $case['id']);
-$dispatcher->notifyWithContent($recipient, $case['id'], 'endorse_grade', $decisionContent, sendSms: false, sendEmail: true);
+$dispatcher->notifyWithContent($recipient, $case['id'], 'endorse_grade', $decisionContent, sendEmail: true);
 assertSame(1, count($spy->urls), 'A decision does send the student one email');
 assertTrue(str_contains($spy->urls[0] ?? '', 'api.brevo.com'), 'Email goes out through Brevo');
 putenv('BREVO_API_KEY');
@@ -1209,14 +1195,14 @@ foreach (['academic', 'disciplinary'] as $trk) {
                     }
                     $rendered++;
                     $out = NotificationRenderer::render($m, $sample['id']);
-                    $all = implode(' ', [$out['subject'], $out['email_html'], $out['email_text'], $out['telegram_html'], $out['sms_text']]);
+                    $all = implode(' ', [$out['subject'], $out['email_html'], $out['email_text'], $out['telegram_html']]);
                     $where = "{$trk}/{$st}/{$ev}/{$aud}";
                     foreach (['Seladin', 'ugr/14298/16', 'Private statement', 'Mr. Eyuel'] as $leak) {
                         assertTrue(!str_contains($all, $leak), "{$where}: never names the student or quotes the statement ({$leak})");
                     }
                     assertTrue(preg_match('/\b(dc_intake|needs_confirmation|remark_panel|academic_appeal|sanction_recommended|council_decided|promulgate|asdc|Safe Harbor)\b/i', $all) !== 1, "{$where}: no internal keys");
                     if ($trk === 'disciplinary') {
-                        $lock = $out['subject'] . ' ' . $out['telegram_html'] . ' ' . $out['sms_text'];
+                        $lock = $out['subject'] . ' ' . $out['telegram_html'];
                         foreach (array_merge(['Suspension', 'Warning', 'ITEC3101'], $aud === 'student' ? ['hearing', 'Council'] : []) as $secret) {
                             assertTrue(!str_contains($lock, $secret), "{$where}: lock-screen text gives away nothing ({$secret})");
                         }
@@ -1227,7 +1213,6 @@ foreach (['academic', 'disciplinary'] as $trk) {
                     if ($aud === 'teacher' && $trk === 'academic' && isset($m['details']['Student'])) {
                         assertTrue(str_contains($m['details']['Student'], '🔒 Sealed identity'), "{$where}: sealed shows as 🔒 Sealed identity");
                     }
-                    assertTrue(strlen($out['sms_text']) <= 200, "{$where}: SMS stays short");
                 }
             }
         }
@@ -1245,7 +1230,7 @@ assertTrue(str_contains($false['heading'], 'false') && $false['notice']['tone'] 
 if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $ndb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $ndb->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, role TEXT, department TEXT, email TEXT, notify_email INTEGER DEFAULT 1,
-        notify_sms INTEGER DEFAULT 0, notify_telegram INTEGER DEFAULT 0, phone_e164 TEXT, telegram_chat_id TEXT, is_active TEXT DEFAULT \'true\', created_at TEXT)');
+        notify_telegram INTEGER DEFAULT 0, telegram_chat_id TEXT, is_active TEXT DEFAULT \'true\', created_at TEXT)');
     $ndb->exec("INSERT INTO profiles (id, full_name, role, department, email, is_active, created_at) VALUES
         ('u-s0', 'Oldest Student', 'student', 'Information Technology', 's0@gmail.com', 'true', '2020-01-01'),
         ('u-s1', 'Seladin Bergecho', 'student', 'Information Technology', 's1@gmail.com', 'true', '2026-01-01'),

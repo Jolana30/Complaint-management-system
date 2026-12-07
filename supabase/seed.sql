@@ -2,14 +2,14 @@
 -- These demo cases keep their old-style references, so they can be tracked only when signed in.
 -- Cases created through the app get random references (AMB-XXXX-XXXX). See migration 009.
 
-insert into public.profiles (id, full_name, institutional_id, role, department, email, phone_e164)
+insert into public.profiles (id, full_name, institutional_id, role, department, email)
 values
-  ('00000000-0000-4000-8000-000000000001', 'Abebe Kebede', 'ugr/12345/16', 'student', 'Information Technology', 'abebe.k@student.ambo.edu.et', '+251911000001'),
-  ('00000000-0000-4000-8000-000000000002', 'Mr. Eyuel', 'FAC/4891/08', 'teacher', 'Information Technology', 'eyuel.t@staff.ambo.edu.et', '+251911000002'),
-  ('00000000-0000-4000-8000-000000000003', 'Dr. Gemechu', 'HOD/1022/02', 'hod', 'Information Technology', 'gemechu.d@staff.ambo.edu.et', '+251911000003'),
-  ('00000000-0000-4000-8000-000000000004', 'Sister Aster', 'DIR/5512/03', 'gender', 'Gender Directorate & Safe Harbor', 'gender.office@ambo.edu.et', '+251911000004'),
-  ('00000000-0000-4000-8000-000000000005', 'Dr. Daniel', 'UDC/7710/05', 'dc', 'Disciplinary Committee', 'discipline.chair@ambo.edu.et', '+251911000005'),
-  ('00000000-0000-4000-8000-000000000006', 'Prof. Bayisa', 'EXEC/0001/01', 'president', 'Office of the President & Academic Affairs', 'president@ambo.edu.et', '+251911000006')
+  ('00000000-0000-4000-8000-000000000001', 'Abebe Kebede', 'ugr/12345/16', 'student', 'Information Technology', 'abebe.k@student.ambo.edu.et'),
+  ('00000000-0000-4000-8000-000000000002', 'Mr. Eyuel', 'FAC/4891/08', 'teacher', 'Information Technology', 'eyuel.t@staff.ambo.edu.et'),
+  ('00000000-0000-4000-8000-000000000003', 'Dr. Gemechu', 'HOD/1022/02', 'hod', 'Information Technology', 'gemechu.d@staff.ambo.edu.et'),
+  ('00000000-0000-4000-8000-000000000004', 'Sister Aster', 'DIR/5512/03', 'gender', 'Gender Directorate & Safe Harbor', 'gender.office@ambo.edu.et'),
+  ('00000000-0000-4000-8000-000000000005', 'Dr. Daniel', 'UDC/7710/05', 'dc', 'Disciplinary Committee', 'discipline.chair@ambo.edu.et'),
+  ('00000000-0000-4000-8000-000000000006', 'Prof. Bayisa', 'EXEC/0001/01', 'president', 'Office of the President & Academic Affairs', 'president@ambo.edu.et')
 on conflict (id) do nothing;
 
 insert into public.complaints (

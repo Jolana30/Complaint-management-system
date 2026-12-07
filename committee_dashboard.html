@@ -197,15 +197,15 @@
           studentCol = `<div>${c.studentName}</div><span class="badge-sealed">🔒 Sealed</span>`;
         }
 
-        let actionBtns = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">Case File</a>`;
+        let actionBtns = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">View Details</a>`;
 
         if (isExecutive) {
           if (c.status === 'sanction_recommended') {
-            actionBtns += `<a href="council_resolution.html?id=${c.id}" class="action-btn-a action-confirm-a" style="background:var(--action-bg); color:var(--action-fg);">Record Council Decision</a>`;
+            actionBtns += `<a href="council_resolution.html?id=${c.id}" class="action-btn-a action-confirm-a" style="background:var(--action-bg); color:var(--action-fg);">Save Council Decision</a>`;
           } else if (c.status === 'council_decided') {
-            actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-confirm-a" style="background:var(--action-bg); color:var(--action-fg);">Endorse &amp; Decree</a>`;
+            actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-confirm-a" style="background:var(--action-bg); color:var(--action-fg);">Approve &amp; Finalize</a>`;
           } else if (vpaaTriage(c)) {
-            actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-assign-a">Handle (names the HoD)</a>`;
+            actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-assign-a">Handle Case</a>`;
           } else if (c.status === 'academic_appeal' || c.status === 'president_review') {
             actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-escalate-a">Decide Appeal</a>`;
           }
@@ -214,7 +214,7 @@
             actionBtns += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-assign-a">Set Hearing or Decline</a>`;
           }
           if (c.status === 'joint_docket' || c.status === 'dc_hearing' || c.status === 'escalated' || c.status === 'committee_review') {
-            actionBtns += `<a href="committee_decision.html?id=${c.id}" class="action-btn-a action-escalate-a">Recommend Penalty</a>`;
+            actionBtns += `<a href="committee_decision.html?id=${c.id}" class="action-btn-a action-escalate-a">Recommend Action</a>`;
           }
         }
 

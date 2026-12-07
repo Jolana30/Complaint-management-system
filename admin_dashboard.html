@@ -67,15 +67,15 @@
         </div>
         <div class="stat-card">
           <h2 id="statAdminPending">0</h2>
-          <p id="statPendingLabel">Pending Triage</p>
+          <p id="statPendingLabel">New — Needs Review</p>
         </div>
         <div class="stat-card">
           <h2 id="statAdminProgress">0</h2>
-          <p id="statProgressLabel">Faculty / Panel Review</p>
+          <p id="statProgressLabel">With Teacher or Panel</p>
         </div>
         <div class="stat-card">
           <h2 id="statAdminConfirm">0</h2>
-          <p id="statConfirmLabel">Waiting for your endorsement</p>
+          <p id="statConfirmLabel">Waiting for Your Approval</p>
         </div>
         <div class="stat-card">
           <h2 id="statAdminEscalated">0</h2>
@@ -83,7 +83,7 @@
         </div>
         <div class="stat-card">
           <h2 id="statAdminResolved">0</h2>
-          <p id="statResolvedLabel">Formally Resolved</p>
+          <p id="statResolvedLabel">Resolved</p>
         </div>
       </div>
 
@@ -183,22 +183,22 @@
           studentCol = `<div>${c.studentName}</div><span class="badge-sealed">🔒 Sealed</span>`;
         }
 
-        let actionBtns = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">${isGenderView ? 'Read' : 'Case File'}</a>`;
+        let actionBtns = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">${isGenderView ? 'Read' : 'View Details'}</a>`;
 
         if (!isGenderView) {
           if (c.status === 'pending') {
             actionBtns += `
-              <a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a" title="Check the teacher the student named and send it on">Check &amp; Send</a>
-              <a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="This is really a disciplinary matter">Refer to Disciplinary Committee</a>
+              <a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a" title="Check the teacher the student named and send it on">Review &amp; Send</a>
+              <a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a" title="This is a disciplinary matter">Send to Committee</a>
             `;
           } else if (c.status === 'needs_confirmation') {
             actionBtns += `
-              <a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Endorse Resolution</a>
+              <a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Approve Result</a>
             `;
           } else if (c.status === 'remark_panel') {
             // Nothing to endorse until the panel has marked the paper.
             actionBtns += `
-              <a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Record Panel Result</a>
+              <a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Save Panel Result</a>
             `;
           }
         }

@@ -92,7 +92,6 @@ CMS_PHP/
 2. **Notifications (Zero-Cost Setup)**:
    * **Telegram (`@AmboCMSBot`)**: Create a bot via `@BotFather`, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`, and register `https://<your-app>.vercel.app/api/telegram/webhook.php`. For local testing without HTTPS, run `php scripts/telegram_poll.php`.
    * **Email (Brevo)**: Create a free Brevo account (300 emails/day, no domain purchase required) and set `BREVO_API_KEY`.
-   * **SMS (`Africa's Talking Sandbox` / `AfroMessage`)**: Use `SMS_PROVIDER=africastalking_sandbox` for unlimited free simulator testing, or `SMS_PROVIDER=afromessage` with your free signup trial token from `app.afromessage.com` for live `+251` Ethiopian SMS.
 3. **Live Case Tracking Portal**:
    * Open `track_complaint.html` (or click **Track Case** in the navbar) to track any `CMP-XXX` dossier with stage stepper, SLA countdown, SHA-256 audit verification, and multi-channel delivery logs.
 4. **Local Static Preview**:

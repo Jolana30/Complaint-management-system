@@ -1367,21 +1367,21 @@
   const STATUS_LABELS = {
     student: {
       pending: 'Received', assigned: 'With your teacher', in_progress: 'With your teacher',
-      needs_confirmation: 'Being reviewed by the Head of Department', remark_panel: 'Being re-marked by a panel',
-      dc_intake: 'Received by the Disciplinary Committee', joint_docket: 'With the Disciplinary Committee',
+      needs_confirmation: 'With Department Head', remark_panel: 'Being re-checked by a panel',
+      dc_intake: 'Received by Committee', joint_docket: 'With the Disciplinary Committee',
       dc_hearing: 'Hearing in progress', escalated: 'With the Disciplinary Committee', committee_review: 'With the Disciplinary Committee',
       flagged_investigation: 'With the Disciplinary Committee', gender_triaged: 'With the Disciplinary Committee',
-      sanction_recommended: 'With the University Council', council_decided: "Awaiting the President's decision",
-      academic_appeal: 'Appeal with the VPAA', president_review: 'Appeal with the President',
-      resolved: 'Decided', declined: 'Not taken forward', withdrawn: 'Withdrawn by you'
+      sanction_recommended: 'With the University Council', council_decided: "Waiting for the President's decision",
+      academic_appeal: 'Appeal with Academic Affairs', president_review: 'Appeal with the President',
+      resolved: 'Resolved', declined: 'Not taken forward', withdrawn: 'Withdrawn by you'
     },
     staff: {
-      pending: 'New, needs triage', assigned: 'Teacher reviewing', in_progress: 'Teacher reviewing',
-      needs_confirmation: 'Teacher responded, needs decision', remark_panel: 'Panel re-marking',
+      pending: 'New — needs review', assigned: 'With teacher', in_progress: 'With teacher',
+      needs_confirmation: 'Teacher replied — needs approval', remark_panel: 'Panel re-checking',
       dc_intake: 'New case', joint_docket: 'New case', dc_hearing: 'Hearing', escalated: 'Hearing', committee_review: 'Hearing',
-      flagged_investigation: 'Flagged as possibly false', gender_triaged: 'New case',
-      sanction_recommended: 'Awaiting Council decision', council_decided: 'Awaiting decree',
-      academic_appeal: 'Appeal with the VPAA', president_review: 'Appeal with the President',
+      flagged_investigation: 'Flagged to check', gender_triaged: 'New case',
+      sanction_recommended: 'Waiting for Council decision', council_decided: 'Waiting for final approval',
+      academic_appeal: 'Appeal with Academic Affairs', president_review: 'Appeal with the President',
       resolved: 'Closed', declined: 'Declined', withdrawn: 'Withdrawn'
     }
   };
@@ -1919,7 +1919,7 @@
             <option value="president" ${user.role === 'president' ? 'selected' : ''}>Prof. Bayisa (President)</option>
             <option value="sysadmin" ${user.role === 'sysadmin' ? 'selected' : ''}>Ato Kebede (System Administrator)</option>
           </select>
-          <button class="nav-logout-btn" id="logoutBtn" title="Log out">Logout</button>
+          <button class="nav-logout-btn" id="logoutBtn" title="Sign out">Sign Out</button>
         `;
         const logoutBtn = document.getElementById('logoutBtn');
         if (logoutBtn) logoutBtn.addEventListener('click', logout);

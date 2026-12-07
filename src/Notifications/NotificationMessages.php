@@ -11,14 +11,14 @@ use DateTimeImmutable;
  * What each person is told, for each thing that happens to a case.
  *
  * build() returns the message as parts (subject, heading, lead, details, notice, next step,
- * button). NotificationRenderer turns those parts into the email, the Telegram message and
- * the SMS. Nothing here sends anything.
+ * button). NotificationRenderer turns those parts into the email and the Telegram message.
+ * Nothing here sends anything.
  *
  * Rules every message keeps:
  * - University words (TEAM_WORKFLOW_GUIDE.md §5), never internal keys like 'dc_intake'.
  * - No student names or IDs in any message. People sign in to see them.
  * - A teacher is told a complaint is sealed only as "🔒 Sealed identity".
- * - Disciplinary messages are 'discreet': the subject, Telegram and SMS (all of which show
+ * - Disciplinary messages are 'discreet': the subject and Telegram (both of which show
  *   on a lock screen) say only that there is an update. Details are in the email body.
  * - The teacher named in a disciplinary case hears only the final decision (decided 5 Dec 2026).
  *
@@ -118,7 +118,6 @@ final class NotificationMessages
                     'next' => 'The Committee reviews new reports within 48 hours and may contact you. A disciplinary report cannot be withdrawn once it is filed, because the university must see it through.',
                     'action' => $this->trackButton(),
                     'short' => 'Your report has been received.',
-                    'sms' => true,
                 ]),
                 'dc' => $this->discreet([
                     'heading' => 'New disciplinary report',
@@ -127,7 +126,6 @@ final class NotificationMessages
                     'next' => $this->deadlineSentence('Review it, then set a hearing date or decline it with the facts'),
                     'action' => $this->button('Open the case file', 'committee_complaint_details.html'),
                     'short' => 'A new report needs the Disciplinary Committee.',
-                    'sms' => true,
                 ]),
                 'gender' => $this->genderNotice('A gender-related report has been filed with the Disciplinary Committee.'),
                 default => null,
@@ -284,7 +282,6 @@ final class NotificationMessages
                 'action' => $this->trackButton(),
                 'authority' => true,
                 'short' => 'Your complaint has been decided.',
-                'sms' => true,
             ],
             'teacher' => [
                 'subject' => "Case closed: {$this->course} ({$this->ref})",
@@ -339,7 +336,6 @@ final class NotificationMessages
                 'next' => $this->deadlineSentence('Review it and record your decision'),
                 'action' => $this->button('Open the case file', 'complaint_details.html'),
                 'short' => "An academic complaint needs the {$this->appealShort()}'s decision.",
-                'sms' => true,
             ],
             default => null,
         };
@@ -381,7 +377,6 @@ final class NotificationMessages
                 'next' => $this->appealSentence(),
                 'action' => $this->trackButton(),
                 'short' => 'A decision has been made on your complaint.',
-                'sms' => true,
             ];
             return $this->disciplinary ? $this->discreet($msg) : $msg;
         }
@@ -417,7 +412,6 @@ final class NotificationMessages
                 'next' => $this->appealSentence(),
                 'action' => $this->trackButton(),
                 'short' => 'A decision has been made on your complaint.',
-                'sms' => true,
             ];
         }
         if ($to === 'teacher' && $this->teacherWasInvolved()) {
@@ -488,7 +482,6 @@ final class NotificationMessages
                 'next' => $this->deadlineSentence('Review it, then set a hearing date, return it to the Head of Department, or decline it with the facts'),
                 'action' => $this->button('Open the case file', 'committee_complaint_details.html'),
                 'short' => 'A case was referred to the Disciplinary Committee.',
-                'sms' => true,
             ]),
             'gender' => $this->genderNotice('A case marked as gender-related has been referred to the Disciplinary Committee.'),
             default => null,
@@ -555,7 +548,6 @@ final class NotificationMessages
                 'next' => 'After the University Council meets, record its decision and upload the signed minutes.',
                 'action' => $this->button('Record the Council\'s decision', 'council_resolution.html'),
                 'short' => 'A case is ready for the University Council.',
-                'sms' => true,
             ]),
             default => null,
         };
@@ -601,7 +593,6 @@ final class NotificationMessages
                 'action' => $this->trackButton(),
                 'authority' => true,
                 'short' => 'The final decision on your case has been issued.',
-                'sms' => true,
             ]),
             'teacher' => $this->teacherDecision(),
             'dc' => $this->discreet([
@@ -643,7 +634,6 @@ final class NotificationMessages
             'no_sign_in' => true,
             // Lock screens show these, so they name no penalty.
             'short' => 'An official decision concerning you has been issued. Check your email or contact the Office of the President.',
-            'sms' => true,
         ];
     }
 
@@ -662,7 +652,6 @@ final class NotificationMessages
                 'next' => $this->deadlineSentence('Set the new hearing date'),
                 'action' => $this->button('Open the case file', 'committee_complaint_details.html'),
                 'short' => 'A case was sent back for a new hearing.',
-                'sms' => true,
             ]),
             'student' => $this->discreet([
                 'heading' => 'The case will be heard again',
@@ -709,7 +698,6 @@ final class NotificationMessages
                     'next' => 'Review the appeal and record your decision.',
                     'action' => $this->button('Open the case file', 'complaint_details.html'),
                     'short' => 'A new appeal needs the President\'s decision.',
-                    'sms' => true,
                 ]),
                 default => null,
             };
@@ -734,7 +722,6 @@ final class NotificationMessages
                 'next' => 'Review the appeal and record your decision.',
                 'action' => $this->button('Open the case file', 'complaint_details.html'),
                 'short' => "A new appeal needs the {$this->appealShort()}'s decision.",
-                'sms' => true,
             ],
             default => null,
         };
@@ -759,7 +746,6 @@ final class NotificationMessages
                 'action' => $this->trackButton(),
                 'authority' => true,
                 'short' => 'Your appeal has been decided.',
-                'sms' => true,
             ],
             'handler' => [
                 'subject' => "Appeal decided: {$this->course} ({$this->ref})",
@@ -806,7 +792,6 @@ final class NotificationMessages
                 'next' => 'Please respond as soon as possible. The Head of Department has also been told.',
                 'action' => $this->button('Respond to the complaint', 'teacher_respond.html'),
                 'short' => "Your response on {$this->course} is overdue.",
-                'sms' => true,
             ] : null,
             'handler' => [
                 'subject' => "Overdue: {$this->course} ({$this->ref})",
@@ -818,7 +803,6 @@ final class NotificationMessages
                 'next' => $teacherStage ? 'Follow up with the teacher concerned.' : 'Please act on it as soon as possible.',
                 'action' => $this->button('Open the case file', 'complaint_details.html'),
                 'short' => "A case is overdue: {$this->course}.",
-                'sms' => true,
             ],
             'dc' => $this->discreet([
                 'heading' => 'A case is overdue',
@@ -827,7 +811,6 @@ final class NotificationMessages
                 'next' => 'Please act on it as soon as possible.',
                 'action' => $this->button('Open the case file', 'committee_complaint_details.html'),
                 'short' => 'A Disciplinary Committee case is overdue.',
-                'sms' => true,
             ]),
             'vpaa', 'president' => $this->discreet([
                 'heading' => 'A case is overdue',
@@ -836,7 +819,6 @@ final class NotificationMessages
                 'next' => 'Please act on it as soon as possible.',
                 'action' => $this->button('Open the case file', 'complaint_details.html'),
                 'short' => 'A case with your office is overdue.',
-                'sms' => true,
             ]),
             default => null,
         };

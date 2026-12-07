@@ -37,7 +37,7 @@ final class RoleManager
     {
         self::requireSysadmin($actor);
         $stmt = $this->pdo->query(
-            'SELECT id, full_name, institutional_id, role, department, email, phone_e164, telegram_chat_id,
+            'SELECT id, full_name, institutional_id, role, department, email, telegram_chat_id,
                     is_active, activated_at, created_at
              FROM profiles ORDER BY role, full_name'
         );
@@ -68,7 +68,7 @@ final class RoleManager
             throw new DomainException('Enter the staff or student ID.', 422);
         }
         // Email is optional: students here rarely read their university mailbox, so the
-        // person is started with an activation code sent to their phone or Telegram instead.
+        // person is started with an activation code sent to their Telegram or given in person.
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             throw new DomainException('That email address does not look right. You can also leave it blank.', 422);
         }

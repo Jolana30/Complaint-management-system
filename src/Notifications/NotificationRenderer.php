@@ -6,15 +6,15 @@ namespace AmboCMS\Notifications;
 
 /**
  * Turns a message from NotificationMessages into what each channel sends:
- * an email (HTML and plain text), a Telegram message and an SMS.
+ * an email (HTML and plain text) and a Telegram message.
  *
  * Email layout follows DESIGN.md: warm paper ground, Ambo navy for structure, a serif
  * heading, and gold only as a rule under the header when an authority signed something
  * (an endorsement, a decree, a final decision). Email clients ignore web fonts and most
  * CSS, so it is built from tables with inline styles and system fonts.
  *
- * Discreet (disciplinary) messages: the subject, the inbox preview, Telegram and SMS
- * carry only the short, general line, because all four show on a lock screen.
+ * Discreet (disciplinary) messages: the subject, the inbox preview and Telegram
+ * carry only the short, general line, because all three show on a lock screen.
  */
 final class NotificationRenderer
 {
@@ -34,7 +34,7 @@ final class NotificationRenderer
 
     /**
      * @param array<string, mixed> $m
-     * @return array{subject: string, email_html: string, email_text: string, telegram_html: string, sms_text: string, button: ?array{label: string, url: string}, track_button: bool}
+     * @return array{subject: string, email_html: string, email_text: string, telegram_html: string, button: ?array{label: string, url: string}, track_button: bool}
      */
     public static function render(array $m, string $ref): array
     {
@@ -44,7 +44,6 @@ final class NotificationRenderer
             'email_html' => self::emailHtml($m),
             'email_text' => self::emailText($m),
             'telegram_html' => self::telegram($m, $ref),
-            'sms_text' => self::sms($m, $ref),
             'button' => $button,
             'track_button' => $button !== null,
         ];
@@ -197,23 +196,5 @@ final class NotificationRenderer
             $text .= "\n\n" . $e((string) $m['next']);
         }
         return $text . ($ref !== '' ? "\n\nCase <code>{$e($ref)}</code>" : '');
-    }
-
-    /**
-     * Short enough for one SMS where possible. A link is added only if it still fits.
-     *
-     * @param array<string, mixed> $m
-     */
-    public static function sms(array $m, string $ref): string
-    {
-        $text = 'Ambo University: ' . trim((string) ($m['short'] ?? $m['heading'])) . ($ref !== '' ? " Case {$ref}." : '');
-        $action = $m['action'] ?? null;
-        if (empty($m['discreet']) && is_array($action)) {
-            $withLink = $text . ' ' . $action['url'];
-            if (strlen($withLink) <= 160) {
-                return $withLink;
-            }
-        }
-        return $text;
     }
 }
