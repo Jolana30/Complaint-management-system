@@ -18,12 +18,21 @@ final class AdminLog
      */
     public static function append(PDO $pdo, array $actor, string $action, string $targetType, ?string $targetId, array $details = []): void
     {
+        $actorUuid = isset($actor['id']) && $actor['id'] !== '' ? (string) $actor['id'] : null;
+        if ($actorUuid !== null) {
+            $check = $pdo->prepare('SELECT 1 FROM profiles WHERE id = :id LIMIT 1');
+            $check->execute(['id' => $actorUuid]);
+            if (!$check->fetch()) {
+                $actorUuid = null;
+            }
+        }
+
         $stmt = $pdo->prepare(
             'INSERT INTO admin_audit_log (actor_uuid, actor_role, action, target_type, target_id, details, created_at)
              VALUES (:actor, :role, :action, :ttype, :tid, :details, :at)'
         );
         $stmt->execute([
-            'actor' => $actor['id'] ?? null,
+            'actor' => $actorUuid,
             'role' => (string) ($actor['role'] ?? 'system'),
             'action' => $action,
             'ttype' => $targetType,

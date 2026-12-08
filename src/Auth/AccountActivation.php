@@ -329,19 +329,30 @@ final class AccountActivation
         $this->assertMayIssueFor($actor, $target);
 
         $destination = $this->destinationFor($target, $delivery);
-        $authUserId = (string) ($target['auth_user_id'] ?? '');
-        if ($authUserId === '') {
-            throw new DomainException(
-                'This account is not finished yet. Ask University ICT to set up its login first.',
-                409
-            );
-        }
-
         $tempPassword = self::generateTemporaryPassword();
-        $this->auth->setPassword($authUserId, $tempPassword);
+        $authUserId = (string) ($target['auth_user_id'] ?? '');
+        $authEmail = (string) ($target['auth_email'] ?? '');
 
-        $stmt = $this->pdo->prepare('UPDATE profiles SET must_change_password = true WHERE id = :id');
-        $stmt->execute(['id' => $target['id']]);
+        if ($authUserId === '') {
+            if ($authEmail === '') {
+                $authEmail = SupabaseAuthAdmin::authEmailFor((string) $target['institutional_id']);
+            }
+            $authUserId = $this->auth->createUser($authEmail, $tempPassword, [
+                'full_name' => (string) $target['full_name'],
+            ]);
+            $stmt = $this->pdo->prepare(
+                'UPDATE profiles SET auth_email = :email, auth_user_id = :auth_id, must_change_password = true WHERE id = :id'
+            );
+            $stmt->execute([
+                'email' => $authEmail,
+                'auth_id' => $authUserId,
+                'id' => $target['id'],
+            ]);
+        } else {
+            $this->auth->setPassword($authUserId, $tempPassword);
+            $stmt = $this->pdo->prepare('UPDATE profiles SET must_change_password = true WHERE id = :id');
+            $stmt->execute(['id' => $target['id']]);
+        }
 
         AdminLog::append($this->pdo, $actor, 'temporary_password_issued', 'profile', (string) $target['id'], [
             'institutional_id' => $target['institutional_id'],
