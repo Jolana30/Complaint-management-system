@@ -80,17 +80,21 @@
       <section class="card" aria-labelledby="roleTitle">
         <div class="card-title">
           <h2 id="roleTitle">Change a Role or Account Status</h2>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <label class="sr-only" for="roleRoleFilter">Filter by current role</label>
-            <select id="roleRoleFilter" class="filter-input" style="min-width:165px;">
-              <option value="">All roles</option>
-            </select>
-            <label class="sr-only" for="roleAccountFilter">Filter accounts</label>
-            <input type="text" id="roleAccountFilter" class="filter-input" placeholder="Search name, ID or dept" autocomplete="off">
-          </div>
         </div>
         <div class="error-summary" id="roleError" role="alert" tabindex="-1"></div>
         <form id="roleForm" novalidate>
+          <div class="form-row">
+            <div class="form-group">
+              <label for="roleAccountFilter">Filter accounts</label>
+              <input type="text" id="roleAccountFilter" placeholder="Search name, ID or department" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="roleRoleFilter">Filter by current role</label>
+              <select id="roleRoleFilter">
+                <option value="">All roles</option>
+              </select>
+            </div>
+          </div>
           <div class="form-row">
             <div class="form-group">
               <label for="roleAccount">Account <span class="required" aria-hidden="true">*</span></label>
