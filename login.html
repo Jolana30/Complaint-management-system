@@ -111,17 +111,12 @@
           <div style="text-align: center; margin-bottom: var(--space-6);">
             <img src="assets/images/logo.png" alt="" width="64" height="64" style="width: 64px; height: 64px; border-radius: var(--radius-lg); margin-bottom: var(--space-3);">
             <h1 style="font-family: var(--font-serif); font-size: var(--text-title); margin-bottom: var(--space-1);">Ambo University complaints</h1>
-            <p style="color: var(--text-muted); font-size: var(--text-label); margin: 0;">Sign in with your university ID.</p>
-          </div>
-
-          <div class="auth-switch" role="tablist" aria-label="How to sign in">
-            <button type="button" id="tabSignIn" role="tab" aria-selected="true" aria-controls="signInForm">Sign in</button>
-            <button type="button" id="tabActivate" role="tab" aria-selected="false" aria-controls="activateForm">First time here</button>
+            <p style="color: var(--text-muted); font-size: var(--text-label); margin: 0;">Sign in with the university ID and password from your paper.</p>
           </div>
 
           <p class="auth-error" id="authError" role="alert"></p>
 
-          <form id="signInForm" role="tabpanel" aria-labelledby="tabSignIn" novalidate>
+          <form id="signInForm" novalidate>
             <div class="form-group">
               <label for="signInId">Student or staff ID <span class="required" aria-hidden="true">*</span></label>
               <input type="text" id="signInId" name="username" required autocomplete="username"
@@ -139,52 +134,9 @@
 
             <button type="submit" class="btn" style="width: 100%;">Sign in</button>
             <p class="auth-note" style="margin: var(--space-4) 0 0;">
-              Forgotten your password? Ask your department to send you a new activation code.
+              First time signing in? Use the ID and password on your paper — a popup will ask you to set a new personal password.
+              Forgotten your password? Ask your department or ICT for a temporary password.
             </p>
-          </form>
-
-          <form id="activateForm" role="tabpanel" aria-labelledby="tabActivate" novalidate hidden>
-            <p class="auth-note">
-              Your department sends a one-time code to your Telegram or gives it to you in person. Use it once here and
-              choose your own password. Nobody from the university will ever ask you for that code.
-            </p>
-
-            <div class="form-group">
-              <label for="activateId">Student or staff ID <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="activateId" name="username" required autocomplete="username"
-                     autocapitalize="none" spellcheck="false" placeholder="ugr/12345/16"
-                     style="font-family: var(--font-mono);">
-            </div>
-
-            <div class="form-group">
-              <label for="activateCode">Activation code <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="activateCode" name="one-time-code" required autocomplete="one-time-code"
-                     autocapitalize="characters" spellcheck="false" maxlength="13" placeholder="K7M29-XQD4B"
-                     style="font-family: var(--font-mono); text-transform: uppercase;">
-            </div>
-
-            <div class="form-group">
-              <label for="activatePassword">Choose a password <span class="required" aria-hidden="true">*</span></label>
-              <div class="pwd-wrapper">
-                <input type="password" id="activatePassword" name="new-password" required autocomplete="new-password"
-                       minlength="10" aria-describedby="passwordRule">
-                <button type="button" class="pwd-toggle-btn" data-toggles="activatePassword" aria-label="Show password"></button>
-              </div>
-              <p class="auth-note" id="passwordRule" style="margin-top: var(--space-2);">
-                At least 10 characters. Use something you do not use anywhere else, and never your
-                university portal password.
-              </p>
-            </div>
-
-            <div class="form-group">
-              <label for="activateConfirm">Type it again <span class="required" aria-hidden="true">*</span></label>
-              <div class="pwd-wrapper">
-                <input type="password" id="activateConfirm" name="confirm-password" required autocomplete="new-password">
-                <button type="button" class="pwd-toggle-btn" data-toggles="activateConfirm" aria-label="Show password"></button>
-              </div>
-            </div>
-
-            <button type="submit" class="btn" style="width: 100%;">Set my password and sign in</button>
           </form>
 
           <div class="demo-accounts">
@@ -217,9 +169,6 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const signInForm = document.getElementById('signInForm');
-      const activateForm = document.getElementById('activateForm');
-      const tabSignIn = document.getElementById('tabSignIn');
-      const tabActivate = document.getElementById('tabActivate');
       const errorBox = document.getElementById('authError');
 
       const eyeOpen = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
@@ -246,19 +195,6 @@
         errorBox.textContent = '';
         errorBox.classList.remove('is-shown');
       }
-
-      function showPanel(which) {
-        const activating = which === 'activate';
-        tabSignIn.setAttribute('aria-selected', String(!activating));
-        tabActivate.setAttribute('aria-selected', String(activating));
-        signInForm.hidden = activating;
-        activateForm.hidden = !activating;
-        clearError();
-      }
-
-      tabSignIn.addEventListener('click', () => showPanel('signin'));
-      tabActivate.addEventListener('click', () => showPanel('activate'));
-      if (new URLSearchParams(window.location.search).get('activate') !== null) showPanel('activate');
 
       // Keep the button honest about what is happening, and stop a second submit.
       async function submitting(form, label, work) {
@@ -291,36 +227,18 @@
 
         submitting(signInForm, 'Signing in...', async () => {
           const res = await window.AmboCMS.signIn(id, password);
-          if (res.ok && res.user) goToDashboard(res.user);
-          else showError(res.error || 'We could not sign you in. Please try again.');
-        });
-      });
-
-      activateForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        clearError();
-        const id = document.getElementById('activateId').value.trim();
-        const code = document.getElementById('activateCode').value.trim();
-        const password = document.getElementById('activatePassword').value;
-        const confirm = document.getElementById('activateConfirm').value;
-
-        if (!id || !code) {
-          showError('Enter your ID and the code your department sent you.');
-          return;
-        }
-        if (password.length < 10) {
-          showError('Your password needs at least 10 characters.');
-          return;
-        }
-        if (password !== confirm) {
-          showError('The two passwords are not the same.');
-          return;
-        }
-
-        submitting(activateForm, 'Setting your password...', async () => {
-          const res = await window.AmboCMS.activateAccount(id, code, password);
-          if (res.ok && res.user) goToDashboard(res.user);
-          else showError(res.error || 'We could not set up your account. Please try again.');
+          if (res.ok && res.user) {
+            if (res.must_change_password || res.user.must_change_password) {
+              window.AmboCMS.showForcePasswordChangeModal({
+                currentPassword: password,
+                onSuccess: (updatedUser) => goToDashboard(updatedUser || res.user)
+              });
+            } else {
+              goToDashboard(res.user);
+            }
+          } else {
+            showError(res.error || 'We could not sign you in. Please try again.');
+          }
         });
       });
 

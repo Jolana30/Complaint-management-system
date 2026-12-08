@@ -856,7 +856,7 @@ putenv('SUPABASE_URL=');
 if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $adb2 = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $adb2->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT,
-        telegram_chat_id TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, is_active INTEGER DEFAULT 1)');
+        telegram_chat_id TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, must_change_password INTEGER DEFAULT 1, is_active INTEGER DEFAULT 1)');
     $adb2->exec('CREATE TABLE activation_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id TEXT, code_hash TEXT, issued_by TEXT,
         issued_at TEXT, expires_at TEXT, used_at TEXT, attempts INTEGER DEFAULT 0, delivered_to TEXT)');
     $adb2->exec('CREATE TABLE auth_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, identifier TEXT, kind TEXT, succeeded INTEGER, attempted_at TEXT)');
@@ -923,44 +923,57 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     assertTrue($stored['code_hash'] !== $issued['code'], 'Only the hash of the code is stored');
     assertTrue(in_array('activation_code_issued', array_column($adb2->query('SELECT action FROM admin_audit_log')->fetchAll(), 'action'), true), 'Issuing a code is logged');
 
-    // Redeeming it
-    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'short'), 422, 'A short password is refused');
-    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'ugr1234516'), 422, 'A password that is just the ID is refused');
-    $expect(fn () => $activation->activate('ugr/12345/16', 'AAAAA-BBBBB', 'a-good-long-password'), 401, 'A wrong code is refused');
-    $expect(fn () => $activation->activate('ugr/99999/16', $issued['code'], 'a-good-long-password'), 401, 'An unknown ID gets the same answer as a wrong code');
+    // Redeeming it with the updated password policy (min 8, number, capital letter, special char)
+    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'Ab1!567'), 422, 'A password shorter than 8 chars is refused');
+    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'Abcdefg!'), 422, 'A password without a number is refused');
+    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'abcdef1!'), 422, 'A password without a capital letter is refused');
+    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'Abcdef12'), 422, 'A password without a special character is refused');
+    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'ugr/12345/16'), 422, 'A password that is just the ID is refused');
+    $expect(fn () => $activation->activate('ugr/12345/16', 'AAAAA-BBBBB', 'Strong@1'), 401, 'A wrong code is refused');
+    $expect(fn () => $activation->activate('ugr/99999/16', $issued['code'], 'Strong@1'), 401, 'An unknown ID gets the same answer as a wrong code');
 
-    $done = $activation->activate('ugr/12345/16', strtolower(str_replace('-', ' ', $issued['code'])), 'a-good-long-password');
+    $done = $activation->activate('ugr/12345/16', strtolower(str_replace('-', ' ', $issued['code'])), 'Strong@1');
     assertSame('student', $done['user']['role'], 'Activation signs the person in with their real role');
     assertTrue(!isset($done['user']['auth_email']), 'The internal login address is never sent to the browser');
-    assertTrue($fakeAuth->byId['login-p-stu'] === 'a-good-long-password', 'The chosen password is set on the login, not stored here');
+    assertTrue($fakeAuth->byId['login-p-stu'] === 'Strong@1', 'The chosen password is set on the login, not stored here');
     assertSame(0, (int) $adb2->query("SELECT COUNT(*) AS n FROM activation_codes WHERE profile_id = 'p-stu' AND used_at IS NULL")->fetch()['n'], 'The code is spent');
-    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'another-long-password'), 401, 'The same code cannot be used twice');
+    $expect(fn () => $activation->activate('ugr/12345/16', $issued['code'], 'Strong@2'), 401, 'The same code cannot be used twice');
 
     // Signing in afterwards
-    $signedIn = $activation->login('UGR/12345/16', 'a-good-long-password');
+    $signedIn = $activation->login('UGR/12345/16', 'Strong@1');
     assertSame('token-for-login-p-stu', $signedIn['session']['access_token'], 'The ID is matched whatever its case');
     $expect(fn () => $activation->login('ugr/12345/16', 'wrong-password-here'), 401, 'A wrong password is refused');
-    $expect(fn () => $activation->login('FAC/4891/08', 'a-good-long-password'), 409, 'An account nobody has activated yet says so, rather than failing silently');
+
+    // Paper-based temporary password flow & enforced change on login
+    $issuedTemp = $activation->issueTemporaryPassword($sysadmin, 'p-tch', 'screen');
+    assertTrue(strlen($issuedTemp['password']) >= 8, 'Generated temporary password meets minimum length');
+    $tempLogin = $activation->login('FAC/4891/08', $issuedTemp['password']);
+    assertTrue($tempLogin['must_change_password'] === true, 'Logging in with a temporary password flags must_change_password');
+    $expect(fn () => $activation->changePassword(['id' => 'p-tch', 'role' => 'teacher'], 'weakpass', $issuedTemp['password']), 422, 'Forced password change enforces policy');
+    $changed = $activation->changePassword(['id' => 'p-tch', 'role' => 'teacher'], 'Teacher#99', $issuedTemp['password']);
+    assertTrue($changed['must_change_password'] === false, 'Changing password clears must_change_password');
+    $afterChangeLogin = $activation->login('FAC/4891/08', 'Teacher#99');
+    assertTrue($afterChangeLogin['must_change_password'] === false, 'Subsequent login no longer forces password change');
 
     // A new code retires the old one
     $first = $activation->issueCode($sysadmin, 'p-tch', 'screen');
     $second = $activation->issueCode($sysadmin, 'p-tch', 'screen');
     assertSame(1, (int) $adb2->query("SELECT COUNT(*) AS n FROM activation_codes WHERE profile_id = 'p-tch' AND used_at IS NULL")->fetch()['n'], 'Only one code is ever live for a person');
-    $expect(fn () => $activation->activate('FAC/4891/08', $first['code'], 'a-good-long-password'), 401, 'Issuing a new code kills the previous one');
+    $expect(fn () => $activation->activate('FAC/4891/08', $first['code'], 'Strong@1'), 401, 'Issuing a new code kills the previous one');
 
     // Guessing at a code burns it; guessing at an account pauses it
     $adb2->exec("DELETE FROM auth_attempts");
     $target = $activation->issueCode($sysadmin, 'p-tch', 'screen');
     for ($i = 0; $i < 5; $i++) {
-        try { $activation->activate('FAC/4891/08', 'ZZZZZ-ZZZZ' . $i, 'a-good-long-password'); } catch (DomainException $e) { /* expected */ }
+        try { $activation->activate('FAC/4891/08', 'ZZZZZ-ZZZZ' . $i, 'Strong@1'); } catch (DomainException $e) { /* expected */ }
     }
-    $expect(fn () => $activation->activate('FAC/4891/08', $target['code'], 'a-good-long-password'), 401, 'After five wrong guesses even the right code is dead');
+    $expect(fn () => $activation->activate('FAC/4891/08', $target['code'], 'Strong@1'), 401, 'After five wrong guesses even the right code is dead');
 
     $adb2->exec("DELETE FROM auth_attempts");
     for ($i = 0; $i < 8; $i++) {
         try { $activation->login('ugr/12345/16', 'wrong-password-' . $i); } catch (DomainException $e) { /* expected */ }
     }
-    $expect(fn () => $activation->login('ugr/12345/16', 'a-good-long-password'), 429, 'Repeated failures pause the account, even for the right password');
+    $expect(fn () => $activation->login('ugr/12345/16', 'Strong@1'), 429, 'Repeated failures pause the account, even for the right password');
 
     // The login address is derived, stable, and does not collide on punctuation alone
     assertSame(

@@ -1490,11 +1490,46 @@
     return apiRequest('api/admin/accounts.php', { method: 'GET' });
   }
 
+  async function createAccountOnServer({ fullName, staffId, email, role, department }) {
+    return apiRequest('api/admin/accounts.php', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'create',
+        full_name: fullName,
+        institutional_id: staffId,
+        email: email || '',
+        role,
+        department,
+      })
+    });
+  }
+
   async function issueActivationCode(profileId, delivery) {
     return apiRequest('api/auth/issue_code.php', {
       method: 'POST',
       body: JSON.stringify({ profile_id: profileId, delivery })
     });
+  }
+
+  async function issueTemporaryPassword(profileId, delivery) {
+    return apiRequest('api/auth/issue_password.php', {
+      method: 'POST',
+      body: JSON.stringify({ profile_id: profileId, delivery })
+    });
+  }
+
+  function validatePasswordPolicy(password) {
+    const p = String(password || '');
+    const checks = {
+      length: p.length >= 8,
+      number: /[0-9]/.test(p),
+      upper: /[A-Z]/.test(p),
+      special: /[^a-zA-Z0-9]/.test(p),
+    };
+    return {
+      valid: checks.length && checks.number && checks.upper && checks.special,
+      checks,
+    };
   }
 
   async function signIn(institutionalId, password) {
@@ -1506,6 +1541,23 @@
     return res;
   }
 
+  async function changePassword(newPassword, currentPassword) {
+    const payload = { new_password: newPassword };
+    if (currentPassword) payload.current_password = currentPassword;
+    const res = await apiRequest('api/auth/change_password.php', {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    });
+    if (res.ok) {
+      if (res.session) {
+        setSession(res.session, res.user);
+      } else if (res.user) {
+        setCurrentUser({ ...res.user, role: normalizeRole(res.user.role) });
+      }
+    }
+    return res;
+  }
+
   async function activateAccount(institutionalId, code, password) {
     const res = await apiRequest('api/auth/activate.php', {
       method: 'POST',
@@ -1513,6 +1565,180 @@
     });
     if (res.ok && res.session) setSession(res.session, res.user);
     return res;
+  }
+
+  function showForcePasswordChangeModal({ currentPassword = '', onSuccess } = {}) {
+    if (document.getElementById('forcePwdModalOverlay')) return;
+
+    if (!document.getElementById('forcePwdModalStyles')) {
+      const style = document.createElement('style');
+      style.id = 'forcePwdModalStyles';
+      style.textContent = `
+        .force-pwd-overlay {
+          position: fixed; inset: 0; z-index: 10000;
+          background: rgba(15, 23, 42, 0.72);
+          backdrop-filter: blur(4px);
+          display: flex; align-items: center; justify-content: center;
+          padding: 16px;
+        }
+        .force-pwd-dialog {
+          background: var(--surface, #ffffff);
+          color: var(--text-primary, #0f172a);
+          border: 1px solid var(--border-color, #e2e8f0);
+          border-radius: 14px;
+          box-shadow: 0 24px 48px rgba(0, 0, 0, 0.25);
+          width: 100%; max-width: 440px;
+          padding: 28px;
+          max-height: 92vh; overflow-y: auto;
+        }
+        .force-pwd-dialog h2 {
+          margin: 0 0 6px; font-size: 1.25rem; font-family: var(--font-serif, serif);
+        }
+        .force-pwd-rules {
+          list-style: none; padding: 10px 12px; margin: 10px 0 16px;
+          background: var(--surface-alt, #f8fafc);
+          border: 1px solid var(--border-color, #e2e8f0);
+          border-radius: 8px; font-size: 0.85rem;
+          display: flex; flex-direction: column; gap: 5px;
+        }
+        .force-pwd-rules li { display: flex; align-items: center; gap: 8px; color: var(--text-muted, #64748b); }
+        .force-pwd-rules li.is-met { color: #15803d; font-weight: 600; }
+        .force-pwd-rules li::before { content: '○'; font-size: 0.85em; }
+        .force-pwd-rules li.is-met::before { content: '✓'; }
+        .force-pwd-pwd-wrap { position: relative; display: flex; align-items: center; }
+        .force-pwd-pwd-wrap input { width: 100%; padding-right: 42px; }
+        .force-pwd-eye {
+          position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+          background: transparent; border: none; color: var(--text-muted, #64748b);
+          cursor: pointer; padding: 5px; display: inline-flex; align-items: center;
+        }
+      `;
+      document.head.appendChild(style);
+    }
+
+    const user = getCurrentUser();
+    const overlay = document.createElement('div');
+    overlay.id = 'forcePwdModalOverlay';
+    overlay.className = 'force-pwd-overlay';
+    overlay.setAttribute('role', 'dialog');
+    overlay.setAttribute('aria-modal', 'true');
+    overlay.setAttribute('aria-labelledby', 'forcePwdTitle');
+
+    const eyeOpen = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
+    const eyeOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
+
+    overlay.innerHTML = `
+      <div class="force-pwd-dialog">
+        <h2 id="forcePwdTitle">Change your temporary password</h2>
+        <p style="margin: 0 0 14px; color: var(--text-muted, #64748b); font-size: 0.92rem;">
+          ${user ? `Signed in as <strong>${escapeHtml(user.name)}</strong> (${escapeHtml(user.institutional_id || '')}). ` : ''}
+          For better security, you must replace your temporary password before continuing.
+        </p>
+        <p class="auth-error" id="forcePwdError" role="alert" style="margin-bottom: 12px;"></p>
+        <form id="forcePwdForm" novalidate>
+          <div class="form-group">
+            <label for="forceNewPwd">New password <span class="required" aria-hidden="true">*</span></label>
+            <div class="force-pwd-pwd-wrap">
+              <input type="password" id="forceNewPwd" autocomplete="new-password" required minlength="8">
+              <button type="button" class="force-pwd-eye" data-pwd-target="forceNewPwd" aria-label="Show password">${eyeOpen}</button>
+            </div>
+          </div>
+          <ul class="force-pwd-rules" id="forcePwdRules" aria-live="polite">
+            <li data-rule="length">Minimum 8 characters</li>
+            <li data-rule="number">At least 1 number (0-9)</li>
+            <li data-rule="upper">At least 1 capital letter (A-Z)</li>
+            <li data-rule="special">At least 1 special character (!@#$%^&* etc.)</li>
+          </ul>
+          <div class="form-group">
+            <label for="forceConfirmPwd">Confirm new password <span class="required" aria-hidden="true">*</span></label>
+            <div class="force-pwd-pwd-wrap">
+              <input type="password" id="forceConfirmPwd" autocomplete="new-password" required minlength="8">
+              <button type="button" class="force-pwd-eye" data-pwd-target="forceConfirmPwd" aria-label="Show password">${eyeOpen}</button>
+            </div>
+          </div>
+          <button type="submit" class="btn btn-primary" id="forcePwdSubmit" style="width: 100%; margin-top: 6px;">Save new password &amp; continue</button>
+        </form>
+        <div style="text-align: center; margin-top: 14px;">
+          <button type="button" class="link-button" id="forcePwdLogout" style="font-size: 0.85rem;">Sign out and use another account</button>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+
+    const newInput = document.getElementById('forceNewPwd');
+    const confirmInput = document.getElementById('forceConfirmPwd');
+    const errEl = document.getElementById('forcePwdError');
+    const submitBtn = document.getElementById('forcePwdSubmit');
+    const rulesList = document.getElementById('forcePwdRules');
+
+    overlay.querySelectorAll('.force-pwd-eye').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = document.getElementById(btn.dataset.pwdTarget);
+        const hidden = target.type === 'password';
+        target.type = hidden ? 'text' : 'password';
+        btn.innerHTML = hidden ? eyeOff : eyeOpen;
+        btn.setAttribute('aria-label', hidden ? 'Hide password' : 'Show password');
+      });
+    });
+
+    function updateRules() {
+      const { checks } = validatePasswordPolicy(newInput.value);
+      Object.keys(checks).forEach(key => {
+        const li = rulesList.querySelector(`[data-rule="${key}"]`);
+        if (li) li.classList.toggle('is-met', checks[key]);
+      });
+    }
+    newInput.addEventListener('input', updateRules);
+
+    document.getElementById('forcePwdLogout').addEventListener('click', () => {
+      overlay.remove();
+      logout();
+    });
+
+    document.getElementById('forcePwdForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errEl.textContent = '';
+      errEl.classList.remove('is-shown');
+
+      const pwd = newInput.value;
+      const confirm = confirmInput.value;
+      const policy = validatePasswordPolicy(pwd);
+      if (!policy.valid) {
+        errEl.textContent = 'Password must be at least 8 characters with a number, a capital letter, and a special character.';
+        errEl.classList.add('is-shown');
+        return;
+      }
+      if (pwd !== confirm) {
+        errEl.textContent = 'The two passwords do not match.';
+        errEl.classList.add('is-shown');
+        return;
+      }
+      if (currentPassword && pwd === currentPassword) {
+        errEl.textContent = 'Choose a new password different from your temporary password.';
+        errEl.classList.add('is-shown');
+        return;
+      }
+
+      submitBtn.disabled = true;
+      const orig = submitBtn.textContent;
+      submitBtn.textContent = 'Saving password...';
+      try {
+        const res = await changePassword(pwd, currentPassword);
+        if (res.ok) {
+          overlay.remove();
+          showToast('Password updated successfully.', 'success', 2000);
+          if (typeof onSuccess === 'function') onSuccess(res.user || getCurrentUser());
+        } else {
+          errEl.textContent = res.error || 'Could not update password. Please try again.';
+          errEl.classList.add('is-shown');
+        }
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = orig;
+      }
+    });
+
+    setTimeout(() => newInput.focus(), 50);
   }
 
   function homePageFor(role) {
@@ -2442,9 +2668,14 @@
     normalizeReference,
     copyRefButton,
     signIn,
+    changePassword,
     activateAccount,
     fetchAccounts,
+    createAccountOnServer,
     issueActivationCode,
+    issueTemporaryPassword,
+    validatePasswordPolicy,
+    showForcePasswordChangeModal,
     isSignedIn,
     getSession,
     homePageFor,
@@ -2509,6 +2740,17 @@
     initDraftAutoSave();
     initStudentIdValidator();
     initPWA();
+    const current = getCurrentUser();
+    if (isSignedIn() && current && current.must_change_password) {
+      showForcePasswordChangeModal({
+        onSuccess: (updatedUser) => {
+          const page = window.location.pathname.split('/').pop() || 'index.html';
+          if (page === 'login.html' && updatedUser) {
+            window.location.href = homePageFor(updatedUser.role);
+          }
+        }
+      });
+    }
   });
 
 })();

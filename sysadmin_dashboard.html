@@ -67,28 +67,28 @@
 
       <section class="card" aria-labelledby="startTitle">
         <div class="card-title">
-          <h2 id="startTitle">Start someone's account</h2>
-          <span class="form-hint">A one-time code lets them choose their own password. It works once and expires in 7 days.</span>
+          <h2 id="startTitle">Issue Temporary Password</h2>
+          <span class="form-hint">Generate a temporary password to include on their paper (or send via Telegram). They will be forced to change it on their next sign-in.</span>
         </div>
         <div class="error-summary" id="startError" role="alert" tabindex="-1"></div>
         <p class="form-hint" id="startUnavailable" hidden></p>
         <form id="startForm" novalidate>
           <div class="form-row">
             <div class="form-group">
-              <label for="startAccount">Who needs a code</label>
+              <label for="startAccount">Account</label>
               <select id="startAccount" required></select>
             </div>
             <div class="form-group">
-              <label for="startDelivery">Send it by</label>
+              <label for="startDelivery">Delivery method</label>
               <select id="startDelivery">
+                <option value="screen">Show it here, to put on their paper</option>
                 <option value="telegram">Their Telegram</option>
-                <option value="screen">Show it here, to hand over in person</option>
               </select>
               <span class="form-hint" id="startDeliveryHint"></span>
             </div>
           </div>
           <div class="form-actions">
-            <button type="submit" class="btn btn-primary" id="startSubmit">Send activation code</button>
+            <button type="submit" class="btn btn-primary" id="startSubmit">Issue Temporary Password</button>
           </div>
         </form>
         <div id="startResult" hidden></div>
@@ -150,9 +150,9 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label for="newEmail">University email <span class="required" aria-hidden="true">*</span></label>
+              <label for="newEmail">University email (optional)</label>
               <input type="email" id="newEmail" autocomplete="off" spellcheck="false">
-              <span class="form-hint">An invitation is sent here; the person sets their own password.</span>
+              <span class="form-hint">Optional. Used only for notifications; login uses their ID and temporary password.</span>
             </div>
             <div class="form-group">
               <label for="newDept">Department <span class="required" aria-hidden="true">*</span></label>
@@ -166,9 +166,10 @@
             <span class="form-hint">Disciplinary Committee, President and administrator roles are requested after the account exists, so a second administrator approves them.</span>
           </div>
           <div class="form-actions-split">
-            <button type="submit" class="btn btn-primary">Create Account &amp; Send Invitation</button>
+            <button type="submit" class="btn btn-primary" id="newSubmit">Create Account &amp; Generate Password</button>
           </div>
         </form>
+        <div id="newResult" hidden></div>
       </section>
 
       <section class="card" aria-labelledby="semesterTitle">
@@ -241,7 +242,8 @@
           .forEach(a => {
             const option = document.createElement('option');
             option.value = a.id;
-            const started = a.activated_at ? 'already set up' : 'not started yet';
+            const mustChange = a.must_change_password === true || a.must_change_password === 'true' || !a.activated_at;
+            const started = mustChange ? 'needs password change' : 'active';
             option.textContent = `${a.full_name} — ${a.institutional_id} (${A.ROLE_NAMES[a.role] || a.role}, ${started})`;
             select.appendChild(option);
           });
@@ -265,8 +267,8 @@
         if (!person) { hint.textContent = ''; return; }
         const judging = ['dc', 'vpaa', 'president', 'sysadmin'].includes(person.role);
         if (how === 'telegram' && !person.telegram_chat_id) hint.textContent = 'This person has not linked Telegram.';
-        else if (how === 'screen' && judging) hint.textContent = 'A code for this role has to go to their own Telegram, never to your screen.';
-        else if (how === 'screen') hint.textContent = 'Read it to them in person. Do not send it in a chat message.';
+        else if (how === 'screen' && judging) hint.textContent = 'A temporary password for this role has to go to their own Telegram, never to your screen.';
+        else if (how === 'screen') hint.textContent = 'Include this ID and temporary password on their paper. They will be required to change it on first login.';
         else hint.textContent = '';
       }
 
@@ -280,11 +282,11 @@
         const button = el('startSubmit');
         button.disabled = true;
         const label = button.textContent;
-        button.textContent = 'Sending...';
+        button.textContent = 'Issuing...';
         try {
-          const res = await A.issueActivationCode(person.id, el('startDelivery').value);
+          const res = await A.issueTemporaryPassword(person.id, el('startDelivery').value);
           if (!res.ok) {
-            el('startError').textContent = res.error || 'The code could not be sent.';
+            el('startError').textContent = res.error || 'The temporary password could not be issued.';
             el('startError').focus();
             return;
           }
@@ -294,20 +296,20 @@
           box.hidden = false;
           const line = document.createElement('p');
           line.className = 'form-hint';
-          line.textContent = res.code
-            ? `Code for ${res.person.full_name}. Read it to them in person; it will not be shown again.`
+          line.textContent = res.password
+            ? `Credentials for ${res.person.full_name} (${res.person.institutional_id}). Include this on their paper; they will be forced to change it on login.`
             : (res.delivered
                 ? `Sent to ${res.delivered_to} for ${res.person.full_name}.`
-                : `The code was created for ${res.person.full_name}, but sending it to ${res.delivered_to} failed. Issue another one.`);
+                : `The temporary password was created for ${res.person.full_name}, but sending it to ${res.delivered_to} failed. Issue another one.`);
           box.appendChild(line);
 
-          if (res.code) {
-            const code = document.createElement('p');
-            code.style.cssText = 'font-family: var(--font-mono); font-size: var(--text-subtitle); font-weight: 600; letter-spacing: 0.04em; margin: var(--space-2) 0;';
-            code.textContent = res.code;
-            box.appendChild(code);
+          if (res.password) {
+            const cred = document.createElement('p');
+            cred.style.cssText = 'font-family: var(--font-mono); font-size: var(--text-subtitle); font-weight: 600; letter-spacing: 0.04em; margin: var(--space-2) 0;';
+            cred.textContent = `ID: ${res.person.institutional_id}   |   Password: ${res.password}`;
+            box.appendChild(cred);
           }
-          A.showToast('Activation code issued.', 'success');
+          A.showToast('Temporary password issued.', 'success');
           loadServerAccounts();
         } finally {
           button.disabled = false;
@@ -430,14 +432,57 @@
         } catch (err) { fail('roleError', err); }
       });
 
-      el('newForm').addEventListener('submit', e => {
+      el('newForm').addEventListener('submit', async e => {
         e.preventDefault();
         el('newError').textContent = '';
+        el('newResult').hidden = true;
+        const payload = {
+          fullName: el('newName').value,
+          staffId: el('newStaffId').value,
+          email: el('newEmail').value,
+          role: el('newRole').value,
+          department: el('newDept').value,
+        };
+
+        if (A.isSignedIn()) {
+          const btn = el('newSubmit');
+          btn.disabled = true;
+          const orig = btn.textContent;
+          btn.textContent = 'Creating...';
+          try {
+            const res = await A.createAccountOnServer(payload);
+            if (!res.ok) {
+              fail('newError', new Error(res.error || 'Account could not be created.'));
+              return;
+            }
+            const acc = res.account || {};
+            const box = el('newResult');
+            box.textContent = '';
+            box.hidden = false;
+            const note = document.createElement('p');
+            note.className = 'form-hint';
+            note.textContent = `Account created for ${acc.full_name}. Put these credentials on their paper; they will be forced to change the password on first login:`;
+            box.appendChild(note);
+            if (acc.temporary_password) {
+              const cred = document.createElement('p');
+              cred.style.cssText = 'font-family: var(--font-mono); font-size: var(--text-subtitle); font-weight: 600; letter-spacing: 0.04em; margin: var(--space-2) 0;';
+              cred.textContent = `ID: ${acc.institutional_id}   |   Password: ${acc.temporary_password}`;
+              box.appendChild(cred);
+            }
+            el('newForm').reset();
+            ok(`Account created for ${acc.full_name}.`);
+            loadServerAccounts();
+          } finally {
+            btn.disabled = false;
+            btn.textContent = orig;
+          }
+          return;
+        }
+
         try {
-          const acc = A.adminCreateAccount({ fullName: el('newName').value, staffId: el('newStaffId').value,
-            email: el('newEmail').value, role: el('newRole').value, department: el('newDept').value });
+          const acc = A.adminCreateAccount(payload);
           el('newForm').reset();
-          ok(`Account created for ${acc.fullName}. Invitation sent to ${acc.email}.`);
+          ok(`Demo account created for ${acc.fullName} (browser-only preview).`);
         } catch (err) { fail('newError', err); }
       });
 

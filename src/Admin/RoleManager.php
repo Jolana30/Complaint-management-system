@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmboCMS\Admin;
 
+use AmboCMS\Auth\AccountActivation;
 use AmboCMS\Auth\AuthDirectory;
 use AmboCMS\Auth\SupabaseAuthAdmin;
 use AmboCMS\Security\AuthMiddleware;
@@ -88,10 +89,11 @@ final class RoleManager
         }
 
         // The login is created first and the profile takes its id, because everything in
-        // the system identifies a person by that one id. The password set here is random and
-        // thrown away: the person never uses it, and replaces it when they redeem their code.
+        // the system identifies a person by that one id. A temporary password is generated
+        // so it can be printed on the user's paper; must_change_password defaults to true.
         $authEmail = SupabaseAuthAdmin::authEmailFor($staffId);
-        $authUserId = $directory->createUser($authEmail, bin2hex(random_bytes(24)), ['full_name' => $name]);
+        $tempPassword = AccountActivation::generateTemporaryPassword();
+        $authUserId = $directory->createUser($authEmail, $tempPassword, ['full_name' => $name]);
         $id = self::newUuid();
 
         $this->pdo->beginTransaction();
@@ -117,7 +119,9 @@ final class RoleManager
             $this->pdo->rollBack();
             throw $e;
         }
-        return $this->profile($id);
+        $profile = $this->profile($id);
+        $profile['temporary_password'] = $tempPassword;
+        return $profile;
     }
 
     /**

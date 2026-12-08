@@ -35,7 +35,7 @@ final class AccountActivation
     private const MAX_ATTEMPTS_PER_WINDOW = 8;
     private const ATTEMPT_WINDOW_MINUTES = 15;
 
-    private const MIN_PASSWORD_LENGTH = 10;
+    private const MIN_PASSWORD_LENGTH = 8;
 
     public function __construct(
         private readonly PDO $pdo,
@@ -230,7 +230,11 @@ final class AccountActivation
     // ---------------------------------------------------------------- signing in
 
     /**
-     * @return array{session: array<string, mixed>, user: array<string, mixed>}
+     * Sign in with institutional ID and password (including the initial temporary
+     * password printed on a user's paper). If must_change_password is true, the
+     * frontend enforces a popup requiring the user to set a new personal password.
+     *
+     * @return array{session: array<string, mixed>, user: array<string, mixed>, must_change_password: bool}
      */
     public function login(string $institutionalId, string $password, string $clientIp = ''): array
     {
@@ -245,13 +249,6 @@ final class AccountActivation
             throw new DomainException($wrongPair, 401);
         }
 
-        if (($profile['activated_at'] ?? null) === null) {
-            throw new DomainException(
-                'This account has not been set up yet. Ask your department for an activation code.',
-                409
-            );
-        }
-
         $authEmail = (string) ($profile['auth_email'] ?? '');
         $session = $authEmail === '' ? null : $this->auth->signIn($authEmail, $password);
         if ($session === null) {
@@ -260,7 +257,116 @@ final class AccountActivation
         }
 
         $this->recordAttempt($identifier, 'login', true, $clientIp);
-        return ['session' => $session, 'user' => self::publicUser($profile)];
+        $user = self::publicUser($profile);
+        return [
+            'session' => $session,
+            'user' => $user,
+            'must_change_password' => (bool) $user['must_change_password'],
+        ];
+    }
+
+    /**
+     * Change the signed-in user's password and clear must_change_password.
+     *
+     * @param array<string, mixed> $actor
+     * @return array{session: array<string, mixed>|null, user: array<string, mixed>, must_change_password: bool}
+     */
+    public function changePassword(array $actor, string $newPassword, ?string $currentPassword = null): array
+    {
+        $profile = $this->profileById((string) ($actor['id'] ?? ''));
+        if (!$this->isActive($profile)) {
+            throw new DomainException('This account is not active.', 401);
+        }
+
+        $this->assertPasswordIsUsable($newPassword, $profile);
+
+        $authEmail = (string) ($profile['auth_email'] ?? '');
+        $authUserId = (string) ($profile['auth_user_id'] ?? '');
+        if ($authEmail === '' || $authUserId === '') {
+            throw new DomainException('This account is not configured for login yet.', 409);
+        }
+
+        if ($currentPassword !== null && $currentPassword !== '') {
+            if ($newPassword === $currentPassword) {
+                throw new DomainException('Choose a new password that is different from your current password.', 422);
+            }
+            if ($this->auth->signIn($authEmail, $currentPassword) === null) {
+                throw new DomainException('Your current password is incorrect.', 401);
+            }
+        }
+
+        $this->auth->setPassword($authUserId, $newPassword);
+
+        $mark = $this->pdo->prepare(
+            'UPDATE profiles SET must_change_password = false, activated_at = COALESCE(activated_at, :now) WHERE id = :id'
+        );
+        $mark->execute(['now' => self::stamp(), 'id' => $profile['id']]);
+
+        AdminLog::append($this->pdo, $actor, 'password_changed', 'profile', (string) $profile['id'], [
+            'institutional_id' => $profile['institutional_id'],
+        ]);
+
+        $updated = $this->profileById((string) $profile['id']);
+        $session = $this->auth->signIn($authEmail, $newPassword);
+
+        return [
+            'session' => $session,
+            'user' => self::publicUser($updated),
+            'must_change_password' => false,
+        ];
+    }
+
+    /**
+     * Issue or reset a temporary password for a user (to be printed on paper or sent
+     * via Telegram) and require them to change it on their next login.
+     *
+     * @param array<string, mixed> $actor
+     * @return array{password: string, delivered_to: string, profile: array<string, mixed>}
+     */
+    public function issueTemporaryPassword(array $actor, string $profileId, string $delivery = 'screen'): array
+    {
+        $target = $this->profileById($profileId);
+        $this->assertMayIssueFor($actor, $target);
+
+        if (in_array((string) $target['role'], RoleManager::SENSITIVE_ROLES, true) && $delivery === 'screen') {
+            throw new DomainException(
+                'A temporary password for this role has to go to the person\'s own Telegram, not to your screen.',
+                422
+            );
+        }
+
+        $destination = $this->destinationFor($target, $delivery);
+        $authUserId = (string) ($target['auth_user_id'] ?? '');
+        if ($authUserId === '') {
+            throw new DomainException(
+                'This account is not finished yet. Ask University ICT to set up its login first.',
+                409
+            );
+        }
+
+        $tempPassword = self::generateTemporaryPassword();
+        $this->auth->setPassword($authUserId, $tempPassword);
+
+        $stmt = $this->pdo->prepare('UPDATE profiles SET must_change_password = true WHERE id = :id');
+        $stmt->execute(['id' => $target['id']]);
+
+        AdminLog::append($this->pdo, $actor, 'temporary_password_issued', 'profile', (string) $target['id'], [
+            'institutional_id' => $target['institutional_id'],
+            'role' => $target['role'],
+            'sent_to' => $destination,
+        ]);
+
+        return [
+            'password' => $tempPassword,
+            'delivered_to' => $destination,
+            'profile' => [
+                'id' => (string) $target['id'],
+                'full_name' => (string) $target['full_name'],
+                'institutional_id' => (string) $target['institutional_id'],
+                'role' => (string) $target['role'],
+                'telegram_chat_id' => (string) ($target['telegram_chat_id'] ?? ''),
+            ],
+        ];
     }
 
     // ------------------------------------------------------------------ guards
@@ -302,8 +408,8 @@ final class AccountActivation
     }
 
     /**
-     * A password has to be long, and must not be the one thing an onlooker already knows:
-     * the ID itself. No character-class rules, which push people towards Passw0rd!.
+     * Enforce password policy: minimum 8 characters, at least one number,
+     * one capital letter, one special character, and not equal to the user's ID.
      *
      * @param array<string, mixed> $profile
      */
@@ -315,11 +421,20 @@ final class AccountActivation
         if (mb_strlen($password) > 200) {
             throw new DomainException('That password is too long.', 422);
         }
+        if (preg_match('/[0-9]/', $password) !== 1) {
+            throw new DomainException('Your password must include at least one number.', 422);
+        }
+        if (preg_match('/[A-Z]/', $password) !== 1) {
+            throw new DomainException('Your password must include at least one capital letter.', 422);
+        }
+        if (preg_match('/[^a-zA-Z0-9]/', $password) !== 1) {
+            throw new DomainException('Your password must include at least one special character.', 422);
+        }
 
         $flat = strtolower(preg_replace('/[^a-z0-9]/i', '', $password) ?? '');
-        $idFlat = strtolower(preg_replace('/[^a-z0-9]/i', '', (string) $profile['institutional_id']) ?? '');
-        if ($flat !== '' && ($flat === $idFlat || (str_contains($flat, 'ambo') && mb_strlen($password) < 14))) {
-            throw new DomainException('Choose something harder to guess than your ID or the university name.', 422);
+        $idFlat = strtolower(preg_replace('/[^a-z0-9]/i', '', (string) ($profile['institutional_id'] ?? '')) ?? '');
+        if ($flat !== '' && $idFlat !== '' && $flat === $idFlat) {
+            throw new DomainException('Choose something harder to guess than your ID.', 422);
         }
     }
 
@@ -436,6 +551,45 @@ final class AccountActivation
     }
 
     /**
+     * Generate a readable 10-character temporary password for paper distribution
+     * that satisfies the password policy (upper, lower, digit, special char).
+     */
+    public static function generateTemporaryPassword(): string
+    {
+        $upper = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+        $lower = 'abcdefghjkmnpqrstuvwxyz';
+        $digits = '23456789';
+        $special = '!@#$%&*?';
+        $all = $upper . $lower . $digits . $special;
+
+        $chars = [
+            $upper[random_int(0, strlen($upper) - 1)],
+            $lower[random_int(0, strlen($lower) - 1)],
+            $digits[random_int(0, strlen($digits) - 1)],
+            $special[random_int(0, strlen($special) - 1)],
+        ];
+        for ($i = 4; $i < 10; $i++) {
+            $chars[] = $all[random_int(0, strlen($all) - 1)];
+        }
+        for ($i = count($chars) - 1; $i > 0; $i--) {
+            $j = random_int(0, $i);
+            [$chars[$i], $chars[$j]] = [$chars[$j], $chars[$i]];
+        }
+        return implode('', $chars);
+    }
+
+    /**
+     * @param array<string, mixed> $profile
+     */
+    public static function requiresPasswordChange(array $profile): bool
+    {
+        if (array_key_exists('must_change_password', $profile)) {
+            return !in_array($profile['must_change_password'], [false, 0, '0', 'f', 'false', null, ''], true);
+        }
+        return ($profile['activated_at'] ?? null) === null;
+    }
+
+    /**
      * What the browser is told about the signed-in person. No auth_email, which is an
      * internal detail, and nothing else the pages do not need.
      *
@@ -450,6 +604,7 @@ final class AccountActivation
             'role' => AuthMiddleware::normalizeRole((string) $profile['role']),
             'institutional_id' => (string) $profile['institutional_id'],
             'department' => (string) ($profile['department'] ?? ''),
+            'must_change_password' => self::requiresPasswordChange($profile),
         ];
     }
 }
