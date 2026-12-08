@@ -834,10 +834,14 @@
           + (isGenderRelated ? ' Marked gender-related: the Gender Directorate can follow the case (read-only).' : '')
       });
     } else {
+      const dept = data.department || 'Information Technology';
+      const handler = handlerFor(teacherName, dept);
       timeline.push({
         time: timeStr,
-        title: 'Pending Department Review',
-        text: 'Awaiting triage by Department Head Dr. Gemechu.'
+        title: handler === 'vpaa' ? 'Pending VPAA Review' : 'Pending Department Review',
+        text: handler === 'vpaa'
+          ? 'The teacher named is the Head of Department, so the Vice President for Academic Affairs handles this complaint.'
+          : `Awaiting triage by the ${dept} Head of Department.`
       });
     }
 
@@ -1079,8 +1083,8 @@
     });
   }
 
-  // 7b. Office of the President: record the University Council's resolution.
-  // The Council has no login; its signed minutes are the record (decided 5 Dec 2026).
+  // 7b. Disciplinary Committee: record the University Council's resolution and send to the President.
+  // The Council has no login; its signed minutes are the record.
   // Mirrors src/Workflow/CouncilResolution.php.
   const COUNCIL_DECISIONS = ['kept', 'increased', 'decreased'];
 
@@ -1124,7 +1128,7 @@
       adminRemark: `University Council ${c.decision} the penalty: ${c.finalPenalty}. Awaiting the President's endorsement.`,
       timelineEvent: {
         title,
-        text: `Resolution ${c.resolutionRef} (meeting of ${c.meetingDate}). ${change} Recorded by the Office of the President from the signed minutes (${c.minutesFileName}).`
+        text: `Resolution ${c.resolutionRef} (meeting of ${c.meetingDate}). ${change} Recorded by the Disciplinary Committee from the signed minutes (${c.minutesFileName}).`
       }
     });
   }
@@ -2298,41 +2302,60 @@
     const form = document.getElementById('complaintForm');
     if (!form) return;
 
-    const monitoredFields = ['department', 'courseName', 'complaintTitle', 'urgency', 'complaintMessage'];
+    const isEditing = new URLSearchParams(window.location.search).has('edit');
+    const monitoredFields = ['department', 'courseName', 'teacherName', 'incidentDate', 'complaintTitle', 'urgency', 'complaintMessage'];
 
-    try {
-      const rawDraft = sessionStorage.getItem(DRAFT_STORAGE_KEY);
-      if (rawDraft) {
-        const draft = JSON.parse(rawDraft);
-        let restoredCount = 0;
-        monitoredFields.forEach(field => {
-          const el = document.getElementById(field);
-          if (el && draft[field] !== undefined && draft[field] !== '') {
-            el.value = draft[field];
-            restoredCount++;
+    if (!isEditing) {
+      try {
+        const rawDraft = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+        if (rawDraft) {
+          const draft = JSON.parse(rawDraft);
+          let restoredCount = 0;
+          monitoredFields.forEach(field => {
+            const el = document.getElementById(field);
+            if (el && draft[field] !== undefined && draft[field] !== '') {
+              el.value = draft[field];
+              restoredCount++;
+            }
+          });
+          if (draft.track) {
+            const trackRadio = form.querySelector(`input[name="complaintTrack"][value="${draft.track}"]`);
+            if (trackRadio) {
+              trackRadio.checked = true;
+              restoredCount++;
+            }
           }
-        });
-        if (draft.category) {
-          const radio = form.querySelector(`input[name="category"][value="${draft.category}"]`);
-          if (radio) {
-            radio.checked = true;
-            restoredCount++;
+          if (typeof draft.isIdentitySealed === 'boolean') {
+            const anonEl = document.getElementById('anonymousToggle');
+            if (anonEl) anonEl.checked = draft.isIdentitySealed;
+          }
+          if (draft.category) {
+            const radio = form.querySelector(`input[name="category"][value="${draft.category}"]`);
+            if (radio) {
+              radio.checked = true;
+              restoredCount++;
+            }
+          }
+          if (restoredCount > 0) {
+            showToast('Draft restored from your current session.', 'info', 2500);
           }
         }
-        if (restoredCount > 0) {
-          showToast('Draft restored from your current session.', 'info', 2500);
-        }
+      } catch (e) {
+        console.warn('[Ambo CMS] Draft restoration error:', e);
       }
-    } catch (e) {
-      console.warn('[Ambo CMS] Draft restoration error:', e);
     }
 
     const saveDraftDebounced = debounce(() => {
+      if (isEditing) return;
       const draft = {};
       monitoredFields.forEach(field => {
         const el = document.getElementById(field);
         if (el) draft[field] = el.value;
       });
+      const selectedTrack = form.querySelector('input[name="complaintTrack"]:checked');
+      if (selectedTrack) draft.track = selectedTrack.value;
+      const anonEl = document.getElementById('anonymousToggle');
+      if (anonEl) draft.isIdentitySealed = !!anonEl.checked;
       const selectedRadio = form.querySelector('input[name="category"]:checked');
       if (selectedRadio) draft.category = selectedRadio.value;
       sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
@@ -2526,6 +2549,35 @@
     }
   }
 
+  async function uploadAttachment(complaintId, file) {
+    if (!complaintId || !file) return { ok: false, error: 'Missing complaint or file.' };
+    const signed = await apiRequest('api/attachments/sign_upload.php', {
+      method: 'POST',
+      body: JSON.stringify({
+        complaint_id: complaintId,
+        filename: file.name,
+        mime_type: file.type || 'application/octet-stream',
+        size_bytes: file.size
+      })
+    });
+    if (!signed.ok || !signed.signed_upload_url) {
+      return { ok: false, error: signed.error || 'Could not obtain upload URL.' };
+    }
+    try {
+      const putResp = await fetch(signed.signed_upload_url, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        body: file
+      });
+      if (!putResp.ok) {
+        return { ok: false, error: `File upload failed (${putResp.status}).` };
+      }
+      return { ok: true, storagePath: signed.storage_path };
+    } catch (err) {
+      return { ok: false, error: err && err.message ? err.message : 'File upload failed.' };
+    }
+  }
+
   async function submitComplaint(data) {
     const payload = {
       department: data.department,
@@ -2549,11 +2601,16 @@
     });
     if (apiRes.ok && apiRes.complaint && apiRes.complaint.id) {
       const serverRecord = apiRes.complaint;
+      let uploadError = null;
+      if (data.attachmentFile) {
+        const up = await uploadAttachment(serverRecord.id, data.attachmentFile);
+        if (!up.ok) uploadError = up.error;
+      }
       const synced = addComplaint({
         ...data,
         id: serverRecord.id
       });
-      return { ok: true, source: 'api', complaint: synced };
+      return { ok: true, source: 'api', complaint: synced, uploadError };
     }
     const created = addComplaint(data);
     return { ok: true, source: 'local', complaint: created };
@@ -2670,6 +2727,7 @@
     buildTrackingStages,
     apiRequest,
     submitComplaint,
+    uploadAttachment,
     trackComplaint,
     normalizeReference,
     copyRefButton,
@@ -2718,7 +2776,7 @@
     'committee_dashboard.html': ['dc', 'vpaa', 'president'],
     'committee_decision.html': ['dc'],
     'committee_complaint_details.html': ['dc'],
-    'council_resolution.html': ['president'],
+    'council_resolution.html': ['dc'],
     'roster.html': ['hod', 'sysadmin'],
     'sysadmin_dashboard.html': ['sysadmin'],
   };
