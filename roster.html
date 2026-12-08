@@ -155,10 +155,11 @@
       const current = A.getCurrentSemester();
       let pendingCsv = null;
 
-      // HoD: own department only. Sysadmin: any department.
+      // HoD: own department only. Sysadmin: any academic department.
+      const baseDepts = ['Information Technology', 'Computer Science', 'Electrical and Computer Engineering'];
       const depts = me.role === 'hod'
         ? [me.department]
-        : [...new Set(A.getAccounts().filter(a => ['teacher', 'hod'].includes(a.role)).map(a => a.department))].sort();
+        : [...new Set([...baseDepts, ...A.getAccounts().filter(a => ['teacher', 'hod'].includes(a.role)).map(a => a.department)])].sort();
       depts.forEach(d => el('department').appendChild(new Option(d, d)));
       el('department').disabled = me.role === 'hod';
       el('scopeBadge').textContent = me.role === 'hod' ? me.department : 'All departments';

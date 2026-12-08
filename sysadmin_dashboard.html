@@ -162,26 +162,18 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label for="newEmail">Email (optional)</label>
-              <input type="email" id="newEmail" autocomplete="off" spellcheck="false">
-              <span class="form-hint">Optional. Used to send complaint updates and for future password resets.</span>
+              <label for="newRole">Role <span class="required" aria-hidden="true">*</span></label>
+              <select id="newRole"></select>
             </div>
             <div class="form-group">
-              <label for="newDept">Department <span class="required" aria-hidden="true">*</span></label>
-              <select id="newDept" required>
-                <option value="Information Technology">Information Technology</option>
-                <option value="Computer Science">Computer Science</option>
-                <option value="Electrical and Computer Engineering">Electrical and Computer Engineering</option>
-                <option value="ICT Directorate">ICT Directorate</option>
-                <option value="Gender Directorate">Gender Directorate</option>
-                <option value="Academic Affairs">Academic Affairs</option>
-                <option value="Office of the President">Office of the President</option>
-              </select>
+              <label for="newDept">Department / Office <span class="required" aria-hidden="true">*</span></label>
+              <select id="newDept" required></select>
             </div>
           </div>
           <div class="form-group">
-            <label for="newRole">Role <span class="required" aria-hidden="true">*</span></label>
-            <select id="newRole"></select>
+            <label for="newEmail">Email (optional)</label>
+            <input type="email" id="newEmail" autocomplete="off" spellcheck="false">
+            <span class="form-hint">Optional. Used to send complaint updates and for future password resets.</span>
           </div>
           <div class="form-actions-split">
             <button type="submit" class="btn btn-primary" id="newSubmit">Create Account &amp; Generate Password</button>
@@ -498,7 +490,7 @@
             }
             el('newForm').reset();
             el('newRole').value = 'teacher';
-            el('newDept').value = 'Information Technology';
+            updateDeptForRole();
             A.showToast(`Account created for ${acc.full_name}.`, 'success');
             await loadServerAccounts();
             return;
@@ -546,8 +538,35 @@
         renderLog();
       }
 
+      const ACADEMIC_DEPARTMENTS = [
+        'Information Technology',
+        'Computer Science',
+        'Electrical and Computer Engineering',
+      ];
+      const ROLE_DEPARTMENTS = {
+        student: ACADEMIC_DEPARTMENTS,
+        teacher: ACADEMIC_DEPARTMENTS,
+        hod: ACADEMIC_DEPARTMENTS,
+        gender: ['Gender Directorate & Safe Harbor'],
+        dc: ['Disciplinary Committee'],
+        vpaa: ['Academic Affairs (VPAA)'],
+        president: ['Office of the President & Academic Affairs'],
+        sysadmin: ['ICT Directorate'],
+      };
+      function updateDeptForRole() {
+        const role = el('newRole').value;
+        const opts = ROLE_DEPARTMENTS[role] || ACADEMIC_DEPARTMENTS;
+        const deptSel = el('newDept');
+        const prev = deptSel.value;
+        deptSel.textContent = '';
+        opts.forEach(d => deptSel.appendChild(new Option(d, d)));
+        if (opts.includes(prev)) deptSel.value = prev;
+      }
+
       el('newRole').append(...A.ASSIGNABLE_ROLES.map(r => new Option(A.ROLE_NAMES[r], r)));
       el('newRole').value = 'teacher';
+      updateDeptForRole();
+      el('newRole').addEventListener('change', updateDeptForRole);
       A.ASSIGNABLE_ROLES.forEach(r => {
         el('roleRoleFilter').appendChild(new Option(A.ROLE_NAMES[r], r));
         el('accountRoleFilter').appendChild(new Option(A.ROLE_NAMES[r], r));
