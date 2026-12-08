@@ -553,6 +553,8 @@
     if (target.staffId === me.staffId) throw new Error('You cannot change your own role. Ask another system administrator.');
     if (!ASSIGNABLE_ROLES.includes(newRole)) throw new Error('Choose a valid role.');
     if (target.role === newRole) throw new Error('This account already has that role.');
+    if (target.role === 'student') throw new Error('A student account cannot be changed to a staff role.');
+    if (newRole === 'student') throw new Error('A staff account cannot be changed to a student role.');
     if (!reason) throw new Error('Give a reason for the change (e.g. the appointment letter).');
     if (target.role === 'sysadmin') assertNotLastSysadmin(target.id);
 

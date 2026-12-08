@@ -251,7 +251,7 @@
               id: a.id,
               fullName: a.full_name,
               staffId: a.institutional_id,
-              role: a.role,
+              role: String(a.role || '').toLowerCase(),
               department: a.department || '',
               active,
               pendingChange,
@@ -388,14 +388,25 @@
         const keep = sel.value;
         const q = el('roleAccountFilter').value.trim().toLowerCase();
         const roleFilter = el('roleRoleFilter').value;
+        const matches = currentAccountsList().filter(a => a.staffId !== me.staffId
+          && (!roleFilter || a.role === roleFilter)
+          && (!q || `${a.fullName} ${a.staffId} ${A.ROLE_NAMES[a.role] || a.role} ${a.department}`.toLowerCase().includes(q)));
+
         sel.textContent = '';
-        sel.appendChild(new Option('Choose an account', ''));
-        currentAccountsList()
-          .filter(a => a.staffId !== me.staffId
-            && (!roleFilter || a.role === roleFilter)
-            && (!q || `${a.fullName} ${a.staffId} ${A.ROLE_NAMES[a.role] || a.role} ${a.department}`.toLowerCase().includes(q)))
-          .forEach(a => sel.appendChild(new Option(`${a.fullName} — ${a.staffId}`, a.id)));
-        if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+        if (!matches.length) {
+          sel.appendChild(new Option('No matching accounts', ''));
+        } else {
+          const promptLabel = (q || roleFilter)
+            ? `Choose an account (${matches.length} matching)`
+            : 'Choose an account';
+          sel.appendChild(new Option(promptLabel, ''));
+          matches.forEach(a => sel.appendChild(new Option(`${a.fullName} — ${a.staffId}`, a.id)));
+          if (matches.some(a => a.id === keep)) {
+            sel.value = keep;
+          } else if ((q || roleFilter) && matches.length === 1) {
+            sel.value = matches[0].id;
+          }
+        }
         renderActions();
       }
       function renderActions() {
@@ -404,18 +415,26 @@
         act.textContent = '';
         if (!acc) { act.appendChild(new Option('Choose an account first', '')); act.disabled = true; el('roleActionHint').textContent = ''; return; }
         act.disabled = false;
-        A.ASSIGNABLE_ROLES.filter(r => r !== acc.role).forEach(r =>
-          act.appendChild(new Option(`Make ${A.ROLE_NAMES[r]}`, `role:${r}`)));
+        if (acc.role !== 'student') {
+          A.ASSIGNABLE_ROLES
+            .filter(r => r !== acc.role && r !== 'student')
+            .forEach(r => act.appendChild(new Option(`Make ${A.ROLE_NAMES[r]}`, `role:${r}`)));
+        }
         act.appendChild(new Option(acc.active ? 'Deactivate account' : 'Reactivate account', acc.active ? 'deactivate' : 'reactivate'));
-        showActionHint();
+        showActionHint(acc);
       }
-      function showActionHint() {
+      function showActionHint(selectedAcc) {
+        const acc = selectedAcc || currentAccountsList().find(a => a.id === el('roleAccount').value);
         const v = el('roleAction').value;
-        el('roleActionHint').textContent = v === 'deactivate' ? 'The person can no longer sign in. Their past records stay.' : '';
+        if (acc && acc.role === 'student') {
+          el('roleActionHint').textContent = 'Student accounts cannot be changed to staff roles; you can deactivate or reactivate them.';
+        } else {
+          el('roleActionHint').textContent = v === 'deactivate' ? 'The person can no longer sign in. Their past records stay.' : '';
+        }
         el('roleSubmit').textContent = 'Apply Change';
       }
       el('roleAccount').addEventListener('change', renderActions);
-      el('roleAction').addEventListener('change', showActionHint);
+      el('roleAction').addEventListener('change', () => showActionHint());
 
       el('roleForm').addEventListener('submit', async e => {
         e.preventDefault();

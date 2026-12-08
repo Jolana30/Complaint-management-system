@@ -641,6 +641,8 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $r = $rm->changeRole($sysA, 'u-t-4', 'dc', 'Appointed to Disciplinary Committee, letter 14/2026');
     assertSame('applied', $r['status'], 'Single-admin mode applies DC role immediately');
     assertSame('dc', $adb->query("SELECT role FROM profiles WHERE id = 'u-t-4'")->fetch()['role'], 'Role updated in profiles');
+    $expect(fn () => $rm->changeRole($sysA, 'u-stu', 'teacher', 'Not allowed'), 422, 'A student account cannot be changed to a staff role');
+    $expect(fn () => $rm->changeRole($sysA, 'u-t-4', 'student', 'Not allowed'), 422, 'A staff account cannot be changed to a student role');
 
     $createdPres = $rm->createAccount($sysA, ['full_name' => 'Prof. X', 'institutional_id' => 'P/1', 'email' => '', 'role' => 'president', 'department' => 'Office'],
         new class implements AmboCMS\Auth\AuthDirectory {

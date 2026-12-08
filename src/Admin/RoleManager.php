@@ -142,6 +142,12 @@ final class RoleManager
         if ($current === $newRole) {
             throw new DomainException('This account already has that role.', 422);
         }
+        if ($current === 'student') {
+            throw new DomainException('A student account cannot be changed to a staff role.', 422);
+        }
+        if ($newRole === 'student') {
+            throw new DomainException('A staff account cannot be changed to a student role.', 422);
+        }
         if ($reason === '') {
             throw new DomainException('Give a reason for the change (e.g. the appointment letter).', 422);
         }
