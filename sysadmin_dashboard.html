@@ -100,6 +100,18 @@
         <form id="roleForm" novalidate>
           <div class="form-row">
             <div class="form-group">
+              <label for="roleAccountFilter">Filter accounts</label>
+              <input type="text" id="roleAccountFilter" placeholder="Search by name, ID or department" autocomplete="off">
+            </div>
+            <div class="form-group">
+              <label for="roleRoleFilter">Filter by current role</label>
+              <select id="roleRoleFilter">
+                <option value="">All roles</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
               <label for="roleAccount">Account <span class="required" aria-hidden="true">*</span></label>
               <select id="roleAccount" required></select>
             </div>
@@ -123,8 +135,14 @@
       <section class="card" aria-labelledby="accountsTitle">
         <div class="card-title">
           <h2 id="accountsTitle">All Accounts</h2>
-          <label class="sr-only" for="accountFilter">Filter accounts</label>
-          <input type="text" id="accountFilter" class="filter-input" placeholder="Filter by name, ID or role" autocomplete="off">
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label class="sr-only" for="accountRoleFilter">Filter by role</label>
+            <select id="accountRoleFilter" class="filter-input" style="min-width:170px;">
+              <option value="">All roles</option>
+            </select>
+            <label class="sr-only" for="accountFilter">Filter accounts</label>
+            <input type="text" id="accountFilter" class="filter-input" placeholder="Filter by name, ID or dept" autocomplete="off">
+          </div>
         </div>
         <div class="table-responsive">
           <table class="data-table stack-on-phone">
@@ -363,10 +381,12 @@
 
       function renderAccounts() {
         const filter = el('accountFilter').value.trim().toLowerCase();
+        const roleFilter = el('accountRoleFilter').value;
         const body = el('accountsBody');
         body.textContent = '';
         A.getAccounts()
-          .filter(a => !filter || `${a.fullName} ${a.staffId} ${A.ROLE_NAMES[a.role]} ${a.department}`.toLowerCase().includes(filter))
+          .filter(a => (!roleFilter || a.role === roleFilter)
+            && (!filter || `${a.fullName} ${a.staffId} ${A.ROLE_NAMES[a.role]} ${a.department}`.toLowerCase().includes(filter)))
           .forEach(a => {
             const tr = document.createElement('tr');
             const cell = (value, label, cls) => { const td = document.createElement('td'); td.appendChild(text('span', value, cls)); td.dataset.label = label; return td; };
@@ -385,11 +405,16 @@
       function renderRoleForm() {
         const sel = el('roleAccount');
         const keep = sel.value;
+        const q = el('roleAccountFilter').value.trim().toLowerCase();
+        const roleFilter = el('roleRoleFilter').value;
         sel.textContent = '';
         sel.appendChild(new Option('Choose an account', ''));
-        A.getAccounts().filter(a => a.staffId !== me.staffId)
+        A.getAccounts()
+          .filter(a => a.staffId !== me.staffId
+            && (!roleFilter || a.role === roleFilter)
+            && (!q || `${a.fullName} ${a.staffId} ${A.ROLE_NAMES[a.role]} ${a.department}`.toLowerCase().includes(q)))
           .forEach(a => sel.appendChild(new Option(`${a.fullName} (${a.staffId}) · ${A.ROLE_NAMES[a.role]}${a.active ? '' : ' · deactivated'}`, a.id)));
-        sel.value = keep;
+        if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
         renderActions();
       }
       function renderActions() {
@@ -516,9 +541,16 @@
 
       el('newRole').append(...A.ASSIGNABLE_ROLES.filter(r => !A.SENSITIVE_ROLES.includes(r)).map(r => new Option(A.ROLE_NAMES[r], r)));
       el('newRole').value = 'teacher';
+      A.ASSIGNABLE_ROLES.forEach(r => {
+        el('roleRoleFilter').appendChild(new Option(A.ROLE_NAMES[r], r));
+        el('accountRoleFilter').appendChild(new Option(A.ROLE_NAMES[r], r));
+      });
       [...new Set(A.getAccounts().map(a => a.department))].sort().forEach(d => el('deptOptions').appendChild(new Option(d)));
       el('semester').value = A.getCurrentSemester();
       el('accountFilter').addEventListener('input', renderAccounts);
+      el('accountRoleFilter').addEventListener('change', renderAccounts);
+      el('roleAccountFilter').addEventListener('input', renderRoleForm);
+      el('roleRoleFilter').addEventListener('change', renderRoleForm);
       el('switchAdmin').addEventListener('click', () => {
         const other = me.staffId === A.DEMO_USERS.sysadmin.staffId ? A.DEMO_USERS.sysadmin2 : A.DEMO_USERS.sysadmin;
         localStorage.setItem('ambo_cms_user', JSON.stringify(other));
