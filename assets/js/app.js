@@ -1494,6 +1494,20 @@
     });
   }
 
+  async function changeRoleOnServer(id, role, reason) {
+    return apiRequest('api/admin/accounts.php', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'change_role', id, role, reason })
+    });
+  }
+
+  async function setActiveOnServer(id, active, reason) {
+    return apiRequest('api/admin/accounts.php', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'set_active', id, active: !!active, reason })
+    });
+  }
+
   async function issueActivationCode(profileId, delivery) {
     return apiRequest('api/auth/issue_code.php', {
       method: 'POST',
@@ -2662,6 +2676,8 @@
     activateAccount,
     fetchAccounts,
     createAccountOnServer,
+    changeRoleOnServer,
+    setActiveOnServer,
     issueActivationCode,
     issueTemporaryPassword,
     validatePasswordPolicy,

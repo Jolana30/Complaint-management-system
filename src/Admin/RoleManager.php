@@ -39,7 +39,7 @@ final class RoleManager
         self::requireSysadmin($actor);
         $stmt = $this->pdo->query(
             'SELECT id, full_name, institutional_id, role, department, email, telegram_chat_id,
-                    is_active, activated_at, created_at
+                    is_active, activated_at, must_change_password, created_at
              FROM profiles ORDER BY role, full_name'
         );
         return $stmt ? ($stmt->fetchAll() ?: []) : [];

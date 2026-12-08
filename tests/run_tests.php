@@ -605,7 +605,7 @@ assertSame(null, AmboCMS\Security\AuthMiddleware::loadProfileById('u-new', ['use
 
 if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $adb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-    $adb->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT, email TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, is_active TEXT DEFAULT \'true\', created_at TEXT)');
+    $adb->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT, email TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, must_change_password INTEGER DEFAULT 1, is_active TEXT DEFAULT \'true\', created_at TEXT)');
     $adb->exec('CREATE TABLE role_change_requests (id TEXT PRIMARY KEY, target_uuid TEXT, from_role TEXT, to_role TEXT, reason TEXT, status TEXT, requested_by TEXT, requested_at TEXT, decided_by TEXT, decided_at TEXT)');
     $adb->exec('CREATE TABLE admin_audit_log (id INTEGER PRIMARY KEY, actor_uuid TEXT, actor_role TEXT, action TEXT, target_type TEXT, target_id TEXT, details TEXT, created_at TEXT)');
     $adb->exec('CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT, updated_by TEXT, updated_at TEXT)');

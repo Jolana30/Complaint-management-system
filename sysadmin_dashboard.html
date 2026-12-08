@@ -78,21 +78,19 @@
       </section>
 
       <section class="card" aria-labelledby="roleTitle">
-        <div class="card-title"><h2 id="roleTitle">Change a Role or Account Status</h2></div>
+        <div class="card-title">
+          <h2 id="roleTitle">Change a Role or Account Status</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <label class="sr-only" for="roleRoleFilter">Filter by current role</label>
+            <select id="roleRoleFilter" class="filter-input" style="min-width:165px;">
+              <option value="">All roles</option>
+            </select>
+            <label class="sr-only" for="roleAccountFilter">Filter accounts</label>
+            <input type="text" id="roleAccountFilter" class="filter-input" placeholder="Search name, ID or dept" autocomplete="off">
+          </div>
+        </div>
         <div class="error-summary" id="roleError" role="alert" tabindex="-1"></div>
         <form id="roleForm" novalidate>
-          <div class="form-row">
-            <div class="form-group">
-              <label for="roleAccountFilter">Filter accounts</label>
-              <input type="text" id="roleAccountFilter" placeholder="Search by name, ID or department" autocomplete="off">
-            </div>
-            <div class="form-group">
-              <label for="roleRoleFilter">Filter by current role</label>
-              <select id="roleRoleFilter">
-                <option value="">All roles</option>
-              </select>
-            </div>
-          </div>
           <div class="form-row">
             <div class="form-group">
               <label for="roleAccount">Account <span class="required" aria-hidden="true">*</span></label>
@@ -118,13 +116,26 @@
       <section class="card" aria-labelledby="accountsTitle">
         <div class="card-title">
           <h2 id="accountsTitle">All Accounts</h2>
-          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <label class="sr-only" for="accountRoleFilter">Filter by role</label>
-            <select id="accountRoleFilter" class="filter-input" style="min-width:170px;">
+        </div>
+        <div class="form-row" style="margin-bottom: var(--space-4);">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="accountFilter">Search accounts</label>
+            <input type="text" id="accountFilter" placeholder="Filter by name, ID or department" autocomplete="off">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="accountRoleFilter">Role</label>
+            <select id="accountRoleFilter">
               <option value="">All roles</option>
             </select>
-            <label class="sr-only" for="accountFilter">Filter accounts</label>
-            <input type="text" id="accountFilter" class="filter-input" placeholder="Filter by name, ID or dept" autocomplete="off">
+          </div>
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="accountStatusFilter">Status</label>
+            <select id="accountStatusFilter">
+              <option value="">All statuses</option>
+              <option value="active">Active</option>
+              <option value="pending_password">Pending password change</option>
+              <option value="deactivated">Deactivated</option>
+            </select>
           </div>
         </div>
         <div class="table-responsive">
@@ -157,8 +168,15 @@
             </div>
             <div class="form-group">
               <label for="newDept">Department <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="newDept" maxlength="120" list="deptOptions" autocomplete="off">
-              <datalist id="deptOptions"></datalist>
+              <select id="newDept" required>
+                <option value="Information Technology">Information Technology</option>
+                <option value="Computer Science">Computer Science</option>
+                <option value="Electrical and Computer Engineering">Electrical and Computer Engineering</option>
+                <option value="ICT Directorate">ICT Directorate</option>
+                <option value="Gender Directorate">Gender Directorate</option>
+                <option value="Academic Affairs">Academic Affairs</option>
+                <option value="Office of the President">Office of the President</option>
+              </select>
             </div>
           </div>
           <div class="form-group">
@@ -194,7 +212,6 @@
         <ul class="admin-log" id="adminLog"></ul>
       </section>
 
-      <p class="form-hint demo-note">Demo only: <button type="button" class="link-button" id="switchAdmin">switch to the other administrator</button> to try the two-person approval.</p>
     </div>
   </main>
 
@@ -223,6 +240,30 @@
       // This section talks to the server, not to this browser's demo records: a code is
       // only any use against a real account, and only the server can mint one.
       let serverAccounts = [];
+      let serverLoaded = false;
+
+      function currentAccountsList() {
+        if (serverLoaded) {
+          return serverAccounts.map(a => {
+            const active = String(a.is_active) !== 'false' && a.is_active !== false;
+            const pendingChange = a.must_change_password === true
+              || a.must_change_password === 'true'
+              || a.must_change_password === 1
+              || a.must_change_password === '1'
+              || !a.activated_at;
+            return {
+              id: a.id,
+              fullName: a.full_name,
+              staffId: a.institutional_id,
+              role: a.role,
+              department: a.department || '',
+              active,
+              pendingChange,
+            };
+          });
+        }
+        return A.getAccounts().map(a => ({ ...a, pendingChange: false }));
+      }
 
       function renderStartAccounts() {
         const select = el('startAccount');
@@ -235,9 +276,7 @@
           .forEach(a => {
             const option = document.createElement('option');
             option.value = a.id;
-            const mustChange = a.must_change_password === true || a.must_change_password === 'true' || !a.activated_at;
-            const started = mustChange ? 'needs password change' : 'active';
-            option.textContent = `${a.full_name} — ${a.institutional_id} (${A.ROLE_NAMES[a.role] || a.role}, ${started})`;
+            option.textContent = `${a.full_name} — ${a.institutional_id}`;
             select.appendChild(option);
           });
         if ([...select.options].some(o => o.value === keep)) select.value = keep;
@@ -245,21 +284,28 @@
           el('startForm').hidden = true;
           el('startUnavailable').hidden = false;
           el('startUnavailable').textContent = 'There are no accounts on the server yet.';
+        } else {
+          el('startForm').hidden = false;
+          el('startUnavailable').hidden = true;
         }
       }
 
       async function loadServerAccounts() {
         const res = await A.fetchAccounts();
         if (!res.ok) {
+          serverLoaded = false;
           el('startForm').hidden = true;
           el('startUnavailable').hidden = false;
           el('startUnavailable').textContent = res.status === 0
             ? 'The server is not reachable from here, so temporary passwords cannot be issued right now.'
             : (res.error || 'Accounts could not be loaded from the server.');
+          render();
           return;
         }
+        serverLoaded = true;
         serverAccounts = res.accounts || [];
         renderStartAccounts();
+        render();
       }
 
       function selectedAccount() {
@@ -314,11 +360,16 @@
       function renderAccounts() {
         const filter = el('accountFilter').value.trim().toLowerCase();
         const roleFilter = el('accountRoleFilter').value;
+        const statusFilter = el('accountStatusFilter').value;
         const body = el('accountsBody');
         body.textContent = '';
-        A.getAccounts()
-          .filter(a => (!roleFilter || a.role === roleFilter)
-            && (!filter || `${a.fullName} ${a.staffId} ${A.ROLE_NAMES[a.role]} ${a.department}`.toLowerCase().includes(filter)))
+        currentAccountsList()
+          .filter(a => {
+            if (roleFilter && a.role !== roleFilter) return false;
+            const stKey = !a.active ? 'deactivated' : (a.pendingChange ? 'pending_password' : 'active');
+            if (statusFilter && stKey !== statusFilter) return false;
+            return !filter || `${a.fullName} ${a.staffId} ${A.ROLE_NAMES[a.role] || a.role} ${a.department}`.toLowerCase().includes(filter);
+          })
           .forEach(a => {
             const tr = document.createElement('tr');
             const cell = (value, label, cls) => { const td = document.createElement('td'); td.appendChild(text('span', value, cls)); td.dataset.label = label; return td; };
@@ -328,7 +379,9 @@
             tr.appendChild(cell(a.department, 'Department'));
             const st = document.createElement('td');
             st.dataset.label = 'Status';
-            st.appendChild(text('span', a.active ? 'Active' : 'Deactivated', `status-badge ${a.active ? 'status-resolved' : 'status-declined'}`));
+            const badgeText = !a.active ? 'Deactivated' : (a.pendingChange ? 'Pending password change' : 'Active');
+            const badgeClass = !a.active ? 'status-declined' : (a.pendingChange ? 'status-decree_issued' : 'status-resolved');
+            st.appendChild(text('span', badgeText, `status-badge ${badgeClass}`));
             tr.appendChild(st);
             body.appendChild(tr);
           });
@@ -341,16 +394,16 @@
         const roleFilter = el('roleRoleFilter').value;
         sel.textContent = '';
         sel.appendChild(new Option('Choose an account', ''));
-        A.getAccounts()
+        currentAccountsList()
           .filter(a => a.staffId !== me.staffId
             && (!roleFilter || a.role === roleFilter)
-            && (!q || `${a.fullName} ${a.staffId} ${A.ROLE_NAMES[a.role]} ${a.department}`.toLowerCase().includes(q)))
-          .forEach(a => sel.appendChild(new Option(`${a.fullName} (${a.staffId}) · ${A.ROLE_NAMES[a.role]}${a.active ? '' : ' · deactivated'}`, a.id)));
+            && (!q || `${a.fullName} ${a.staffId} ${A.ROLE_NAMES[a.role] || a.role} ${a.department}`.toLowerCase().includes(q)))
+          .forEach(a => sel.appendChild(new Option(`${a.fullName} — ${a.staffId}`, a.id)));
         if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
         renderActions();
       }
       function renderActions() {
-        const acc = A.getAccounts().find(a => a.id === el('roleAccount').value);
+        const acc = currentAccountsList().find(a => a.id === el('roleAccount').value);
         const act = el('roleAction');
         act.textContent = '';
         if (!acc) { act.appendChild(new Option('Choose an account first', '')); act.disabled = true; el('roleActionHint').textContent = ''; return; }
@@ -368,15 +421,39 @@
       el('roleAccount').addEventListener('change', renderActions);
       el('roleAction').addEventListener('change', showActionHint);
 
-      el('roleForm').addEventListener('submit', e => {
+      el('roleForm').addEventListener('submit', async e => {
         e.preventDefault();
         el('roleError').textContent = '';
         const id = el('roleAccount').value, act = el('roleAction').value, reason = el('roleReason').value;
+        if (!id) { fail('roleError', new Error('Choose an account.')); return; }
+
+        if (serverLoaded) {
+          const btn = el('roleSubmit');
+          btn.disabled = true;
+          const orig = btn.textContent;
+          btn.textContent = 'Applying...';
+          try {
+            const res = act.startsWith('role:')
+              ? await A.changeRoleOnServer(id, act.slice(5), reason)
+              : await A.setActiveOnServer(id, act === 'reactivate', reason);
+            if (!res.ok) {
+              fail('roleError', new Error(res.error || 'Could not apply change.'));
+              return;
+            }
+            el('roleForm').reset();
+            A.showToast(act.startsWith('role:') ? 'Role changed.' : (act === 'reactivate' ? 'Account reactivated.' : 'Account deactivated.'), 'success');
+            await loadServerAccounts();
+          } finally {
+            btn.disabled = false;
+            btn.textContent = orig;
+          }
+          return;
+        }
+
         try {
-          if (!id) throw new Error('Choose an account.');
           if (act.startsWith('role:')) {
-            const res = A.adminChangeRole(id, act.slice(5), reason);
-            ok(res.status === 'pending' ? 'Request sent. Another administrator must approve it.' : 'Role changed.');
+            A.adminChangeRole(id, act.slice(5), reason);
+            ok('Role changed.');
           } else {
             A.adminSetActive(id, act === 'reactivate', reason);
             ok(act === 'reactivate' ? 'Account reactivated.' : 'Account deactivated.');
@@ -398,24 +475,20 @@
           department: el('newDept').value,
         };
 
-        if (A.isSignedIn()) {
-          const btn = el('newSubmit');
-          btn.disabled = true;
-          const orig = btn.textContent;
-          btn.textContent = 'Creating...';
-          try {
-            const res = await A.createAccountOnServer(payload);
-            if (!res.ok) {
-              fail('newError', new Error(res.error || 'Account could not be created.'));
-              return;
-            }
+        const btn = el('newSubmit');
+        btn.disabled = true;
+        const orig = btn.textContent;
+        btn.textContent = 'Creating...';
+        try {
+          const res = await A.createAccountOnServer(payload);
+          if (res.ok) {
             const acc = res.account || {};
             const box = el('newResult');
             box.textContent = '';
             box.hidden = false;
             const note = document.createElement('p');
             note.className = 'form-hint';
-            note.textContent = `Account created for ${acc.full_name}. Put these credentials on their paper; they will be forced to change the password on first login:`;
+            note.textContent = `Account created for ${acc.full_name}. Put these credentials on their paper; status is "Pending password change" until they sign in and set their own password:`;
             box.appendChild(note);
             if (acc.temporary_password) {
               const cred = document.createElement('p');
@@ -424,19 +497,25 @@
               box.appendChild(cred);
             }
             el('newForm').reset();
-            ok(`Account created for ${acc.full_name}.`);
-            loadServerAccounts();
-          } finally {
-            btn.disabled = false;
-            btn.textContent = orig;
+            el('newRole').value = 'teacher';
+            el('newDept').value = 'Information Technology';
+            A.showToast(`Account created for ${acc.full_name}.`, 'success');
+            await loadServerAccounts();
+            return;
           }
-          return;
+          if (res.status !== 0) {
+            fail('newError', new Error(res.error || 'Account could not be created.'));
+            return;
+          }
+        } finally {
+          btn.disabled = false;
+          btn.textContent = orig;
         }
 
         try {
           const acc = A.adminCreateAccount(payload);
           el('newForm').reset();
-          ok(`Demo account created for ${acc.fullName} (browser-only preview).`);
+          ok(`Demo account created for ${acc.fullName} (offline preview).`);
         } catch (err) { fail('newError', err); }
       });
 
@@ -473,17 +552,12 @@
         el('roleRoleFilter').appendChild(new Option(A.ROLE_NAMES[r], r));
         el('accountRoleFilter').appendChild(new Option(A.ROLE_NAMES[r], r));
       });
-      [...new Set(A.getAccounts().map(a => a.department))].sort().forEach(d => el('deptOptions').appendChild(new Option(d)));
       el('semester').value = A.getCurrentSemester();
       el('accountFilter').addEventListener('input', renderAccounts);
       el('accountRoleFilter').addEventListener('change', renderAccounts);
+      el('accountStatusFilter').addEventListener('change', renderAccounts);
       el('roleAccountFilter').addEventListener('input', renderRoleForm);
       el('roleRoleFilter').addEventListener('change', renderRoleForm);
-      el('switchAdmin').addEventListener('click', () => {
-        const other = me.staffId === A.DEMO_USERS.sysadmin.staffId ? A.DEMO_USERS.sysadmin2 : A.DEMO_USERS.sysadmin;
-        localStorage.setItem('ambo_cms_user', JSON.stringify(other));
-        location.reload();
-      });
       render();
     });
   </script>
