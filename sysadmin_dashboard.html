@@ -67,8 +67,15 @@
             <div class="form-group">
               <label for="startAccount">Account</label>
               <select id="startAccount" required></select>
-              <span class="form-hint">Include the generated ID and temporary password on their paper.</span>
             </div>
+          </div>
+          <div class="form-group">
+            <label for="startDelivery">Delivery method</label>
+            <select id="startDelivery">
+              <option value="screen">Show it here, to put on their paper</option>
+              <option value="email">Send to their email</option>
+            </select>
+            <span class="form-hint" id="startDeliveryHint"></span>
           </div>
           <div class="form-actions">
             <button type="submit" class="btn btn-primary" id="startSubmit">Issue Temporary Password</button>
@@ -284,6 +291,7 @@
           el('startForm').hidden = false;
           el('startUnavailable').hidden = true;
         }
+        showDeliveryHint();
       }
 
       async function loadServerAccounts() {
@@ -308,6 +316,20 @@
         return serverAccounts.find(a => a.id === el('startAccount').value) || null;
       }
 
+      function showDeliveryHint() {
+        const person = selectedAccount();
+        const how = el('startDelivery').value;
+        const hint = el('startDeliveryHint');
+        if (!person) { hint.textContent = ''; return; }
+        if (how === 'email') {
+          hint.textContent = person.email
+            ? `Temporary password will be emailed to ${person.email}.`
+            : 'This account has no email address saved — use "Show it here" instead.';
+        } else {
+          hint.textContent = 'Include the generated ID and temporary password on their paper. They will be forced to change it on login.';
+        }
+      }
+
       async function sendActivationCode(event) {
         event.preventDefault();
         el('startError').textContent = '';
@@ -315,12 +337,13 @@
         const person = selectedAccount();
         if (!person) return;
 
+        const delivery = el('startDelivery').value;
         const button = el('startSubmit');
         button.disabled = true;
         const label = button.textContent;
-        button.textContent = 'Issuing...';
+        button.textContent = delivery === 'email' ? 'Sending email...' : 'Issuing...';
         try {
-          const res = await A.issueTemporaryPassword(person.id, 'screen');
+          const res = await A.issueTemporaryPassword(person.id, delivery);
           if (!res.ok) {
             el('startError').textContent = res.error || 'The temporary password could not be issued.';
             el('startError').focus();
@@ -332,7 +355,13 @@
           box.hidden = false;
           const line = document.createElement('p');
           line.className = 'form-hint';
-          line.textContent = `Credentials for ${res.person.full_name} (${res.person.institutional_id}). Include this on their paper; they will be forced to change it on login.`;
+          if (res.password) {
+            line.textContent = `Credentials for ${res.person.full_name} (${res.person.institutional_id}). Include this on their paper; they will be forced to change it on login.`;
+          } else if (res.delivered) {
+            line.textContent = `Temporary password sent to ${res.delivered_to} for ${res.person.full_name} (${res.person.institutional_id}). They will be forced to change it on login.`;
+          } else {
+            line.textContent = `The temporary password was generated for ${res.person.full_name}, but sending email to ${res.delivered_to} failed${res.delivery_error ? ` (${res.delivery_error})` : ''}. Use "Show it here" instead.`;
+          }
           box.appendChild(line);
 
           if (res.password) {
@@ -341,7 +370,7 @@
             cred.textContent = `ID: ${res.person.institutional_id}   |   Password: ${res.password}`;
             box.appendChild(cred);
           }
-          A.showToast('Temporary password issued.', 'success');
+          A.showToast(res.delivered === false ? 'Password created, but email failed.' : 'Temporary password issued.', res.delivered === false ? 'warning' : 'success');
           loadServerAccounts();
         } finally {
           button.disabled = false;
@@ -351,6 +380,8 @@
 
       el('startForm').addEventListener('submit', sendActivationCode);
       el('startFilter').addEventListener('input', renderStartAccounts);
+      el('startAccount').addEventListener('change', showDeliveryHint);
+      el('startDelivery').addEventListener('change', showDeliveryHint);
       loadServerAccounts();
 
       function renderAccounts() {

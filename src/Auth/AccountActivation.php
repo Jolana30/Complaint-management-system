@@ -149,6 +149,7 @@ final class AccountActivation
                 'full_name' => (string) $target['full_name'],
                 'institutional_id' => (string) $target['institutional_id'],
                 'role' => (string) $target['role'],
+                'email' => (string) ($target['email'] ?? ''),
                 'telegram_chat_id' => (string) ($target['telegram_chat_id'] ?? ''),
             ],
         ];
@@ -368,6 +369,7 @@ final class AccountActivation
                 'full_name' => (string) $target['full_name'],
                 'institutional_id' => (string) $target['institutional_id'],
                 'role' => (string) $target['role'],
+                'email' => (string) ($target['email'] ?? ''),
                 'telegram_chat_id' => (string) ($target['telegram_chat_id'] ?? ''),
             ],
         ];
@@ -406,8 +408,11 @@ final class AccountActivation
             'telegram' => ((string) ($target['telegram_chat_id'] ?? '')) !== ''
                 ? 'Telegram'
                 : throw new DomainException('This person has not linked Telegram, so the code cannot be sent there.', 422),
+            'email' => trim((string) ($target['email'] ?? '')) !== ''
+                ? trim((string) $target['email'])
+                : throw new DomainException('This person does not have an email address on file.', 422),
             'screen' => 'shown on screen',
-            default => throw new DomainException('Choose how the code should reach them.', 422),
+            default => throw new DomainException('Choose how the temporary password should reach them.', 422),
         };
     }
 
