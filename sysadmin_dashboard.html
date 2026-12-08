@@ -48,41 +48,8 @@
       <div class="page-header">
         <span class="header-badge">ICT Directorate</span>
         <h1>Accounts &amp; Roles</h1>
-        <p>Create accounts, issue temporary passwords, change roles, and set the current semester. This page never shows complaints.</p>
+        <p>Create accounts, manage temporary passwords, change roles, and set the current semester. This page never shows complaints.</p>
       </div>
-
-      <section class="card" aria-labelledby="startTitle">
-        <div class="card-title">
-          <h2 id="startTitle">Reset / Issue Temporary Password</h2>
-          <span class="form-hint">For existing accounts (e.g. if someone lost their paper or forgot their password). Generates a new temporary password and forces them to change it on next sign-in.</span>
-        </div>
-        <div class="error-summary" id="startError" role="alert" tabindex="-1"></div>
-        <p class="form-hint" id="startUnavailable" hidden></p>
-        <form id="startForm" novalidate>
-          <div class="form-row">
-            <div class="form-group">
-              <label for="startFilter">Filter accounts</label>
-              <input type="text" id="startFilter" placeholder="Search by name, ID or role" autocomplete="off">
-            </div>
-            <div class="form-group">
-              <label for="startAccount">Account</label>
-              <select id="startAccount" required></select>
-            </div>
-          </div>
-          <div class="form-group">
-            <label for="startDelivery">Delivery method</label>
-            <select id="startDelivery">
-              <option value="screen">Show it here, to put on their paper</option>
-              <option value="email">Send to their email</option>
-            </select>
-            <span class="form-hint" id="startDeliveryHint"></span>
-          </div>
-          <div class="form-actions">
-            <button type="submit" class="btn btn-primary" id="startSubmit">Issue Temporary Password</button>
-          </div>
-        </form>
-        <div id="startResult" hidden></div>
-      </section>
 
       <section class="card" aria-labelledby="roleTitle">
         <div class="card-title">
@@ -151,7 +118,7 @@
         </div>
         <div class="table-responsive">
           <table class="data-table stack-on-phone">
-            <thead><tr><th scope="col">Name</th><th scope="col">ID</th><th scope="col">Role</th><th scope="col">Department</th><th scope="col">Status</th></tr></thead>
+            <thead><tr><th scope="col">Name</th><th scope="col">ID</th><th scope="col">Role</th><th scope="col">Department</th><th scope="col">Status</th><th scope="col">Temporary Password</th></tr></thead>
             <tbody id="accountsBody"></tbody>
           </table>
         </div>
@@ -242,6 +209,18 @@
       // --- Starting an account -------------------------------------------------
       // This section talks to the server, not to this browser's demo records: a code is
       // only any use against a real account, and only the server can mint one.
+      const TEMP_PWD_CACHE_KEY = 'ambo_cms_temp_passwords';
+      function getTempPwdCache() {
+        try { return JSON.parse(sessionStorage.getItem(TEMP_PWD_CACHE_KEY) || '{}') || {}; }
+        catch (_) { return {}; }
+      }
+      function setCachedTempPwd(id, pwd) {
+        const map = getTempPwdCache();
+        if (pwd) map[id] = pwd;
+        else delete map[id];
+        sessionStorage.setItem(TEMP_PWD_CACHE_KEY, JSON.stringify(map));
+      }
+
       let serverAccounts = [];
       let serverLoaded = false;
 
@@ -254,134 +233,61 @@
               || a.must_change_password === 1
               || a.must_change_password === '1'
               || !a.activated_at;
+            if (!pendingChange) setCachedTempPwd(a.id, null);
             return {
               id: a.id,
               fullName: a.full_name,
               staffId: a.institutional_id,
               role: String(a.role || '').toLowerCase(),
               department: a.department || '',
+              email: a.email || '',
               active,
               pendingChange,
             };
           });
         }
-        return A.getAccounts().map(a => ({ ...a, pendingChange: false }));
-      }
-
-      function renderStartAccounts() {
-        const select = el('startAccount');
-        const keep = select.value;
-        const q = el('startFilter').value.trim().toLowerCase();
-        select.textContent = '';
-        serverAccounts
-          .filter(a => String(a.is_active) !== 'false' && a.is_active !== false)
-          .filter(a => !q || `${a.full_name} ${a.institutional_id} ${A.ROLE_NAMES[a.role] || a.role}`.toLowerCase().includes(q))
-          .forEach(a => {
-            const option = document.createElement('option');
-            option.value = a.id;
-            option.textContent = `${a.full_name} — ${a.institutional_id}`;
-            select.appendChild(option);
-          });
-        if ([...select.options].some(o => o.value === keep)) select.value = keep;
-        if (!serverAccounts.length) {
-          el('startForm').hidden = true;
-          el('startUnavailable').hidden = false;
-          el('startUnavailable').textContent = 'There are no accounts on the server yet.';
-        } else {
-          el('startForm').hidden = false;
-          el('startUnavailable').hidden = true;
-        }
-        showDeliveryHint();
+        return A.getAccounts().map(a => ({ ...a, pendingChange: false, email: a.email || '' }));
       }
 
       async function loadServerAccounts() {
         const res = await A.fetchAccounts();
         if (!res.ok) {
           serverLoaded = false;
-          el('startForm').hidden = true;
-          el('startUnavailable').hidden = false;
-          el('startUnavailable').textContent = res.status === 0
-            ? 'The server is not reachable from here, so temporary passwords cannot be issued right now.'
-            : (res.error || 'Accounts could not be loaded from the server.');
           render();
           return;
         }
         serverLoaded = true;
         serverAccounts = res.accounts || [];
-        renderStartAccounts();
         render();
       }
 
-      function selectedAccount() {
-        return serverAccounts.find(a => a.id === el('startAccount').value) || null;
-      }
-
-      function showDeliveryHint() {
-        const person = selectedAccount();
-        const how = el('startDelivery').value;
-        const hint = el('startDeliveryHint');
-        if (!person) { hint.textContent = ''; return; }
-        if (how === 'email') {
-          hint.textContent = person.email
-            ? `Temporary password will be emailed to ${person.email}.`
-            : 'This account has no email address saved — use "Show it here" instead.';
-        } else {
-          hint.textContent = 'Include the generated ID and temporary password on their paper. They will be forced to change it on login.';
-        }
-      }
-
-      async function sendActivationCode(event) {
-        event.preventDefault();
-        el('startError').textContent = '';
-        el('startResult').hidden = true;
-        const person = selectedAccount();
-        if (!person) return;
-
-        const delivery = el('startDelivery').value;
-        const button = el('startSubmit');
-        button.disabled = true;
-        const label = button.textContent;
-        button.textContent = delivery === 'email' ? 'Sending email...' : 'Issuing...';
+      async function handleRowTempPassword(acc, delivery, btn) {
+        const orig = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = delivery === 'email' ? 'Sending...' : 'Generating...';
         try {
-          const res = await A.issueTemporaryPassword(person.id, delivery);
+          const res = await A.issueTemporaryPassword(acc.id, delivery);
           if (!res.ok) {
-            el('startError').textContent = res.error || 'The temporary password could not be issued.';
-            el('startError').focus();
+            A.showToast(res.error || 'Could not issue temporary password.', 'danger');
             return;
           }
-
-          const box = el('startResult');
-          box.textContent = '';
-          box.hidden = false;
-          const line = document.createElement('p');
-          line.className = 'form-hint';
-          if (res.password) {
-            line.textContent = `Credentials for ${res.person.full_name} (${res.person.institutional_id}). Include this on their paper; they will be forced to change it on login.`;
-          } else if (res.delivered) {
-            line.textContent = `Temporary password sent to ${res.delivered_to} for ${res.person.full_name} (${res.person.institutional_id}). They will be forced to change it on login.`;
-          } else {
-            line.textContent = `The temporary password was generated for ${res.person.full_name}, but sending email to ${res.delivered_to} failed${res.delivery_error ? ` (${res.delivery_error})` : ''}. Use "Show it here" instead.`;
+          if (delivery === 'screen' && res.password) {
+            setCachedTempPwd(acc.id, res.password);
+            A.showToast(`Temporary password ready for ${acc.fullName}.`, 'success');
+          } else if (delivery === 'email') {
+            setCachedTempPwd(acc.id, null);
+            if (res.delivered) {
+              A.showToast(`Temporary password emailed to ${res.delivered_to}.`, 'success');
+            } else {
+              A.showToast(`Password reset, but email failed${res.delivery_error ? `: ${res.delivery_error}` : '.'}`, 'warning');
+            }
           }
-          box.appendChild(line);
-
-          if (res.password) {
-            const cred = document.createElement('p');
-            cred.style.cssText = 'font-family: var(--font-mono); font-size: var(--text-subtitle); font-weight: 600; letter-spacing: 0.04em; margin: var(--space-2) 0;';
-            cred.textContent = `ID: ${res.person.institutional_id}   |   Password: ${res.password}`;
-            box.appendChild(cred);
-          }
-          A.showToast(res.delivered === false ? 'Password created, but email failed.' : 'Temporary password issued.', res.delivered === false ? 'warning' : 'success');
-          loadServerAccounts();
+          await loadServerAccounts();
         } finally {
-          button.disabled = false;
-          button.textContent = label;
+          btn.disabled = false;
+          btn.textContent = orig;
         }
       }
-
-      el('startForm').addEventListener('submit', sendActivationCode);
-      el('startFilter').addEventListener('input', renderStartAccounts);
-      el('startAccount').addEventListener('change', showDeliveryHint);
-      el('startDelivery').addEventListener('change', showDeliveryHint);
       loadServerAccounts();
 
       function renderAccounts() {
@@ -389,6 +295,7 @@
         const roleFilter = el('accountRoleFilter').value;
         const statusFilter = el('accountStatusFilter').value;
         const body = el('accountsBody');
+        const tempCache = getTempPwdCache();
         body.textContent = '';
         currentAccountsList()
           .filter(a => {
@@ -404,12 +311,57 @@
             tr.appendChild(cell(a.staffId, 'ID', 'case-code'));
             tr.appendChild(cell(A.ROLE_NAMES[a.role] || a.role, 'Role'));
             tr.appendChild(cell(a.department, 'Department'));
+
             const st = document.createElement('td');
             st.dataset.label = 'Status';
             const badgeText = !a.active ? 'Deactivated' : (a.pendingChange ? 'Pending password change' : 'Active');
             const badgeClass = !a.active ? 'status-declined' : (a.pendingChange ? 'status-decree_issued' : 'status-resolved');
             st.appendChild(text('span', badgeText, `status-badge ${badgeClass}`));
             tr.appendChild(st);
+
+            const pwdTd = document.createElement('td');
+            pwdTd.dataset.label = 'Temporary Password';
+            if (!a.active || !serverLoaded) {
+              pwdTd.appendChild(text('span', '—', 'form-hint'));
+            } else {
+              const wrap = document.createElement('div');
+              wrap.style.cssText = 'display:flex; gap:8px; flex-wrap:wrap; align-items:center;';
+              if (a.pendingChange) {
+                const shown = tempCache[a.id];
+                if (shown) {
+                  const code = document.createElement('code');
+                  code.style.cssText = 'font-family: var(--font-mono); font-weight: 600; padding: 2px 6px; border-radius: 4px; background: var(--surface-alt, #f1f5f9);';
+                  code.textContent = shown;
+                  wrap.appendChild(code);
+                } else {
+                  wrap.appendChild(text('span', 'Not shown yet', 'form-hint'));
+                }
+                const regenBtn = text('button', 'Regenerate', 'btn btn-secondary btn-compact');
+                regenBtn.type = 'button';
+                regenBtn.onclick = () => handleRowTempPassword(a, 'screen', regenBtn);
+                wrap.appendChild(regenBtn);
+                if (a.email) {
+                  const emailBtn = text('button', 'Send Email', 'btn btn-secondary btn-compact');
+                  emailBtn.type = 'button';
+                  emailBtn.onclick = () => handleRowTempPassword(a, 'email', emailBtn);
+                  wrap.appendChild(emailBtn);
+                }
+              } else {
+                wrap.appendChild(text('span', 'Changed by user', 'form-hint'));
+                const resetBtn = text('button', 'Reset', 'btn btn-secondary btn-compact');
+                resetBtn.type = 'button';
+                resetBtn.onclick = () => handleRowTempPassword(a, 'screen', resetBtn);
+                wrap.appendChild(resetBtn);
+                if (a.email) {
+                  const emailBtn = text('button', 'Reset & Email', 'btn btn-secondary btn-compact');
+                  emailBtn.type = 'button';
+                  emailBtn.onclick = () => handleRowTempPassword(a, 'email', emailBtn);
+                  wrap.appendChild(emailBtn);
+                }
+              }
+              pwdTd.appendChild(wrap);
+            }
+            tr.appendChild(pwdTd);
             body.appendChild(tr);
           });
       }
@@ -537,6 +489,7 @@
             note.textContent = `Account created for ${acc.full_name}. Put these credentials on their paper; status is "Pending password change" until they sign in and set their own password:`;
             box.appendChild(note);
             if (acc.temporary_password) {
+              setCachedTempPwd(acc.id, acc.temporary_password);
               const cred = document.createElement('p');
               cred.style.cssText = 'font-family: var(--font-mono); font-size: var(--text-subtitle); font-weight: 600; letter-spacing: 0.04em; margin: var(--space-2) 0;';
               cred.textContent = `ID: ${acc.institutional_id}   |   Password: ${acc.temporary_password}`;
