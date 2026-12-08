@@ -48,7 +48,7 @@
       <div class="page-header">
         <span class="header-badge">ICT Directorate</span>
         <h1>Accounts &amp; Roles</h1>
-        <p>Create accounts, change roles and set the semester. Giving someone a Disciplinary Committee, President or system administrator role needs a second administrator to approve. This page never shows complaints.</p>
+        <p>Create accounts, issue temporary passwords, change roles, and set the current semester. This page never shows complaints.</p>
       </div>
 
       <section class="card" aria-labelledby="pendingTitle">
@@ -168,9 +168,9 @@
           </div>
           <div class="form-row">
             <div class="form-group">
-              <label for="newEmail">University email (optional)</label>
+              <label for="newEmail">Email (optional)</label>
               <input type="email" id="newEmail" autocomplete="off" spellcheck="false">
-              <span class="form-hint">Optional. Used only for notifications; login uses their ID and temporary password.</span>
+              <span class="form-hint">Optional. Used to send complaint updates and for future password resets.</span>
             </div>
             <div class="form-group">
               <label for="newDept">Department <span class="required" aria-hidden="true">*</span></label>
@@ -181,7 +181,6 @@
           <div class="form-group">
             <label for="newRole">Role <span class="required" aria-hidden="true">*</span></label>
             <select id="newRole"></select>
-            <span class="form-hint">Disciplinary Committee, President and administrator roles are requested after the account exists, so a second administrator approves them.</span>
           </div>
           <div class="form-actions-split">
             <button type="submit" class="btn btn-primary" id="newSubmit">Create Account &amp; Generate Password</button>
@@ -283,9 +282,7 @@
         const how = el('startDelivery').value;
         const hint = el('startDeliveryHint');
         if (!person) { hint.textContent = ''; return; }
-        const judging = ['dc', 'vpaa', 'president', 'sysadmin'].includes(person.role);
         if (how === 'telegram' && !person.telegram_chat_id) hint.textContent = 'This person has not linked Telegram.';
-        else if (how === 'screen' && judging) hint.textContent = 'A temporary password for this role has to go to their own Telegram, never to your screen.';
         else if (how === 'screen') hint.textContent = 'Include this ID and temporary password on their paper. They will be required to change it on first login.';
         else hint.textContent = '';
       }
@@ -424,17 +421,14 @@
         if (!acc) { act.appendChild(new Option('Choose an account first', '')); act.disabled = true; el('roleActionHint').textContent = ''; return; }
         act.disabled = false;
         A.ASSIGNABLE_ROLES.filter(r => r !== acc.role).forEach(r =>
-          act.appendChild(new Option(`Make ${A.ROLE_NAMES[r]}${A.SENSITIVE_ROLES.includes(r) ? ' (needs approval)' : ''}`, `role:${r}`)));
+          act.appendChild(new Option(`Make ${A.ROLE_NAMES[r]}`, `role:${r}`)));
         act.appendChild(new Option(acc.active ? 'Deactivate account' : 'Reactivate account', acc.active ? 'deactivate' : 'reactivate'));
         showActionHint();
       }
       function showActionHint() {
         const v = el('roleAction').value;
-        const r = v.startsWith('role:') ? v.slice(5) : '';
-        el('roleActionHint').textContent = A.SENSITIVE_ROLES.includes(r)
-          ? 'A second administrator must approve this before it takes effect.'
-          : (v === 'deactivate' ? 'The person can no longer sign in. Their past records stay.' : '');
-        el('roleSubmit').textContent = A.SENSITIVE_ROLES.includes(r) ? 'Request Approval' : 'Apply Change';
+        el('roleActionHint').textContent = v === 'deactivate' ? 'The person can no longer sign in. Their past records stay.' : '';
+        el('roleSubmit').textContent = 'Apply Change';
       }
       el('roleAccount').addEventListener('change', renderActions);
       el('roleAction').addEventListener('change', showActionHint);
@@ -539,7 +533,7 @@
         renderLog();
       }
 
-      el('newRole').append(...A.ASSIGNABLE_ROLES.filter(r => !A.SENSITIVE_ROLES.includes(r)).map(r => new Option(A.ROLE_NAMES[r], r)));
+      el('newRole').append(...A.ASSIGNABLE_ROLES.map(r => new Option(A.ROLE_NAMES[r], r)));
       el('newRole').value = 'teacher';
       A.ASSIGNABLE_ROLES.forEach(r => {
         el('roleRoleFilter').appendChild(new Option(A.ROLE_NAMES[r], r));

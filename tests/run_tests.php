@@ -637,32 +637,19 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $expect(fn () => $rm->changeRole($sysA, 'u-t-2', 'gender', ''), 422, 'A role change needs a reason');
 
     $r = $rm->changeRole($sysA, 'u-t-2', 'gender', 'Appointed Gender Director, letter 12/2026');
-    assertSame('applied', $r['status'], 'A non-sensitive role change applies at once');
+    assertSame('applied', $r['status'], 'Role change applies immediately');
     $r = $rm->changeRole($sysA, 'u-t-4', 'dc', 'Appointed to Disciplinary Committee, letter 14/2026');
-    assertSame('pending', $r['status'], 'Granting Disciplinary Committee waits for a second sysadmin');
-    assertSame('teacher', $adb->query("SELECT role FROM profiles WHERE id = 'u-t-4'")->fetch()['role'], 'Role unchanged until approved');
-    $expect(fn () => $rm->changeRole($sysA, 'u-t-4', 'president', 'y'), 422, 'Only one pending request per account');
-    $expect(fn () => $rm->decideRequest($sysA, $r['request_id'], true), 403, 'The requester cannot approve their own request');
-    $rm->decideRequest($sysB, $r['request_id'], true);
-    assertSame('dc', $adb->query("SELECT role FROM profiles WHERE id = 'u-t-4'")->fetch()['role'], 'A second sysadmin approves: role applied');
+    assertSame('applied', $r['status'], 'Single-admin mode applies DC role immediately');
+    assertSame('dc', $adb->query("SELECT role FROM profiles WHERE id = 'u-t-4'")->fetch()['role'], 'Role updated in profiles');
 
-    $r2 = $rm->changeRole($sysA, 'u-stu', 'sysadmin', 'Student worker in ICT');
-    $rm->decideRequest($sysB, $r2['request_id'], false, 'Students are not administrators');
-    assertSame('student', $adb->query("SELECT role FROM profiles WHERE id = 'u-stu'")->fetch()['role'], 'A rejected request changes nothing');
-
-    // A request goes stale if the role changed in between.
-    $r3 = $rm->changeRole($sysA, 'u-t-2', 'president', 'Acting president');
-    $rm->changeRole($sysB, 'u-t-2', 'teacher', 'Back to teaching');
-    $expect(fn () => $rm->decideRequest($sysB, $r3['request_id'], true), 409, 'A stale request is rejected, not applied');
-    assertSame('teacher', $adb->query("SELECT role FROM profiles WHERE id = 'u-t-2'")->fetch()['role'], 'Stale approval did not grant president');
-
-    $expect(fn () => $rm->createAccount($sysA, ['full_name' => 'X', 'institutional_id' => 'P/1', 'email' => 'x@ambou.edu.et', 'role' => 'president', 'department' => 'Office'],
+    $createdPres = $rm->createAccount($sysA, ['full_name' => 'Prof. X', 'institutional_id' => 'P/1', 'email' => '', 'role' => 'president', 'department' => 'Office'],
         new class implements AmboCMS\Auth\AuthDirectory {
-            public function createUser(string $e, string $pw, array $m = []): string { return 'never'; }
+            public function createUser(string $e, string $pw, array $m = []): string { return 'auth-pres-1'; }
             public function setPassword(string $u, string $pw): void {}
             public function signIn(string $e, string $pw): ?array { return null; }
-        }), 422,
-        'Creating an account cannot skip the approval for a sensitive role');
+        });
+    assertSame('president', $createdPres['role'], 'Sysadmin can create an account with any role directly');
+    assertTrue(!empty($createdPres['temporary_password']), 'Creating an account returns a temporary password for paper distribution');
     $fakeInvite = new class implements AmboCMS\Auth\AuthDirectory {
         public int $calls = 0;
         public string $lastEmail = '';

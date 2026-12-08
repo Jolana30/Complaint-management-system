@@ -76,9 +76,6 @@ final class RoleManager
         if (!in_array($role, AuthMiddleware::VALID_ROLES, true)) {
             throw new DomainException('Choose a valid role.', 422);
         }
-        if (in_array($role, self::SENSITIVE_ROLES, true)) {
-            throw new DomainException('Create the account with another role first, then request this role. A second system administrator must approve it.', 422);
-        }
         if ($department === '') {
             throw new DomainException('Enter the department.', 422);
         }
@@ -150,30 +147,6 @@ final class RoleManager
         }
         if ($current === 'sysadmin') {
             $this->assertNotLastSysadmin($targetId);
-        }
-
-        if (in_array($newRole, self::SENSITIVE_ROLES, true)) {
-            $pending = $this->pdo->prepare("SELECT 1 FROM role_change_requests WHERE target_uuid = :t AND status = 'pending' LIMIT 1");
-            $pending->execute(['t' => $targetId]);
-            if ($pending->fetch()) {
-                throw new DomainException('This account already has a role change waiting for approval.', 422);
-            }
-            $requestId = self::uuid();
-            $this->pdo->beginTransaction();
-            try {
-                $stmt = $this->pdo->prepare(
-                    "INSERT INTO role_change_requests (id, target_uuid, from_role, to_role, reason, status, requested_by, requested_at)
-                     VALUES (:id, :t, :from, :to, :reason, 'pending', :by, :at)"
-                );
-                $stmt->execute(['id' => $requestId, 't' => $targetId, 'from' => $current, 'to' => $newRole,
-                    'reason' => mb_substr($reason, 0, 500), 'by' => $actor['id'], 'at' => gmdate('Y-m-d\TH:i:s\Z')]);
-                AdminLog::append($this->pdo, $actor, 'role_change_requested', 'profile', $targetId, ['from' => $current, 'to' => $newRole, 'reason' => $reason, 'request_id' => $requestId]);
-                $this->pdo->commit();
-            } catch (\Throwable $e) {
-                $this->pdo->rollBack();
-                throw $e;
-            }
-            return ['status' => 'pending', 'request_id' => $requestId, 'profile' => $target];
         }
 
         $this->applyRole($actor, $targetId, $current, $newRole, $reason, null);

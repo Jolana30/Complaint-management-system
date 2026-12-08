@@ -328,13 +328,6 @@ final class AccountActivation
         $target = $this->profileById($profileId);
         $this->assertMayIssueFor($actor, $target);
 
-        if (in_array((string) $target['role'], RoleManager::SENSITIVE_ROLES, true) && $delivery === 'screen') {
-            throw new DomainException(
-                'A temporary password for this role has to go to the person\'s own Telegram, not to your screen.',
-                422
-            );
-        }
-
         $destination = $this->destinationFor($target, $delivery);
         $authUserId = (string) ($target['auth_user_id'] ?? '');
         if ($authUserId === '') {

@@ -534,14 +534,13 @@
     const department = String(data.department || '').trim();
     if (!fullName) throw new Error("Enter the person's full name.");
     if (!staffId) throw new Error('Enter the staff or student ID.');
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address. The invitation is sent there.');
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address, or leave it blank.');
     if (!ASSIGNABLE_ROLES.includes(role)) throw new Error('Choose a valid role.');
-    if (SENSITIVE_ROLES.includes(role)) throw new Error('Create the account with another role first, then request this role. A second system administrator must approve it.');
     if (!department) throw new Error('Enter the department.');
     if (findAccountByStaffId(staffId)) throw new Error('An account with this ID already exists.');
     const account = { id: newId('acc'), fullName, staffId, role, department, email, active: true };
     writeStore(ADMIN_KEYS.ACCOUNTS, [...getAccounts(), account]);
-    adminLog('Account created', `${fullName} (${staffId})`, `Role: ${ROLE_NAMES[role]}. Invitation sent to ${email}.`);
+    adminLog('Account created', `${fullName} (${staffId})`, `Role: ${ROLE_NAMES[role]}.`);
     return account;
   }
 
@@ -557,15 +556,6 @@
     if (!reason) throw new Error('Give a reason for the change (e.g. the appointment letter).');
     if (target.role === 'sysadmin') assertNotLastSysadmin(target.id);
 
-    if (SENSITIVE_ROLES.includes(newRole)) {
-      const reqs = readStore(ADMIN_KEYS.ROLE_REQUESTS, []);
-      if (reqs.some(r => r.targetId === target.id && r.status === 'pending')) throw new Error('This account already has a role change waiting for approval.');
-      reqs.push({ id: newId('req'), targetId: target.id, targetName: target.fullName, targetStaffId: target.staffId,
-        fromRole: target.role, toRole: newRole, reason, status: 'pending', requestedBy: me.staffId, requestedByName: me.name, requestedAt: nowStamp() });
-      writeStore(ADMIN_KEYS.ROLE_REQUESTS, reqs);
-      adminLog('Role change requested', `${target.fullName} (${target.staffId})`, `${ROLE_NAMES[target.role]} → ${ROLE_NAMES[newRole]}. Reason: ${reason}. Waiting for a second administrator.`);
-      return { status: 'pending' };
-    }
     const from = target.role;
     saveAccount({ ...target, role: newRole });
     adminLog('Role changed', `${target.fullName} (${target.staffId})`, `${ROLE_NAMES[from]} → ${ROLE_NAMES[newRole]}. Reason: ${reason}`);
