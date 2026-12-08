@@ -605,7 +605,7 @@ assertSame(null, AmboCMS\Security\AuthMiddleware::loadProfileById('u-new', ['use
 
 if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $adb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
-    $adb->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT, email TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, must_change_password INTEGER DEFAULT 1, is_active TEXT DEFAULT \'true\', created_at TEXT)');
+    $adb->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT, email TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, must_change_password INTEGER DEFAULT 1, temp_password TEXT, is_active TEXT DEFAULT \'true\', created_at TEXT)');
     $adb->exec('CREATE TABLE role_change_requests (id TEXT PRIMARY KEY, target_uuid TEXT, from_role TEXT, to_role TEXT, reason TEXT, status TEXT, requested_by TEXT, requested_at TEXT, decided_by TEXT, decided_at TEXT)');
     $adb->exec('CREATE TABLE admin_audit_log (id INTEGER PRIMARY KEY, actor_uuid TEXT, actor_role TEXT, action TEXT, target_type TEXT, target_id TEXT, details TEXT, created_at TEXT)');
     $adb->exec('CREATE TABLE app_settings (key TEXT PRIMARY KEY, value TEXT, updated_by TEXT, updated_at TEXT)');
@@ -845,7 +845,7 @@ putenv('SUPABASE_URL=');
 if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $adb2 = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $adb2->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT,
-        telegram_chat_id TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, must_change_password INTEGER DEFAULT 1, is_active INTEGER DEFAULT 1)');
+        telegram_chat_id TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, must_change_password INTEGER DEFAULT 1, temp_password TEXT, is_active INTEGER DEFAULT 1)');
     $adb2->exec('CREATE TABLE activation_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id TEXT, code_hash TEXT, issued_by TEXT,
         issued_at TEXT, expires_at TEXT, used_at TEXT, attempts INTEGER DEFAULT 0, delivered_to TEXT)');
     $adb2->exec('CREATE TABLE auth_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, identifier TEXT, kind TEXT, succeeded INTEGER, attempted_at TEXT)');

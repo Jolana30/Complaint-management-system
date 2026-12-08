@@ -39,10 +39,18 @@ final class RoleManager
         self::requireSysadmin($actor);
         $stmt = $this->pdo->query(
             'SELECT id, full_name, institutional_id, role, department, email, telegram_chat_id,
-                    is_active, activated_at, must_change_password, created_at
+                    is_active, activated_at, must_change_password, temp_password, created_at
              FROM profiles ORDER BY role, full_name'
         );
-        return $stmt ? ($stmt->fetchAll() ?: []) : [];
+        $rows = $stmt ? ($stmt->fetchAll() ?: []) : [];
+        foreach ($rows as &$row) {
+            $mustChange = !in_array($row['must_change_password'] ?? true, [false, 0, '0', 'f', 'false', null, ''], true);
+            if (!$mustChange) {
+                $row['temp_password'] = null;
+            }
+        }
+        unset($row);
+        return $rows;
     }
 
     /**
@@ -96,8 +104,8 @@ final class RoleManager
         $this->pdo->beginTransaction();
         try {
             $stmt = $this->pdo->prepare(
-                'INSERT INTO profiles (id, full_name, institutional_id, role, department, email, auth_email, auth_user_id, is_active)
-                 VALUES (:id, :name, :sid, :role, :dept, :email, :auth_email, :auth_user_id, :active)'
+                'INSERT INTO profiles (id, full_name, institutional_id, role, department, email, auth_email, auth_user_id, temp_password, is_active)
+                 VALUES (:id, :name, :sid, :role, :dept, :email, :auth_email, :auth_user_id, :temp_pwd, :active)'
             );
             $stmt->execute([
                 'id' => $id,
@@ -108,6 +116,7 @@ final class RoleManager
                 'dept' => $department,
                 'email' => $email !== '' ? $email : null,
                 'auth_email' => $authEmail,
+                'temp_pwd' => $tempPassword,
                 'active' => 'true',
             ]);
             AdminLog::append($this->pdo, $actor, 'account_created', 'profile', $id, ['role' => $role, 'institutional_id' => $staffId, 'department' => $department]);

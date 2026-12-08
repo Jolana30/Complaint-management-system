@@ -299,7 +299,7 @@ final class AccountActivation
         $this->auth->setPassword($authUserId, $newPassword);
 
         $mark = $this->pdo->prepare(
-            'UPDATE profiles SET must_change_password = false, activated_at = COALESCE(activated_at, :now) WHERE id = :id'
+            'UPDATE profiles SET must_change_password = false, temp_password = NULL, activated_at = COALESCE(activated_at, :now) WHERE id = :id'
         );
         $mark->execute(['now' => self::stamp(), 'id' => $profile['id']]);
 
@@ -342,17 +342,18 @@ final class AccountActivation
                 'full_name' => (string) $target['full_name'],
             ]);
             $stmt = $this->pdo->prepare(
-                'UPDATE profiles SET auth_email = :email, auth_user_id = :auth_id, must_change_password = true WHERE id = :id'
+                'UPDATE profiles SET auth_email = :email, auth_user_id = :auth_id, temp_password = :temp_pwd, must_change_password = true WHERE id = :id'
             );
             $stmt->execute([
                 'email' => $authEmail,
                 'auth_id' => $authUserId,
+                'temp_pwd' => $tempPassword,
                 'id' => $target['id'],
             ]);
         } else {
             $this->auth->setPassword($authUserId, $tempPassword);
-            $stmt = $this->pdo->prepare('UPDATE profiles SET must_change_password = true WHERE id = :id');
-            $stmt->execute(['id' => $target['id']]);
+            $stmt = $this->pdo->prepare('UPDATE profiles SET temp_password = :temp_pwd, must_change_password = true WHERE id = :id');
+            $stmt->execute(['temp_pwd' => $tempPassword, 'id' => $target['id']]);
         }
 
         AdminLog::append($this->pdo, $actor, 'temporary_password_issued', 'profile', (string) $target['id'], [
