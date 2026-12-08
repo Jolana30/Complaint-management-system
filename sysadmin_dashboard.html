@@ -513,7 +513,7 @@
 
             if (!a.active) {
               if (a.staffId !== me.staffId) {
-                const reactBtn = text('button', 'Reactivate', 'btn-tbl btn-tbl-success');
+                const reactBtn = text('button', 'Reactivate', 'btn-tbl btn-tbl-success btn-tbl-end');
                 reactBtn.type = 'button';
                 reactBtn.onclick = () => handleRowSetActive(a, true, reactBtn);
                 group.appendChild(reactBtn);
@@ -524,6 +524,8 @@
               group.appendChild(text('span', '—', 'form-hint'));
             } else if (a.pendingChange) {
               // Unactivated account: sleek see/unsee + copy + regenerate icon controls
+              const left = document.createElement('div');
+              left.className = 'row-btn-main';
               const pwdBox = document.createElement('div');
               pwdBox.className = 'temp-pwd-row';
               const pwdText = text('span', a.tempPassword ? '••••••••' : 'Not issued', 'temp-pwd-value');
@@ -583,30 +585,34 @@
                 pwdBox.appendChild(emailBtn);
               }
 
-              group.appendChild(pwdBox);
+              left.appendChild(pwdBox);
+              group.appendChild(left);
 
               if (a.staffId !== me.staffId) {
-                const deactBtn = text('button', 'Deactivate', 'btn-tbl btn-tbl-danger');
+                const deactBtn = text('button', 'Deactivate', 'btn-tbl btn-tbl-danger btn-tbl-end');
                 deactBtn.type = 'button';
                 deactBtn.onclick = () => handleRowSetActive(a, false, deactBtn);
                 group.appendChild(deactBtn);
               }
             } else {
               // Active account (already changed temp pass): Reset Password + Deactivate
+              const left = document.createElement('div');
+              left.className = 'row-btn-main';
               const resetBtn = text('button', 'Reset Password', 'btn-tbl btn-tbl-primary');
               resetBtn.type = 'button';
               resetBtn.onclick = () => handleRowTempPassword(a, 'screen', resetBtn);
-              group.appendChild(resetBtn);
+              left.appendChild(resetBtn);
 
               if (a.email) {
                 const emailBtn = text('button', 'Reset & Email', 'btn-tbl');
                 emailBtn.type = 'button';
                 emailBtn.onclick = () => handleRowTempPassword(a, 'email', emailBtn);
-                group.appendChild(emailBtn);
+                left.appendChild(emailBtn);
               }
+              group.appendChild(left);
 
               if (a.staffId !== me.staffId) {
-                const deactBtn = text('button', 'Deactivate', 'btn-tbl btn-tbl-danger');
+                const deactBtn = text('button', 'Deactivate', 'btn-tbl btn-tbl-danger btn-tbl-end');
                 deactBtn.type = 'button';
                 deactBtn.onclick = () => handleRowSetActive(a, false, deactBtn);
                 group.appendChild(deactBtn);

@@ -146,6 +146,21 @@
   flex-wrap: nowrap;
   gap: var(--space-2);
   align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.row-btn-main {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.btn-tbl-end {
+  margin-left: auto;
+  min-width: 104px;
+  justify-content: center;
 }
 
 .btn-tbl {
@@ -313,7 +328,11 @@
   .filter-grid-3 {
     grid-template-columns: 1fr;
   }
-  .row-btn-group {
+  .row-btn-group,
+  .row-btn-main {
     flex-wrap: wrap;
+  }
+  .btn-tbl-end {
+    margin-left: 0;
   }
 }
