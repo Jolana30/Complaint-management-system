@@ -11,7 +11,7 @@
   };
 
   // Bump when the demo records change shape, so browsers drop their old copy.
-  const DATA_VERSION = '2026-12-07-random-ref-sample';
+  const DATA_VERSION = '2026-12-09-linked-cases';
 
   // Teachers per course. A course can have more than one teacher, so the student
   // names the teacher concerned when filing and the HoD checks the name in triage.
@@ -31,7 +31,7 @@
   const GENDER_CATEGORY = 'Sexual Harassment / Gender-Based';
 
   // Statuses at which the named teacher sees an academic case (after HoD review).
-  const TEACHER_STATUSES = ['assigned', 'in_progress', 'needs_confirmation', 'remark_panel', 'academic_appeal', 'resolved'];
+  const TEACHER_STATUSES = ['assigned', 'in_progress', 'needs_confirmation', 'academic_appeal', 'resolved'];
   const COMMITTEE_STATUSES = ['dc_intake', 'joint_docket', 'dc_hearing', 'sanction_recommended', 'council_decided', 'escalated', 'committee_review', 'flagged_investigation'];
   const FINAL_STATUSES = ['resolved', 'declined', 'withdrawn'];
 
@@ -199,17 +199,17 @@
       severity: 'normal',
       urgency: 'high',
       title: 'Disputed Midterm Exam Grading & Impasse',
-      message: 'Student and instructor could not agree on marking criteria for System Design Case Study. Student requested neutral faculty review.',
-      status: 'remark_panel',
+      message: 'Student and instructor could not agree on marking criteria for System Design Case Study. Student requested departmental review.',
+      status: 'needs_confirmation',
       assignedTeacher: 'Mr. Eyuel',
-      adminRemark: 'HoD convened 3-member neutral faculty remarking panel to evaluate blind exam script.',
+      adminRemark: 'Assigned to Mr. Eyuel under blind review; teacher reply awaits HoD review.',
       teacherReply: 'I evaluated according to standard rubric; student argues alternate architecture is valid.',
       declineReason: null,
       submittedDate: '2026-10-11',
       timeline: [
         { time: '2026-10-11 10:15', title: 'Submitted', text: 'Academic complaint submitted with Sealed Identity.' },
-        { time: '2026-10-12 11:00', title: 'Teacher Defense', text: 'Instructor maintained original mark.' },
-        { time: '2026-10-13 14:30', title: 'Neutral Remark Panel Convened', text: 'Department Head convened 3-member neutral faculty panel for binding blind remarking.' }
+        { time: '2026-10-12 11:00', title: 'Assigned (Blind Review)', text: 'Department Head assigned to Mr. Eyuel with identity masked.' },
+        { time: '2026-10-13 14:30', title: 'Proposed Resolution Submitted to HoD', text: 'Instructor maintained original mark and submitted explanation for HoD decision.' }
       ]
     },
     {
@@ -289,6 +289,32 @@
       timeline: [
         { time: '2026-12-06 09:15', title: 'Complaint Submitted', text: 'Complaint registered under Academic Track. Teacher named by the student: Mr. Eyuel.' },
         { time: '2026-12-06 11:40', title: 'Assigned to Instructor', text: 'Dr. Gemechu assigned the complaint to Mr. Eyuel for review.' }
+      ]
+    },
+    {
+      id: 'CMP-110',
+      studentName: 'Bontu Tadesse',
+      studentId: 'ugr/18102/16',
+      department: 'Information Technology',
+      course: 'SAD',
+      category: 'Assessment & Grading',
+      track: 'academic',
+      isIdentitySealed: true,
+      severity: 'normal',
+      urgency: 'high',
+      title: 'Mid-Exam Question 4 Answer Key Mismatch',
+      message: 'Question 4 on the SAD midterm was graded against an outdated formula even though the lecture slide showed the alternate method.',
+      status: 'pending',
+      assignedTeacher: 'Mr. Eyuel',
+      handlerRole: 'hod',
+      parentCaseId: null,
+      adminRemark: null,
+      teacherReply: null,
+      declineReason: null,
+      submittedDate: '2026-12-07',
+      timeline: [
+        { time: '2026-12-07 10:15', title: 'Submitted', text: 'Complaint filed under Academic Track with Sealed Identity. Teacher named by the student: Mr. Eyuel.' },
+        { time: '2026-12-07 10:16', title: 'Pending Department Review', text: 'Awaiting triage and assignment by Department Head Dr. Gemechu.' }
       ]
     }
   ];
@@ -433,8 +459,9 @@
 
   // ---- System administrator and course roster (decided 5 Dec 2026) ----
   // Mirrors src/Admin/RoleManager.php and src/Roster/*.php. The sysadmin manages
-  // accounts, roles, the semester and rosters, and never sees complaints (canView
-  // has no sysadmin case). Teachers are matched by staff ID, never by name.
+  // accounts, roles, and the semester, and never sees complaints (canView has no
+  // sysadmin case). Each HoD manages their own department's course roster.
+  // Teachers are matched by staff ID, never by name.
   const ADMIN_KEYS = {
     ACCOUNTS: 'ambo_cms_accounts',
     ROLE_REQUESTS: 'ambo_cms_role_requests',
@@ -627,8 +654,8 @@
     return list;
   }
   function assertCanManageRoster(department) {
-    const u = requireRole(['hod', 'sysadmin'], 'Only a Head of Department or system administrator can manage the course list.');
-    if (u.role === 'hod' && String(u.department || '').toLowerCase() !== String(department || '').toLowerCase()) {
+    const u = requireRole(['hod'], 'Only a Head of Department can manage the course list.');
+    if (String(u.department || '').toLowerCase() !== String(department || '').toLowerCase()) {
       throw new Error("You can only manage your own department's course list.");
     }
     return u;
@@ -917,6 +944,7 @@
     if (updates.academicDetermination !== undefined) item.academicDetermination = updates.academicDetermination;
     if (updates.incidentDate !== undefined) item.incidentDate = updates.incidentDate;
     if (updates.attachmentName !== undefined) item.attachmentName = updates.attachmentName;
+    if (updates.parentCaseId !== undefined) item.parentCaseId = updates.parentCaseId;
 
     if (updates.timelineEvent) {
       item.timeline.push({
@@ -934,7 +962,7 @@
   // --- ACTOR SPECIFIC WORKFLOW ACTIONS ---
 
   // 1. Department Head: confirm (or correct) the teacher the student named and send the case on
-  function assignTeacher(id, teacherName, isBlindReview, remark) {
+  function assignTeacher(id, teacherName, isBlindReview, remark, applyToLinked) {
     const existing = getComplaintById(id);
     if (!existing || isDisciplinary(existing)) {
       throw new Error('Disciplinary cases are never sent to a teacher.');
@@ -950,7 +978,7 @@
       ? (handlerRole === 'vpaa' ? " The teacher named is this department's Head, so the VPAA now handles the complaint." : ' The Head of Department handles the complaint again.')
       : '';
     const who = (getCurrentUser() || {}).role === 'vpaa' ? 'The VPAA' : 'Department Head';
-    return updateComplaintStatus(id, {
+    const updated = updateComplaintStatus(id, {
       status: 'assigned',
       assignedTeacher: teacherName,
       handlerRole,
@@ -960,34 +988,39 @@
         text: `${corrected ? `${who} corrected the teacher concerned to ${teacherName}` : `${who} confirmed ${teacherName} as the teacher concerned`} and sent the case on.${isBlindReview ? ' Exam paper redacted for blind evaluation.' : ''}${handoff}`
       }
     });
+    if (applyToLinked) {
+      propagateLinkedDemoAction(id, ['pending'], (child) => {
+        assignTeacher(child.id, teacherName, isBlindReview || !!child.isIdentitySealed, remark, false);
+      });
+    }
+    return updated;
   }
 
-  // 2. Department Head: Convene 3-Member Neutral Faculty Remarking Panel
-  function conveneRemarkPanel(id, panelRemark) {
-    return updateComplaintStatus(id, {
-      status: 'remark_panel',
-      adminRemark: `3-Member Neutral Panel Convened: "${panelRemark || 'Neutral evaluation convened by Department Head'}"`,
-      timelineEvent: {
-        title: 'Neutral Remark Panel Convened',
-        text: `Department Head convened a 3-member neutral faculty panel to resolve mark dispute via blind evaluation. Majority decision will be binding.`
-      }
-    });
-  }
-
-  // 3. Department Head: Endorse the resolution (the teacher's fix, or the remark panel's result).
+  // 2. Department Head: Endorse the teacher's resolution.
   // Not every fix is a grade (attendance, records), so the wording stays neutral; the
   // Registrar is told only when a grade changes. Name kept for existing callers.
-  function endorseGradeToRegistrar(id, remark) {
-    const c = getComplaintById(id);
-    const fromPanel = !!c && c.status === 'remark_panel';
-    return updateComplaintStatus(id, {
+  function endorseGradeToRegistrar(id, remark, applyToLinked) {
+    const updated = updateComplaintStatus(id, {
       status: 'resolved',
-      adminRemark: `${fromPanel ? 'Panel result recorded' : 'Resolution endorsed'}: ${remark || 'Department Head endorsed the resolution.'}`,
+      adminRemark: `Resolution endorsed: ${remark || 'Department Head endorsed the resolution.'}`,
       timelineEvent: {
-        title: fromPanel ? 'Panel Result Recorded' : 'Resolution Endorsed',
-        text: `${fromPanel ? "Department Head recorded the remark panel's result" : "Department Head endorsed the teacher's fix"}. The Registrar is told about any grade change. Case resolved.`
+        title: 'Resolution Endorsed',
+        text: "Department Head endorsed the teacher's fix. The Registrar is told about any grade change. Case resolved."
       }
     });
+    if (applyToLinked) {
+      propagateLinkedDemoAction(id, ['needs_confirmation', 'pending', 'assigned', 'in_progress'], (child) => {
+        updateComplaintStatus(child.id, {
+          status: 'resolved',
+          adminRemark: `Resolution endorsed: ${remark || 'Department Head endorsed the resolution.'}`,
+          timelineEvent: {
+            title: 'Resolution Endorsed',
+            text: `[Applied from Primary Case ${id}] Department Head endorsed the resolution. The Registrar is told about any grade change. Case resolved.`
+          }
+        });
+      });
+    }
+    return updated;
   }
 
   // 4. Department Head or Teacher: Escalate Academic Impasse to Academic Affairs (VPAA)
@@ -1038,12 +1071,12 @@
 
   // 6b. Disciplinary Committee: schedule a hearing (new disciplinary case, or a complaint the HoD flagged as possibly false)
   // The hearing date becomes the case's deadline (after a send-back the Committee has 48 hours to set it).
-  function scheduleHearing(id, hearingDate) {
+  function scheduleHearing(id, hearingDate, applyToLinked) {
     const when = String(hearingDate || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(when) || isNaN(Date.parse(when))) throw new Error('Write the hearing date as YYYY-MM-DD.');
     if (when < new Date().toISOString().split('T')[0]) throw new Error('The hearing date cannot be in the past.');
     const again = (getComplaintById(id) || {}).status === 'dc_hearing';
-    return updateComplaintStatus(id, {
+    const updated = updateComplaintStatus(id, {
       status: 'dc_hearing',
       hearingDate: when,
       adminRemark: `Disciplinary Committee hearing scheduled for ${when}.`,
@@ -1052,6 +1085,12 @@
         text: `The Disciplinary Committee scheduled a hearing for ${when}. The case is due by the end of that day.`
       }
     });
+    if (applyToLinked) {
+      propagateLinkedDemoAction(id, ['dc_intake', 'flagged_investigation', 'dc_hearing'], (child) => {
+        scheduleHearing(child.id, when, false);
+      });
+    }
+    return updated;
   }
 
   // 6c. Disciplinary Committee: this is really an academic matter, send it to the HoD
@@ -1071,7 +1110,7 @@
   // 7. Disciplinary Committee: Formulate Statutory Sanction Recommendation
   function submitDcRecommendation(id, hearingData) {
     const hearingDate = hearingData.hearingDate || new Date().toISOString().split('T')[0];
-    return updateComplaintStatus(id, {
+    const updated = updateComplaintStatus(id, {
       status: 'sanction_recommended',
       committeeDecision: hearingData.decisionText || hearingData.findings,
       dcRecommendedPenalty: hearingData.actionRecommended,
@@ -1081,6 +1120,12 @@
         text: `Hearing concluded on ${hearingDate}. Finding: "${hearingData.findingRuling || 'Substantiated'}". Recommended penalty: "${hearingData.actionRecommended}".`
       }
     });
+    if (hearingData && hearingData.applyToLinked) {
+      propagateLinkedDemoAction(id, ['joint_docket', 'dc_hearing', 'escalated', 'committee_review', 'dc_intake'], (child) => {
+        submitDcRecommendation(child.id, { ...hearingData, applyToLinked: false });
+      });
+    }
+    return updated;
   }
 
   // 7b. Disciplinary Committee: record the University Council's resolution and send to the President.
@@ -1122,7 +1167,7 @@
     const change = c.decision === 'kept'
       ? `The Council kept the Disciplinary Committee's penalty: "${c.finalPenalty}".`
       : `Disciplinary Committee recommended "${c.dcPenalty}"; the Council ${c.decision} it to "${c.finalPenalty}". Reason: "${c.reason}".`;
-    return updateComplaintStatus(id, {
+    const updated = updateComplaintStatus(id, {
       status: 'council_decided',
       council: c,
       adminRemark: `University Council ${c.decision} the penalty: ${c.finalPenalty}. Awaiting the President's endorsement.`,
@@ -1131,6 +1176,12 @@
         text: `Resolution ${c.resolutionRef} (meeting of ${c.meetingDate}). ${change} Recorded by the Disciplinary Committee from the signed minutes (${c.minutesFileName}).`
       }
     });
+    if (data && data.applyToLinked) {
+      propagateLinkedDemoAction(id, ['sanction_recommended'], (child) => {
+        recordCouncilResolution(child.id, { ...data, applyToLinked: false });
+      });
+    }
+    return updated;
   }
 
   // The teacher a disciplinary case names is told the final decision, and nothing else.
@@ -1140,19 +1191,85 @@
     return teacherName ? all.filter(n => n.teacher === teacherName) : all;
   }
 
+  function getDisciplinaryDecisionsForTeacher(user) {
+    if (!user || !['teacher', 'hod'].includes(user.role)) return [];
+    const byId = new Map();
+    getTeacherNotices(user.name).forEach(n => {
+      const live = getComplaintById(n.caseId);
+      byId.set(n.caseId, {
+        id: n.caseId,
+        decision: (live && live.finalPenalty) || n.decision,
+        councilRef: (live && live.council && live.council.resolutionRef) || n.councilRef || null,
+        issuedOn: n.issuedOn,
+        appealDeadlineAt: (live && live.appealDeadlineAt) || n.appealDeadlineAt || null,
+        status: (live && live.status) || n.status || 'resolved'
+      });
+    });
+    getComplaints().forEach(c => {
+      if (isDisciplinary(c) && ['resolved', 'president_review'].includes(c.status) && c.assignedTeacher === user.name && !byId.has(c.id)) {
+        byId.set(c.id, {
+          id: c.id,
+          decision: c.finalPenalty || (c.council && c.council.finalPenalty) || 'See formal decree',
+          councilRef: (c.council && c.council.resolutionRef) || null,
+          issuedOn: c.submittedDate || new Date().toISOString().split('T')[0],
+          appealDeadlineAt: c.appealDeadlineAt || null,
+          status: c.status
+        });
+      }
+    });
+    return Array.from(byId.values());
+  }
+
   function notifyTeacherOfDecision(complaint, finalPenalty) {
     if (!complaint.assignedTeacher) return null;
-    const all = getTeacherNotices();
+    const all = getTeacherNotices().filter(n => !(n.caseId === complaint.id && n.teacher === complaint.assignedTeacher));
+    const deadline = new Date(Date.now() + 7 * 86400000).toISOString();
     const notice = {
       teacher: complaint.assignedTeacher,
       caseId: complaint.id,
       decision: finalPenalty,
       councilRef: complaint.council ? complaint.council.resolutionRef : null,
-      issuedOn: new Date().toISOString().split('T')[0]
+      issuedOn: new Date().toISOString().split('T')[0],
+      appealDeadlineAt: deadline,
+      status: 'resolved'
     };
     all.unshift(notice);
     localStorage.setItem(STORAGE_KEYS.TEACHER_NOTICES, JSON.stringify(all));
     return notice;
+  }
+
+  async function teacherAppealDecision(caseId, grounds) {
+    const user = getCurrentUser();
+    if (!user || !['teacher', 'hod'].includes(user.role)) {
+      throw new Error('Only the teacher concerned may submit this appeal.');
+    }
+    const cleanGrounds = String(grounds || '').trim();
+    if (cleanGrounds.length < 20) {
+      throw new Error('Write your grounds for appeal (at least 20 characters).');
+    }
+    if (isSignedIn()) {
+      const res = await apiRequest('api/complaints/transition.php', {
+        method: 'POST',
+        body: JSON.stringify({ id: caseId, action: 'file_appeal', grounds: cleanGrounds })
+      });
+      if (!res.ok) throw new Error(res.error || 'Could not submit your appeal.');
+    }
+    const c = getComplaintById(caseId);
+    if (c) {
+      if (!isDisciplinary(c) || c.assignedTeacher !== user.name) {
+        throw new Error('Complaint not found.');
+      }
+      if (c.status !== 'resolved') {
+        throw new Error('You can only appeal after the final decision has been issued and sent to you.');
+      }
+      if (c.appealDeadlineAt && new Date(c.appealDeadlineAt).getTime() < Date.now()) {
+        throw new Error('The 7-day appeal window has closed.');
+      }
+      file7DayAppeal(caseId, { track: 'disciplinary', grounds: cleanGrounds, appellantRole: user.name || 'Teacher Concerned' });
+    }
+    const all = getTeacherNotices().map(n => n.caseId === caseId ? { ...n, status: 'president_review' } : n);
+    localStorage.setItem(STORAGE_KEYS.TEACHER_NOTICES, JSON.stringify(all));
+    return true;
   }
 
   // 8. University President: Promulgate Final Executive Sanction Decree
@@ -1178,6 +1295,11 @@
       }
     });
     if (isDisciplinary(updated)) notifyTeacherOfDecision(updated, finalPenalty);
+    if (decreeData && decreeData.applyToLinked) {
+      propagateLinkedDemoAction(id, ['council_decided', 'president_review'], (child) => {
+        promulgatePresidentialDecree(child.id, { ...decreeData, applyToLinked: false });
+      });
+    }
     return updated;
   }
 
@@ -1202,7 +1324,7 @@
     const c = getComplaintById(id);
     // The President receives the case only once the University Council has decided.
     if (!c || c.status !== 'council_decided') throw new Error('A case can be sent back only after the University Council has decided.');
-    return updateComplaintStatus(id, {
+    const updated = updateComplaintStatus(id, {
       remandCount: (c.remandCount || 0) + 1,
       status: 'dc_hearing',
       council: null, // a new hearing means a new recommendation for the Council
@@ -1214,6 +1336,12 @@
         text: `The President sent the case back to the Disciplinary Committee for a new hearing. Reason: "${remandReason}". The Committee has 48 hours to set the new hearing date.`
       }
     });
+    if (reason && reason.applyToLinked) {
+      propagateLinkedDemoAction(id, ['council_decided'], (child) => {
+        remandToDC(child.id, { ...reason, applyToLinked: false });
+      });
+    }
+    return updated;
   }
 
   // 10. Student or Faculty: File 7-Day Statutory Right of Appeal
@@ -1256,18 +1384,180 @@
     return facts;
   }
 
-  // "Not upheld": the complaint fails but was made in good faith. No warning. Facts are required.
-  function declineComplaint(id, facts, type) {
+  // "Not upheld" / "Needs identity": fails or cannot be verified anonymously, made in good faith. No warning. Facts are required.
+  function declineComplaint(id, facts, type, applyToLinked) {
+    const c = getComplaintById(id);
+    const declineType = type || 'not_upheld';
+    if (declineType === 'identity_required') {
+      if (!c || isDisciplinary(c) || !(c.isIdentitySealed || c.isAnonymous)) {
+        throw new Error('Identity-required decline applies only to sealed academic complaints.');
+      }
+    }
     facts = requireFacts(facts);
-    return updateComplaintStatus(id, {
+    const updated = updateComplaintStatus(id, {
       status: 'declined',
       declineReason: facts,
-      declineReasonType: type || 'not_upheld',
+      declineReasonType: declineType,
       timelineEvent: {
-        title: `Declined by ${actorTitle()}`,
+        title: declineType === 'identity_required'
+          ? 'Declined — Student Identity Required to Resolve'
+          : `Declined by ${actorTitle()}`,
         text: `Facts: ${facts}`
       }
     });
+    if (applyToLinked) {
+      propagateLinkedDemoAction(id, ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'dc_intake', 'flagged_investigation'], (child) => {
+        if (declineType === 'identity_required' && !(child.isIdentitySealed || child.isAnonymous)) return;
+        declineComplaint(child.id, facts, declineType, false);
+      });
+    }
+    return updated;
+  }
+
+  // --- RELATED CASE LINKING (PRIMARY + COMPANION CASES) ---
+  const STAFF_LINK_ROLES = ['hod', 'vpaa', 'dc', 'president', 'gender'];
+
+  function getLinkedChildren(primaryId, user) {
+    const u = user || getCurrentUser();
+    if (!u || !STAFF_LINK_ROLES.includes(u.role)) return [];
+    return getComplaints().filter(c => c.parentCaseId === primaryId && canView(u, c));
+  }
+
+  function findRelatedCases(complaintId, user) {
+    const u = user || getCurrentUser();
+    if (!u || !STAFF_LINK_ROLES.includes(u.role)) return [];
+    const base = getComplaintById(complaintId);
+    if (!base || !canView(u, base) || base.parentCaseId) return [];
+    const disc = isDisciplinary(base);
+    const dept = String(base.department || '').trim().toLowerCase();
+    const course = String(base.course || '').trim().toLowerCase();
+    const teacher = String(base.assignedTeacher || '').trim().toLowerCase();
+    const stuId = String(base.studentId || '').trim().toLowerCase();
+    if (!teacher) return [];
+    return getComplaints().filter(c => {
+      if (c.id === base.id || c.status === 'withdrawn' || c.parentCaseId) return false;
+      if (!canView(u, c)) return false;
+      if (isDisciplinary(c) !== disc) return false;
+      if (String(c.department || '').trim().toLowerCase() !== dept) return false;
+      if (!disc && String(c.course || '').trim().toLowerCase() !== course) return false;
+      if (String(c.assignedTeacher || '').trim().toLowerCase() !== teacher) return false;
+      if (stuId && String(c.studentId || '').trim().toLowerCase() === stuId) return false;
+      return true;
+    });
+  }
+
+  function assertCanManageDemoLinking(c, u) {
+    if (!u) throw new Error('Sign in required.');
+    if (u.role !== 'student' && c.assignedTeacher && c.assignedTeacher === u.name) {
+      throw new Error('You cannot link or unlink a complaint about yourself.');
+    }
+    if (isDisciplinary(c)) {
+      if (u.role !== 'dc') throw new Error('Only the Disciplinary Committee can link or unlink disciplinary complaints.');
+      return;
+    }
+    const handler = c.handlerRole || 'hod';
+    if (!['hod', 'vpaa'].includes(u.role) || handler !== u.role) {
+      throw new Error('Only the assigned department handler (HoD or VPAA) can link or unlink academic complaints.');
+    }
+  }
+
+  function linkToPrimaryCase(childId, primaryId) {
+    const u = getCurrentUser();
+    if (!childId || !primaryId || childId === primaryId) {
+      throw new Error('Choose a different complaint as the primary case.');
+    }
+    const child = getComplaintById(childId);
+    const primary = getComplaintById(primaryId);
+    if (!child || !primary || !canView(u, child) || !canView(u, primary)) {
+      throw new Error('Complaint not found.');
+    }
+    assertCanManageDemoLinking(child, u);
+    assertCanManageDemoLinking(primary, u);
+    if (isDisciplinary(child) !== isDisciplinary(primary)) {
+      throw new Error('Only complaints on the same track can be linked.');
+    }
+    if (child.status === 'withdrawn' || primary.status === 'withdrawn') {
+      throw new Error('Withdrawn complaints cannot be linked.');
+    }
+    if (primary.parentCaseId) {
+      throw new Error(`Case ${primaryId} is already linked under ${primary.parentCaseId}.`);
+    }
+    if (getLinkedChildren(child.id, u).length > 0) {
+      throw new Error('Unlink companion cases from this complaint before linking it under another primary case.');
+    }
+    const tA = String(child.assignedTeacher || '').trim().toLowerCase();
+    const tB = String(primary.assignedTeacher || '').trim().toLowerCase();
+    if (tA && tB && tA !== tB) {
+      throw new Error('Both complaints must concern the same teacher to be linked.');
+    }
+    updateComplaintStatus(child.id, {
+      parentCaseId: primary.id,
+      timelineEvent: {
+        title: 'Linked to Primary Case',
+        text: `Linked as a companion case under primary case ${primary.id} by ${u.name || u.role}.`
+      }
+    });
+    updateComplaintStatus(primary.id, {
+      timelineEvent: {
+        title: 'Companion Case Linked',
+        text: `Companion case ${child.id} was linked under this primary case by ${u.name || u.role}.`
+      }
+    });
+    if (isSignedIn()) {
+      apiRequest('api/complaints/link.php', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'link', child_id: child.id, primary_id: primary.id })
+      }).catch(() => {});
+    }
+    return getComplaintById(child.id);
+  }
+
+  function unlinkFromPrimaryCase(childId) {
+    const u = getCurrentUser();
+    const child = getComplaintById(childId);
+    if (!child || !canView(u, child)) throw new Error('Complaint not found.');
+    assertCanManageDemoLinking(child, u);
+    const oldPrimary = child.parentCaseId;
+    if (!oldPrimary) throw new Error('This complaint is not linked to a primary case.');
+    updateComplaintStatus(child.id, {
+      parentCaseId: null,
+      timelineEvent: {
+        title: 'Unlinked from Primary Case',
+        text: `Unlinked from primary case ${oldPrimary} by ${u.name || u.role}.`
+      }
+    });
+    if (getComplaintById(oldPrimary)) {
+      updateComplaintStatus(oldPrimary, {
+        timelineEvent: {
+          title: 'Companion Case Unlinked',
+          text: `Companion case ${child.id} was unlinked from this primary case by ${u.name || u.role}.`
+        }
+      });
+    }
+    if (isSignedIn()) {
+      apiRequest('api/complaints/link.php', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'unlink', child_id: child.id })
+      }).catch(() => {});
+    }
+    return getComplaintById(child.id);
+  }
+
+  function propagateLinkedDemoAction(primaryId, eligibleStatuses, fn) {
+    const u = getCurrentUser();
+    const children = getLinkedChildren(primaryId, u);
+    let applied = 0;
+    children.forEach(child => {
+      if (child.status === 'withdrawn') return;
+      if (eligibleStatuses && !eligibleStatuses.includes(child.status)) return;
+      try {
+        fn(child);
+        applied++;
+      } catch (e) {
+        // Skip incompatible child state
+      }
+    });
+    return applied;
   }
 
   // "False complaint": the student knew it was untrue. Needs facts and proof from staff; gives a warning
@@ -1350,7 +1640,6 @@
   function getDisplayStatus(status, userRole) {
     if (userRole === 'student') {
       if (status === 'needs_confirmation' || status === 'assigned') return 'in_progress';
-      if (status === 'remark_panel') return 'in_progress';
       if (status === 'dc_intake' || status === 'joint_docket' || status === 'dc_hearing' || status === 'gender_triaged') return 'escalated';
       if (status === 'sanction_recommended' || status === 'council_decided' || status === 'president_review') return 'escalated';
       if (status === 'academic_appeal') return 'in_progress';
@@ -1363,7 +1652,7 @@
   const STATUS_LABELS = {
     student: {
       pending: 'Received', assigned: 'With your teacher', in_progress: 'With your teacher',
-      needs_confirmation: 'With Department Head', remark_panel: 'Being re-checked by a panel',
+      needs_confirmation: 'With Department Head',
       dc_intake: 'Received by Committee', joint_docket: 'With the Disciplinary Committee',
       dc_hearing: 'Hearing in progress', escalated: 'With the Disciplinary Committee', committee_review: 'With the Disciplinary Committee',
       flagged_investigation: 'With the Disciplinary Committee', gender_triaged: 'With the Disciplinary Committee',
@@ -1373,7 +1662,7 @@
     },
     staff: {
       pending: 'New — needs review', assigned: 'With teacher', in_progress: 'With teacher',
-      needs_confirmation: 'Teacher replied — needs approval', remark_panel: 'Panel re-checking',
+      needs_confirmation: 'Teacher replied — needs approval',
       dc_intake: 'New case', joint_docket: 'New case', dc_hearing: 'Hearing', escalated: 'Hearing', committee_review: 'Hearing',
       flagged_investigation: 'Flagged to check', gender_triaged: 'New case',
       sanction_recommended: 'Waiting for Council decision', council_decided: 'Waiting for final approval',
@@ -2108,7 +2397,6 @@
       // The system administrator has no complaint pages at all.
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'sysadmin_dashboard.html' ? 'active' : ''}" href="sysadmin_dashboard.html">Accounts &amp; Roles</a></li>
-        <li><a class="nav-link ${currentPage === 'roster.html' ? 'active' : ''}" href="roster.html">Course Lists</a></li>
       `;
     } else if (user.role === 'vpaa') {
       linksHtml += `
@@ -2506,7 +2794,7 @@
       : [
           { key: 'submitted', label: 'Submitted' },
           { key: 'triage', label: 'HoD Triage & Assignment' },
-          { key: 'review', label: 'Faculty / Panel Review' },
+          { key: 'review', label: 'Teacher Review' },
           { key: 'endorsed', label: 'Registrar Endorsed / Closed' }
         ];
 
@@ -2518,7 +2806,7 @@
       else if (['resolved', 'president_review', 'declined'].includes(status)) stepIdx = 4;
     } else {
       if (status === 'assigned') stepIdx = 1;
-      else if (['in_progress', 'needs_confirmation', 'remark_panel', 'academic_appeal'].includes(status)) stepIdx = 2;
+      else if (['in_progress', 'needs_confirmation', 'academic_appeal'].includes(status)) stepIdx = 2;
       else if (['resolved', 'declined', 'withdrawn'].includes(status)) stepIdx = 3;
     }
 
@@ -2675,7 +2963,6 @@
     addComplaint,
     updateComplaintStatus,
     assignTeacher,
-    conveneRemarkPanel,
     endorseGradeToRegistrar,
     escalateToAcademicAffairs,
     issueAntiRetaliationOrder,
@@ -2684,6 +2971,8 @@
     recordCouncilResolution,
     validateCouncilResolution,
     getTeacherNotices,
+    getDisciplinaryDecisionsForTeacher,
+    teacherAppealDecision,
     promulgatePresidentialDecree,
     remandToDC,
     REMAND_REASONS,
@@ -2694,6 +2983,10 @@
     submitCommitteeDecision,
     declineComplaint,
     markFalseComplaint,
+    getLinkedChildren,
+    findRelatedCases,
+    linkToPrimaryCase,
+    unlinkFromPrimaryCase,
     handlerFor,
     withdrawComplaint,
     editComplaint,
@@ -2777,7 +3070,7 @@
     'committee_decision.html': ['dc'],
     'committee_complaint_details.html': ['dc'],
     'council_resolution.html': ['dc'],
-    'roster.html': ['hod', 'sysadmin'],
+    'roster.html': ['hod'],
     'sysadmin_dashboard.html': ['sysadmin'],
   };
   const HOME_PAGES = {

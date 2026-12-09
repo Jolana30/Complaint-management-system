@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -44,20 +44,20 @@
       align-items: flex-start;
     }
     .dossier-directive-banner.warning {
-      background: var(--warning-tint);
-      border-color: var(--rule);
+      background: var(--warning-subtle);
+      border-color: rgba(154, 77, 7, 0.25);
     }
     .dossier-directive-banner.danger {
-      background: var(--danger-tint);
-      border-color: var(--rule);
+      background: var(--danger-subtle);
+      border-color: rgba(168, 38, 29, 0.25);
     }
     .dossier-directive-banner.success {
-      background: var(--success-tint);
-      border-color: var(--rule);
+      background: var(--success-subtle);
+      border-color: rgba(31, 107, 70, 0.25);
     }
     .dossier-directive-banner.info {
-      background: var(--ambo-navy-tint);
-      border-color: var(--rule);
+      background: var(--primary-subtle);
+      border-color: rgba(37, 99, 235, 0.25);
     }
     .directive-icon {
       flex-shrink: 0;
@@ -68,10 +68,10 @@
       align-items: center;
       justify-content: center;
     }
-    .directive-icon.warning { background: var(--warning-tint); color: var(--warning); }
-    .directive-icon.danger { background: var(--danger-tint); color: var(--danger); }
-    .directive-icon.success { background: var(--success-tint); color: var(--success); }
-    .directive-icon.info { background: var(--ambo-navy-tint); color: var(--link); }
+    .directive-icon.warning { background: var(--warning-subtle); color: var(--warning); }
+    .directive-icon.danger { background: var(--danger-subtle); color: var(--danger); }
+    .directive-icon.success { background: var(--success-subtle); color: var(--success); }
+    .directive-icon.info { background: var(--primary-subtle); color: var(--primary); }
 
     [data-theme="dark"] .directive-icon.warning { color: var(--warning); }
     [data-theme="dark"] .directive-icon.danger { color: var(--danger); }
@@ -139,10 +139,10 @@
       <div class="page-header" style="padding: 24px 28px; text-align: left; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
         <div style="flex: 1 1 340px;">
           <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
-            <span class="header-badge" id="complaintIdBadge" style="font-family: var(--font-mono); font-size: var(--text-label); margin-bottom: 0; letter-spacing: 0; text-transform: none;">CMP-101</span>
-            <span style="font-size: var(--text-label); color: var(--ink-muted); font-weight: 500;" id="headerCategory">Assessment & Grading</span>
+            <span class="header-badge" id="complaintIdBadge" style="font-family: monospace; font-size: 0.82rem; margin-bottom: 0; letter-spacing: 0.04em; text-transform: none;">CMP-101</span>
+            <span style="font-size: 0.82rem; color: rgba(255, 255, 255, 0.85); font-weight: 500;" id="headerCategory">Assessment &amp; Grading</span>
           </div>
-          <h1 id="complaintTitle" style="font-size: var(--text-headline); margin: 0; line-height: 1.2; color: var(--ink);">Complaint Title</h1>
+          <h1 id="complaintTitle" style="font-size: 1.65rem; margin: 0; line-height: 1.25; color: #ffffff; letter-spacing: -0.02em;">Complaint Title</h1>
         </div>
         <div id="statusBadgeContainer">
           
@@ -294,6 +294,8 @@
           </div>
         </div>
 
+        <div id="linkedCasesSection" style="display: none; margin-top: 22px;"></div>
+
         <div style="margin-top: 24px;">
           <div class="dossier-statement-title" style="margin-bottom: 6px;">Chronological Audit Timeline</div>
           <div class="timeline" id="timelineList">
@@ -301,10 +303,16 @@
           </div>
         </div>
 
-        <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--border-color); flex-wrap: wrap;" id="detailActionButtons">
-          <a href="track_complaint.html" class="btn btn-secondary" id="liveTrackBtn">Track Progress</a>
-          <button type="button" class="btn btn-secondary" onclick="window.print()">Print Details</button>
-          <a href="my_complaints.html" class="btn btn-secondary" id="backBtn">Back to Complaints</a>
+        <div class="detail-actions-wrap" id="detailActionsWrap">
+          <div id="detailActionNote" class="detail-action-note" hidden></div>
+          <div class="detail-actions-bar">
+            <div class="detail-actions-group" id="detailUtilityActions">
+              <a href="my_complaints.html" class="btn btn-secondary" id="backBtn">Back to Complaints</a>
+              <button type="button" class="btn btn-secondary" onclick="window.print()">Print Details</button>
+              <a href="track_complaint.html" class="btn btn-secondary" id="liveTrackBtn">Track Progress</a>
+            </div>
+            <div class="detail-actions-group detail-actions-primary" id="detailActionButtons"></div>
+          </div>
         </div>
 
       </div>
@@ -356,10 +364,10 @@
 
       if (complaint.isIdentitySealed || complaint.isAnonymous) {
         if (userRole === 'teacher') {
-          document.getElementById('valStudentName').innerHTML = '<span class="badge-sealed">🔒 Sealed Identity</span> Verified Enrolled Student';
+          document.getElementById('valStudentName').innerHTML = '<span class="badge-sealed">Sealed Identity</span> Verified Enrolled Student';
           document.getElementById('valStudentId').innerHTML = '<span style="color:var(--text-muted); font-style:italic;">Hidden (sealed identity)</span>';
         } else {
-          document.getElementById('valStudentName').innerHTML = `${complaint.studentName} <span class="badge-sealed">🔒 Sealed Identity</span>`;
+          document.getElementById('valStudentName').innerHTML = `${complaint.studentName} <span class="badge-sealed">Sealed Identity</span>`;
           document.getElementById('valStudentId').textContent = complaint.studentId;
         }
       } else {
@@ -488,7 +496,14 @@
         `;
       }
 
+      const actionsWrap = document.getElementById('detailActionsWrap');
+      const actionNoteEl = document.getElementById('detailActionNote');
       const actionsEl = document.getElementById('detailActionButtons');
+      const showActionNote = (text) => {
+        if (!actionNoteEl || !text) return;
+        actionNoteEl.textContent = text;
+        actionNoteEl.hidden = false;
+      };
       const liveTrackBtn = document.getElementById('liveTrackBtn');
       if (liveTrackBtn) {
         // The tracker is the student's view; staff already see the full case history here.
@@ -501,7 +516,7 @@
 
       // Nobody handles a complaint about themselves (6 Dec 2026). An HoD named in the complaint
       // answers it as the teacher; the VPAA takes the HoD's place on a complaint about the HoD.
-      const HOD_REVIEW = ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'remark_panel'];
+      const HOD_REVIEW = ['pending', 'assigned', 'in_progress', 'needs_confirmation'];
       const namedHod = !!user && user.role === 'hod' && complaint.assignedTeacher === user.name;
       const vpaaHandles = !!user && user.role === 'vpaa' && (complaint.handlerRole || 'hod') === 'vpaa'
         && !window.AmboCMS.isDisciplinary(complaint) && HOD_REVIEW.includes(complaint.status);
@@ -518,6 +533,108 @@
       const appealHandler = complaint.handlerRole || 'hod';
       const decidesAcademicAppeal = complaint.status === 'academic_appeal'
         && (appealHandler === 'vpaa' ? isPresident : isVpaa);
+
+      // Related / linked companion cases (staff reviewers only — never shown to students or teachers).
+      const canSeeRelated = !isStudent && !isTeacher && (isHod || isCommittee || isPresident || isGender || (isVpaa && !vpaaHandles && !window.AmboCMS.isDisciplinary(complaint)));
+      const canManageLinks = !isStudent && !isTeacher && (isHod || isCommittee);
+      const linkedChildren = canSeeRelated ? window.AmboCMS.getLinkedChildren(complaint.id, user) : [];
+      const relatedCandidates = canSeeRelated ? window.AmboCMS.findRelatedCases(complaint.id, user) : [];
+      const linkedSection = document.getElementById('linkedCasesSection');
+      if (linkedSection && canSeeRelated && (complaint.parentCaseId || linkedChildren.length > 0 || relatedCandidates.length > 0)) {
+        linkedSection.style.display = 'block';
+        const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+        let html = '';
+        if (complaint.parentCaseId) {
+          const parentObj = window.AmboCMS.getComplaintById(complaint.parentCaseId);
+          html += `
+            <div class="dossier-directive-banner info" style="margin-bottom: 12px;">
+              <div class="directive-content" style="width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
+                <div>
+                  <h4>Linked Companion Case</h4>
+                  <p style="margin: 4px 0 0;">This complaint is linked under Primary Case <strong>${esc(complaint.parentCaseId)}</strong>${parentObj ? ` (${esc(parentObj.title)})` : ''}. Decisions on the Primary Case can be applied here while keeping student identities separate.</p>
+                </div>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                  <a href="complaint_details.html?id=${encodeURIComponent(complaint.parentCaseId)}" class="btn btn-secondary btn-sm">Open Primary Case</a>
+                  ${canManageLinks ? `<button type="button" class="btn btn-secondary btn-sm" id="unlinkSelfBtn">Unlink</button>` : ''}
+                </div>
+              </div>
+            </div>`;
+        }
+        if (linkedChildren.length > 0) {
+          html += `
+            <div class="card" style="padding: 16px 18px; margin-bottom: 12px; background: var(--surface-alt); border: 1px solid var(--border-color);">
+              <h4 style="margin: 0 0 8px; font-size: 0.96rem;">Linked Companion Cases (${linkedChildren.length})</h4>
+              <p style="margin: 0 0 10px; font-size: 0.84rem; color: var(--text-muted);">Same issue from other students linked under this Primary Case. Each student tracks their own reference privately.</p>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                ${linkedChildren.map(ch => `
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; background: var(--surface, #fff); border: 1px solid var(--border-color); border-radius: 8px;">
+                    <div style="font-size: 0.86rem;">
+                      <strong>${esc(ch.id)}</strong> — ${esc(ch.title)}
+                      ${(ch.isIdentitySealed || ch.isAnonymous) ? '<span class="badge-sealed" style="margin-left: 6px; font-size: 0.72rem;">🔒 Sealed</span>' : ''}
+                      <span class="status-badge status-${esc(ch.status)}" style="margin-left: 6px; font-size: 0.74rem;">${esc(window.AmboCMS.getStatusLabel(ch.status, userRole))}</span>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                      <a href="complaint_details.html?id=${encodeURIComponent(ch.id)}" class="btn btn-secondary btn-sm">View</a>
+                      ${canManageLinks ? `<button type="button" class="btn btn-secondary btn-sm unlink-child-btn" data-child-id="${esc(ch.id)}">Unlink</button>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>`;
+        }
+        if (relatedCandidates.length > 0) {
+          html += `
+            <div class="card" style="padding: 16px 18px; background: var(--surface-alt); border: 1px dashed var(--border-color);">
+              <h4 style="margin: 0 0 6px; font-size: 0.96rem;">Possible Matching Complaints from Other Students (${relatedCandidates.length})</h4>
+              <p style="margin: 0 0 10px; font-size: 0.84rem; color: var(--text-muted);">Same track, department, teacher${window.AmboCMS.isDisciplinary(complaint) ? '' : ', and course'}. Link matching cases under this Primary Case to coordinate review without sharing identities between students.</p>
+              <div style="display: flex; flex-direction: column; gap: 8px;">
+                ${relatedCandidates.map(rc => `
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; background: var(--surface, #fff); border: 1px solid var(--border-color); border-radius: 8px;">
+                    <div style="font-size: 0.86rem;">
+                      <strong>${esc(rc.id)}</strong> — ${esc(rc.title)}
+                      ${(rc.isIdentitySealed || rc.isAnonymous) ? '<span class="badge-sealed" style="margin-left: 6px; font-size: 0.72rem;">🔒 Sealed</span>' : ''}
+                      <span class="status-badge status-${esc(rc.status)}" style="margin-left: 6px; font-size: 0.74rem;">${esc(window.AmboCMS.getStatusLabel(rc.status, userRole))}</span>
+                    </div>
+                    <div style="display: flex; gap: 8px;">
+                      <a href="complaint_details.html?id=${encodeURIComponent(rc.id)}" class="btn btn-secondary btn-sm">View</a>
+                      ${canManageLinks ? `<button type="button" class="btn btn-primary btn-sm link-child-btn" data-child-id="${esc(rc.id)}">Link Under This Case</button>` : ''}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>`;
+        }
+        linkedSection.innerHTML = html;
+        const unlinkSelfBtn = document.getElementById('unlinkSelfBtn');
+        if (unlinkSelfBtn) {
+          unlinkSelfBtn.onclick = () => {
+            try {
+              window.AmboCMS.unlinkFromPrimaryCase(complaint.id);
+              window.AmboCMS.showToast('Unlinked from primary case.', 'info');
+              setTimeout(() => location.reload(), 350);
+            } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
+          };
+        }
+        linkedSection.querySelectorAll('.unlink-child-btn').forEach(btn => {
+          btn.onclick = () => {
+            try {
+              window.AmboCMS.unlinkFromPrimaryCase(btn.getAttribute('data-child-id'));
+              window.AmboCMS.showToast('Companion case unlinked.', 'info');
+              setTimeout(() => location.reload(), 350);
+            } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
+          };
+        });
+        linkedSection.querySelectorAll('.link-child-btn').forEach(btn => {
+          btn.onclick = () => {
+            try {
+              const cid = btn.getAttribute('data-child-id');
+              window.AmboCMS.linkToPrimaryCase(cid, complaint.id);
+              window.AmboCMS.showToast(`${cid} linked under ${complaint.id}.`, 'success');
+              setTimeout(() => location.reload(), 350);
+            } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
+          };
+        });
+      }
 
       // One "Decline…" button (7 Dec 2026). The panel asks which kind of decline:
       //  - Not upheld: made in good faith. No warning.
@@ -547,6 +664,7 @@
               <legend>Why is it declined? <span class="required" aria-hidden="true">*</span></legend>
               <div class="choice-list">
                 <label class="choice-option"><input type="radio" name="declineKind" value="not_upheld" checked> Not upheld</label>
+                <label class="choice-option" id="identityRequiredChoice"><input type="radio" name="declineKind" value="identity_required"> Needs student identity</label>
                 <label class="choice-option" id="falseChoice"><input type="radio" name="declineKind" value="false_complaint"> False accusation</label>
               </div>
               <span class="form-hint" id="declineKindHint"></span>
@@ -556,21 +674,33 @@
               <textarea id="declineFacts" name="declineFacts" rows="4" minlength="30" required aria-describedby="declineFactsError" placeholder="What you checked and what you found (at least 30 characters)…"></textarea>
               <span class="field-error" id="declineFactsError" role="alert" aria-live="polite"></span>
             </div>
+            <div class="form-group" id="declineApplyLinkedWrap" hidden>
+              <label class="checkbox-label" style="display: flex; align-items: center; gap: 8px; cursor: pointer;">
+                <input type="checkbox" id="declineApplyLinked" checked>
+                <span>Also apply this decline to ${linkedChildren.length} linked companion case(s)</span>
+              </label>
+            </div>
             <div class="decline-panel-actions">
               <button type="button" class="btn btn-secondary" id="declineCancelBtn">Cancel</button>
               <button type="submit" class="btn btn-danger" id="declineSubmitBtn">Confirm: Not Supported</button>
             </div>
           </form>
         `;
-        actionsEl.after(panel);
+        actionsWrap.appendChild(panel);
 
+        const identityChoice = panel.querySelector('#identityRequiredChoice');
         const falseChoice = panel.querySelector('#falseChoice');
         const falseRadio = falseChoice.querySelector('input');
         const hint = panel.querySelector('#declineKindHint');
         const submitBtn = panel.querySelector('#declineSubmitBtn');
         const factsEl = panel.querySelector('#declineFacts');
         const factsErr = panel.querySelector('#declineFactsError');
+        const applyLinkedWrap = panel.querySelector('#declineApplyLinkedWrap');
+        const applyLinkedChk = panel.querySelector('#declineApplyLinked');
 
+        if (!allowFalse || window.AmboCMS.isDisciplinary(complaint) || !(complaint.isIdentitySealed || complaint.isAnonymous)) {
+          identityChoice.remove();
+        }
         if (!allowFalse) {
           // The Disciplinary Committee cannot mark a false accusation here.
           falseChoice.remove();
@@ -581,9 +711,13 @@
 
         const syncKind = () => {
           const kind = panel.querySelector('input[name="declineKind"]:checked').value;
+          if (applyLinkedWrap) applyLinkedWrap.hidden = !(linkedChildren.length > 0 && kind !== 'false_complaint');
           if (kind === 'false_complaint') {
             hint.textContent = `The student knew it was untrue. Proof used: ${complaint.teacherAttachment}. The student gets a warning and may appeal to the VPAA within 7 days.`;
             submitBtn.textContent = 'Confirm: Mark as False';
+          } else if (kind === 'identity_required') {
+            hint.textContent = 'This individual sealed academic complaint cannot be verified or fixed without knowing which student record to check. No warning; the student is told they may re-submit without sealing their identity.';
+            submitBtn.textContent = 'Confirm: Needs Identity';
           } else {
             hint.textContent = (allowFalse && !hasProof)
               ? 'Made in good faith, but not supported. No warning. To mark a false accusation, the teacher must first attach proof.'
@@ -622,8 +756,14 @@
               window.AmboCMS.markFalseComplaint(complaint.id, facts);
               window.AmboCMS.showToast('Declined as a false accusation. The student has been warned and may appeal within 7 days.', 'warning');
             } else {
-              window.AmboCMS.declineComplaint(complaint.id, facts, 'not_upheld');
-              window.AmboCMS.showToast('Complaint not upheld. The student has been told why.', 'info');
+              const applyLinked = !!(applyLinkedChk && !applyLinkedWrap.hidden && applyLinkedChk.checked);
+              window.AmboCMS.declineComplaint(complaint.id, facts, kind, applyLinked);
+              window.AmboCMS.showToast(
+                kind === 'identity_required'
+                  ? 'Declined because student identity is required to resolve this issue. The student was invited to re-submit unsealed.'
+                  : 'Complaint not upheld. The student has been told why.',
+                'info'
+              );
             }
             setTimeout(() => location.reload(), 400);
           } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
@@ -638,10 +778,7 @@
         topBackLink.href = homeHref;
         backLabel.textContent = homeLabel;
         if (vpaaHandles) {
-          const note = document.createElement('p');
-          note.className = 'form-hint';
-          note.textContent = "This complaint names the department's Head, so the VPAA handles it in the Head's place.";
-          actionsEl.appendChild(note);
+          showActionNote("This complaint names the department's Head, so the VPAA handles it in the Head's place.");
         }
 
         if (complaint.status === 'pending') {
@@ -660,42 +797,21 @@
           `;
           actionsEl.appendChild(assignBtn);
 
-          // 2. Convene a remark panel
-          const panelBtn = document.createElement('button');
-          panelBtn.type = 'button';
-          panelBtn.className = 'btn btn-secondary';
-          panelBtn.innerHTML = `
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
-              <circle cx="9" cy="7" r="4"></circle>
-              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
-              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
-            </svg>
-            <span>Set Up Re-Mark Panel</span>
-          `;
-          panelBtn.onclick = () => {
-            const notes = prompt('What should the remark panel look at? (This note is kept on the case.)');
-            if (notes && notes.trim()) {
-              window.AmboCMS.conveneRemarkPanel(complaint.id, notes.trim());
-              window.AmboCMS.showToast('Remark panel convened.', 'success');
-              setTimeout(() => location.reload(), 400);
-            }
-          };
-          actionsEl.appendChild(panelBtn);
-
-          // 3. Refer to Disciplinary Committee (it is really a disciplinary matter)
+          // 2. Refer to Disciplinary Committee (it is really a disciplinary matter)
           const referBtn = document.createElement('a');
           referBtn.href = `admin_escalate.html?id=${complaint.id}`;
           referBtn.className = 'btn btn-danger';
           referBtn.innerHTML = `
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+              <line x1="12" y1="8" x2="12" y2="12"></line>
+              <line x1="12" y1="16" x2="12.01" y2="16"></line>
             </svg>
             <span>Send to Disciplinary Committee</span>
           `;
           actionsEl.appendChild(referBtn);
 
-        } else if (complaint.status === 'needs_confirmation' || complaint.status === 'remark_panel') {
+        } else if (complaint.status === 'needs_confirmation') {
           const confirmBtn = document.createElement('a');
           confirmBtn.href = `admin_confirm.html?id=${complaint.id}`;
           confirmBtn.className = 'btn btn-purple';
@@ -704,7 +820,7 @@
               <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path>
               <polyline points="22 4 12 14.01 9 11.01"></polyline>
             </svg>
-            <span>${complaint.status === 'remark_panel' ? 'Save Panel Result' : 'Approve Result'}</span>
+            <span>Approve Result</span>
           `;
           actionsEl.appendChild(confirmBtn);
 
@@ -734,10 +850,7 @@
         backBtn.textContent = 'Back to Gender Directorate';
         topBackLink.href = 'admin_dashboard.html';
         backLabel.textContent = 'Back to Gender Directorate';
-        const note = document.createElement('p');
-        note.style.cssText = 'margin: 0; font-size: 0.85rem; color: var(--text-muted);';
-        note.textContent = 'Read-only. The Disciplinary Committee handles this case; contact the Disciplinary Committee chair to advise.';
-        actionsEl.appendChild(note);
+        showActionNote('Read-only. The Disciplinary Committee handles this case; contact the Disciplinary Committee chair to advise.');
       } else if (isTeacher) {
         backBtn.href = 'teacher_dashboard.html';
         backBtn.textContent = 'Back to Faculty Dashboard';
@@ -771,7 +884,8 @@
           hearingBtn.onclick = () => {
             const when = prompt('Hearing date (YYYY-MM-DD):', new Date().toISOString().split('T')[0]);
             if (when && when.trim()) {
-              window.AmboCMS.scheduleHearing(complaint.id, when.trim());
+              const applyLinked = linkedChildren.length > 0 && confirm(`Also schedule this hearing date for ${linkedChildren.length} linked companion case(s)?`);
+              window.AmboCMS.scheduleHearing(complaint.id, when.trim(), applyLinked);
               window.AmboCMS.showToast('Hearing scheduled.', 'success');
               setTimeout(() => location.reload(), 400);
             }
@@ -826,6 +940,24 @@
             <span>Decide &amp; Recommend Action</span>
           `;
           actionsEl.appendChild(decisionBtn);
+        }
+
+        if (complaint.status === 'sanction_recommended') {
+          // The Disciplinary Committee records what the University Council decided from the signed minutes
+          // and forwards the case to the President for the final decree.
+          const councilBtn = document.createElement('a');
+          councilBtn.href = `council_resolution.html?id=${encodeURIComponent(complaint.id)}`;
+          councilBtn.className = 'btn btn-primary';
+          councilBtn.innerHTML = `
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="16" y1="13" x2="8" y2="13"></line>
+              <line x1="16" y1="17" x2="8" y2="17"></line>
+            </svg>
+            <span>Record Council Decision</span>
+          `;
+          actionsEl.appendChild(councilBtn);
         }
       } else if (isPresident || decidesAcademicAppeal) {
         backBtn.href = 'committee_dashboard.html?view=executive';
@@ -886,6 +1018,20 @@
           submit.type = 'submit';
           submit.className = 'btn btn-primary';
           submit.textContent = 'Send Back';
+          let remandLinkedChk = null;
+          if (linkedChildren.length > 0) {
+            const wrap = document.createElement('div');
+            wrap.className = 'form-group';
+            const lbl = document.createElement('label');
+            lbl.className = 'checkbox-label';
+            lbl.style.cssText = 'display:flex; align-items:center; gap:8px; cursor:pointer;';
+            remandLinkedChk = document.createElement('input');
+            remandLinkedChk.type = 'checkbox';
+            remandLinkedChk.checked = true;
+            lbl.append(remandLinkedChk, document.createTextNode(` Also send back ${linkedChildren.length} linked companion case(s)`));
+            wrap.appendChild(lbl);
+            form.appendChild(wrap);
+          }
           form.appendChild(submit);
 
           const chosen = () => (form.querySelector('input[name="remandReason"]:checked') || {}).value || '';
@@ -911,31 +1057,18 @@
             if (!code) { error.textContent = 'Choose why the case is sent back.'; return; }
             if (code === 'other' && text.length < 20) { error.textContent = 'Write the reason in at least 20 characters.'; area.focus(); return; }
             try {
-              window.AmboCMS.remandToDC(complaint.id, { code, text });
+              window.AmboCMS.remandToDC(complaint.id, { code, text, applyToLinked: !!(remandLinkedChk && remandLinkedChk.checked) });
               window.AmboCMS.showToast('Sent back to the Disciplinary Committee. It has 48 hours to set the new hearing date.', 'warning');
               setTimeout(() => location.reload(), 400);
             } catch (err) { error.textContent = err.message; }
           });
-          actionsEl.append(remandBtn, form);
+          actionsEl.appendChild(remandBtn);
+          actionsWrap.appendChild(form);
         };
 
-        if (complaint.status === 'sanction_recommended') {
-          // The University Council decides first. The Council has no login, so the
-          // Office of the President records its resolution from the signed minutes.
-          const councilBtn = document.createElement('a');
-          councilBtn.href = `council_resolution.html?id=${encodeURIComponent(complaint.id)}`;
-          councilBtn.className = 'btn btn-primary';
-          councilBtn.innerHTML = `
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-              <polyline points="14 2 14 8 20 8"></polyline>
-              <line x1="16" y1="13" x2="8" y2="13"></line>
-              <line x1="16" y1="17" x2="8" y2="17"></line>
-            </svg>
-            <span>Save Council Decision</span>
-          `;
-          actionsEl.appendChild(councilBtn);
-          // No send-back yet: the President receives the case only after the Council decides.
+        if (isPresident && complaint.status === 'sanction_recommended') {
+          // The President receives the case only after the Disciplinary Committee records the Council's decision.
+          showActionNote('Waiting for the Disciplinary Committee to record the University Council\'s decision and upload the signed minutes.');
         } else if (complaint.status === 'council_decided') {
           const decreeBtn = document.createElement('button');
           decreeBtn.type = 'button';
@@ -950,9 +1083,10 @@
           decreeBtn.onclick = () => {
             const penalty = complaint.council ? complaint.council.finalPenalty : '';
             const teacherLine = complaint.assignedTeacher ? `\n\n${complaint.assignedTeacher} will be notified of this decision.` : '';
-            if (!confirm(`Endorse the University Council's decision and issue the decree?\n\nFinal penalty: ${penalty}${teacherLine}`)) return;
+            const linkedLine = linkedChildren.length > 0 ? `\n\nThis will also apply to ${linkedChildren.length} linked companion case(s).` : '';
+            if (!confirm(`Endorse the University Council's decision and issue the decree?\n\nFinal penalty: ${penalty}${teacherLine}${linkedLine}`)) return;
             try {
-              window.AmboCMS.promulgatePresidentialDecree(complaint.id, {});
+              window.AmboCMS.promulgatePresidentialDecree(complaint.id, { applyToLinked: linkedChildren.length > 0 });
               window.AmboCMS.showToast('Decree issued. The teacher concerned has been notified of the decision.', 'success');
               setTimeout(() => location.reload(), 400);
             } catch (err) {
@@ -1042,10 +1176,7 @@
           };
           actionsEl.appendChild(withdrawBtn);
         } else if (complaint.track === 'disciplinary' && !['resolved', 'declined'].includes(complaint.status)) {
-          const note = document.createElement('p');
-          note.style.cssText = 'margin: 0; font-size: 0.85rem; color: var(--text-muted);';
-          note.textContent = 'Disciplinary complaints cannot be withdrawn once filed.';
-          actionsEl.appendChild(note);
+          showActionNote('Disciplinary complaints cannot be withdrawn once filed.');
         }
 
         if (complaint.status === 'resolved' || complaint.status === 'declined') {

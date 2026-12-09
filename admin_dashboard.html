@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -156,14 +156,14 @@
         document.getElementById('statAdminEscalated').textContent = count(c => c.status === 'declined');
       } else {
         document.getElementById('statAdminPending').textContent = count(c => c.status === 'pending');
-        document.getElementById('statAdminProgress').textContent = count(c => ['assigned', 'in_progress', 'remark_panel'].includes(c.status));
+        document.getElementById('statAdminProgress').textContent = count(c => ['assigned', 'in_progress'].includes(c.status));
         document.getElementById('statAdminConfirm').textContent = count(c => c.status === 'needs_confirmation');
         document.getElementById('statAdminEscalated').textContent = count(c => c.status === 'withdrawn');
       }
       document.getElementById('statAdminResolved').textContent = count(c => c.status === 'resolved');
       const actionable = isGenderView
         ? filtered.filter(c => !['resolved', 'declined'].includes(c.status))
-        : filtered.filter(c => ['pending', 'needs_confirmation', 'remark_panel'].includes(c.status));
+        : filtered.filter(c => ['pending', 'needs_confirmation'].includes(c.status));
       const tbody = document.getElementById('actionRequiredTableBody');
 
       if (actionable.length === 0) {
@@ -180,7 +180,7 @@
 
         let studentCol = c.studentName;
         if (c.isIdentitySealed || c.isAnonymous) {
-          studentCol = `<div>${c.studentName}</div><span class="badge-sealed">🔒 Sealed</span>`;
+          studentCol = `<div>${c.studentName}</div><span class="badge-sealed">Sealed</span>`;
         }
 
         let actionBtns = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">${isGenderView ? 'Read' : 'View Details'}</a>`;
@@ -194,11 +194,6 @@
           } else if (c.status === 'needs_confirmation') {
             actionBtns += `
               <a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Approve Result</a>
-            `;
-          } else if (c.status === 'remark_panel') {
-            // Nothing to endorse until the panel has marked the paper.
-            actionBtns += `
-              <a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Save Panel Result</a>
             `;
           }
         }

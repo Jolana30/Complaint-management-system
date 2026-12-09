@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -21,18 +21,16 @@
        Official Ambo University Branding Palette & Motion Tokens
        ========================================================================== */
     :root {
-      --ambo-brand-navy: var(--ambo-navy);
-      --ambo-brand-blue: var(--link);
-      --ambo-brand-cobalt: var(--ambo-navy-deep);
-      --ambo-brand-amber: var(--ambo-gold);
-      --ambo-brand-amber-hover: var(--ambo-gold);
-      --ambo-brand-amber-subtle: var(--warning-tint);
-      --ambo-brand-subtle: var(--ambo-navy-tint);
+      --ambo-brand-navy: #1e3a8a;
+      --ambo-brand-blue: #2563eb;
+      --ambo-brand-cobalt: #1e40af;
+      --ambo-brand-amber: #f59e0b;
+      --ambo-brand-amber-hover: #d97706;
+      --ambo-brand-amber-subtle: rgba(245, 158, 11, 0.15);
+      --ambo-brand-subtle: #eff6ff;
       --ease-cinematic: cubic-bezier(0.16, 1, 0.3, 1);
       --ease-fluid: cubic-bezier(0.25, 1, 0.5, 1);
     }
-
-    
 
     /* ==========================================================================
        Billboard Hero Container with Cinematic Ambient Motion & Depth
@@ -44,16 +42,17 @@
     }
 
     .billboard-slider-card {
-      background: var(--ambo-navy-deep);
-      border-radius: var(--radius-lg);
-      border: 0;
+      background: radial-gradient(circle at 75% 30%, rgba(37, 99, 235, 0.45) 0%, transparent 60%), linear-gradient(135deg, #1e3a8a 0%, #1e40af 50%, #1d4ed8 100%);
+      border-radius: 22px;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      box-shadow: 0 25px 50px -12px rgba(30, 58, 138, 0.45), 0 0 25px rgba(37, 99, 235, 0.2);
       overflow: hidden;
       position: relative;
       min-height: 490px;
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      color: #FFFFFF;
+      color: #ffffff;
     }
 
     /* Tricolor Brand Accent Top Stripe */
@@ -63,8 +62,8 @@
       top: 0;
       left: 0;
       right: 0;
-      height: 3px;
-      background: var(--ambo-gold);
+      height: 4px;
+      background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 50%, #f59e0b 100%);
       z-index: 10;
     }
 
@@ -76,14 +75,15 @@
     }
     .billboard-photo-overlay {
       position: absolute;
-      inset: 0;
+      inset: -10px;
       background-image: url('assets/images/hero-campus.jpg');
       background-size: cover;
       background-position: center 35%;
-      opacity: 0.3;
-      mix-blend-mode: luminosity;
+      opacity: 0.32;
+      mix-blend-mode: overlay;
       pointer-events: none;
       z-index: 1;
+      animation: ambientKenBurns 22s ease-in-out infinite alternate;
     }
 
     /* Subtle Architectural Watermark */
@@ -112,13 +112,15 @@
       display: inline-flex;
       align-items: center;
       gap: 12px;
-      background: rgba(255, 255, 255, 0.10);
-      border: 1px solid rgba(255, 255, 255, 0.20);
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.22);
       padding: 6px 16px;
-      border-radius: var(--radius-pill);
-      font-size: var(--text-caption);
+      border-radius: 999px;
+      font-size: 0.80rem;
       font-weight: 600;
-      color: #FFFFFF;
+      color: #ffffff;
+      backdrop-filter: blur(10px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
     }
     .institution-pill img {
       width: 22px;
@@ -186,10 +188,11 @@
       color: var(--ambo-brand-amber);
     }
     .kicker-dot {
-      width: 6px;
-      height: 6px;
+      width: 7px;
+      height: 7px;
       border-radius: 50%;
-      background: var(--ambo-gold);
+      background: var(--ambo-brand-amber);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.9);
       flex-shrink: 0;
     }
 
@@ -231,14 +234,13 @@
     }
 
     .billboard-headline {
-      font-family: var(--font-serif);
-      font-size: clamp(var(--text-headline), 3.2vw, var(--text-display));
-      font-weight: 600;
-      line-height: 1.15;
-      color: #FFFFFF;
+      font-family: var(--font-family);
+      font-size: 2.25rem;
+      font-weight: 800;
+      line-height: 1.2;
+      color: #ffffff;
       margin: 0 0 14px;
-      letter-spacing: -0.01em;
-      text-wrap: balance;
+      letter-spacing: -0.025em;
     }
     @media (max-width: 768px) {
       .billboard-headline {
@@ -262,65 +264,69 @@
       flex-wrap: wrap;
     }
     .btn-billboard-solid {
-      background: #FFFFFF;
-      color: var(--ambo-navy);
+      background: #ffffff;
+      color: var(--ambo-brand-navy);
+      font-weight: 800;
+      font-size: 0.90rem;
+      padding: 11px 22px;
+      border-radius: 8px;
+      text-decoration: none;
+      transition: all 0.25s var(--ease-cinematic);
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      min-height: 44px;
-      padding: 0 20px;
-      border-radius: var(--radius-md);
-      font-weight: 600;
-      font-size: var(--text-label);
-      text-decoration: none;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
     }
     .btn-billboard-solid:hover {
-      background: #E9EFF6;
-      color: var(--ambo-navy);
+      background: #f8fafc;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.26);
+      color: var(--ambo-brand-cobalt);
     }
     .btn-billboard-solid:active {
       transform: translateY(0);
     }
 
     .btn-billboard-amber {
-      background: #FFFFFF;
-      color: var(--ambo-navy);
+      background: var(--ambo-brand-amber);
+      color: #1e3a8a;
+      font-weight: 800;
+      font-size: 0.90rem;
+      padding: 11px 22px;
+      border-radius: 8px;
+      text-decoration: none;
+      transition: all 0.25s var(--ease-cinematic);
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      min-height: 44px;
-      padding: 0 20px;
-      border-radius: var(--radius-md);
-      font-weight: 600;
-      font-size: var(--text-label);
-      text-decoration: none;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
     }
     .btn-billboard-amber:hover {
-      background: #E9EFF6;
-      color: var(--ambo-navy);
+      background: var(--ambo-brand-amber-hover);
+      color: #ffffff;
+      transform: translateY(-2px);
+      box-shadow: 0 8px 22px rgba(245, 158, 11, 0.5);
     }
 
     .btn-billboard-glass {
-      background: transparent;
-      border: 1px solid rgba(255, 255, 255, 0.45);
-      color: #FFFFFF;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #ffffff;
+      font-weight: 600;
+      font-size: 0.90rem;
+      padding: 11px 20px;
+      border-radius: 8px;
+      text-decoration: none;
+      transition: all 0.25s var(--ease-cinematic);
       display: inline-flex;
       align-items: center;
       gap: 8px;
-      min-height: 44px;
-      padding: 0 20px;
-      border-radius: var(--radius-md);
-      font-weight: 600;
-      font-size: var(--text-label);
-      text-decoration: none;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
     .btn-billboard-glass:hover {
-      background: rgba(255, 255, 255, 0.10);
-      border-color: rgba(255, 255, 255, 0.6);
-      color: #FFFFFF;
+      background: rgba(255, 255, 255, 0.22);
+      border-color: rgba(255, 255, 255, 0.5);
+      color: #ffffff;
+      transform: translateY(-1px);
     }
 
     /* ==========================================================================
@@ -338,17 +344,21 @@
     }
 
     .dossier-plate {
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.22);
-      border-radius: var(--radius-lg);
+      background: rgba(15, 23, 42, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.26);
+      border-radius: 16px;
       padding: 22px 24px;
       width: 100%;
       max-width: 370px;
+      box-shadow: 0 25px 45px -8px rgba(0, 0, 0, 0.4);
+      backdrop-filter: blur(20px);
       position: relative;
-      transition: border-color 0.15s ease;
+      animation: gentleFloat 6s ease-in-out infinite;
+      transition: transform 0.3s ease, border-color 0.3s ease;
     }
     .dossier-plate:hover {
-      border-color: rgba(255, 255, 255, 0.36);
+      border-color: rgba(255, 255, 255, 0.45);
+      box-shadow: 0 30px 55px -8px rgba(0, 0, 0, 0.5);
     }
 
     .plate-header-row {
@@ -374,26 +384,10 @@
       padding: 3px 8px;
       border-radius: 4px;
     }
-    .stamp-amber {
-      background: var(--ambo-gold);
-      color: var(--ambo-navy);
-      border: 1px solid var(--ambo-gold);
-    }
-    .stamp-cyan {
-      background: rgba(255, 255, 255, 0.10);
-      color: #E9EFF6;
-      border: 1px solid rgba(255, 255, 255, 0.30);
-    }
-    .stamp-emerald {
-      background: rgba(111, 203, 154, 0.16);
-      color: #A6E3C2;
-      border: 1px solid rgba(111, 203, 154, 0.45);
-    }
-    .stamp-coral {
-      background: rgba(240, 138, 128, 0.16);
-      color: #F6B9B2;
-      border: 1px solid rgba(240, 138, 128, 0.45);
-    }
+    .stamp-amber { background: rgba(245, 158, 11, 0.3); color: #fef3c7; border: 1px solid rgba(245, 158, 11, 0.6); }
+    .stamp-cyan { background: rgba(56, 189, 248, 0.3); color: #e0f2fe; border: 1px solid rgba(56, 189, 248, 0.6); }
+    .stamp-emerald { background: rgba(16, 185, 129, 0.3); color: #d1fae5; border: 1px solid rgba(16, 185, 129, 0.6); }
+    .stamp-coral { background: rgba(239, 68, 68, 0.3); color: #fee2e2; border: 1px solid rgba(239, 68, 68, 0.6); }
 
     .plate-metric-card {
       background: rgba(255, 255, 255, 0.08);
@@ -468,7 +462,8 @@
     .carousel-progress-bar {
       height: 100%;
       width: 0%;
-      background: var(--ambo-gold);
+      background: var(--ambo-brand-amber);
+      box-shadow: 0 0 10px #f59e0b;
       transition: width 0.05s linear;
     }
 
@@ -525,7 +520,8 @@
     }
     .billboard-dot.active {
       width: 32px;
-      background: var(--ambo-gold);
+      background: var(--ambo-brand-amber);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
     }
 
     .billboard-slide-counter {
@@ -575,7 +571,7 @@
       border: 1px solid var(--border-color);
       border-radius: 14px;
       padding: 26px 24px;
-      box-shadow: none;
+      box-shadow: var(--shadow-sm);
       display: flex;
       flex-direction: column;
       justify-content: space-between;
@@ -584,7 +580,9 @@
       overflow: hidden;
     }
     .portal-role-card:hover {
-      border-color: var(--link);
+      transform: translateY(-4px);
+      border-color: var(--ambo-brand-blue);
+      box-shadow: 0 12px 24px -6px rgba(30, 58, 138, 0.12), var(--shadow-md);
     }
     .portal-role-card::before {
       content: '';
@@ -597,7 +595,7 @@
       transition: background 0.25s ease;
     }
     .portal-role-card:hover::before {
-      background: var(--ambo-navy);
+      background: linear-gradient(90deg, var(--ambo-brand-navy), var(--ambo-brand-blue));
     }
 
     .portal-card-top {
@@ -616,32 +614,14 @@
       transition: transform 0.25s var(--ease-cinematic);
     }
     .portal-role-card:hover .portal-card-icon-badge {
-      transform: none;
+      transform: scale(1.08);
     }
-    .icon-badge-blue {
-      background: var(--ambo-navy-tint);
-      color: var(--link);
-    }
-    .icon-badge-amber {
-      background: var(--ambo-navy-tint);
-      color: var(--link);
-    }
-    .icon-badge-wine {
-      background: var(--misconduct-tint);
-      color: var(--misconduct);
-    }
-    .icon-badge-emerald {
-      background: var(--ambo-navy-tint);
-      color: var(--link);
-    }
-    .icon-badge-purple {
-      background: var(--misconduct-tint);
-      color: var(--misconduct);
-    }
-    .icon-badge-slate {
-      background: var(--ambo-gold);
-      color: var(--ambo-navy);
-    }
+    .icon-badge-blue { background: rgba(37, 99, 235, 0.1); color: var(--ambo-brand-blue); }
+    .icon-badge-amber { background: var(--ambo-brand-amber-subtle); color: var(--ambo-brand-amber-hover); }
+    .icon-badge-wine { background: var(--misconduct-tint); color: var(--misconduct); }
+    .icon-badge-emerald { background: rgba(16, 185, 129, 0.12); color: #047857; }
+    .icon-badge-purple { background: rgba(124, 58, 237, 0.12); color: #6d28d9; }
+    .icon-badge-slate { background: rgba(30, 58, 138, 0.12); color: var(--ambo-brand-navy); }
 
     .portal-role-tag {
       font-size: 0.72rem;
@@ -651,30 +631,12 @@
       padding: 3px 8px;
       border-radius: 4px;
     }
-    .role-tag-blue {
-      background: var(--ambo-navy-tint);
-      color: var(--link);
-    }
-    .role-tag-amber {
-      background: var(--ambo-navy-tint);
-      color: var(--link);
-    }
-    .role-tag-wine {
-      background: var(--misconduct-tint);
-      color: var(--misconduct);
-    }
-    .role-tag-emerald {
-      background: var(--ambo-navy-tint);
-      color: var(--link);
-    }
-    .role-tag-purple {
-      background: var(--misconduct-tint);
-      color: var(--misconduct);
-    }
-    .role-tag-slate {
-      background: var(--ambo-gold);
-      color: var(--ambo-navy);
-    }
+    .role-tag-blue { background: rgba(37, 99, 235, 0.08); color: var(--ambo-brand-blue); }
+    .role-tag-amber { background: var(--ambo-brand-amber-subtle); color: #b45309; }
+    .role-tag-wine { background: var(--misconduct-tint); color: var(--misconduct); }
+    .role-tag-emerald { background: rgba(16, 185, 129, 0.1); color: #047857; }
+    .role-tag-purple { background: rgba(124, 58, 237, 0.1); color: #6d28d9; }
+    .role-tag-slate { background: rgba(30, 58, 138, 0.1); color: var(--ambo-brand-navy); }
 
     .portal-role-card h3 {
       font-size: 1.15rem;
@@ -739,8 +701,9 @@
       transition: transform 0.2s var(--ease-cinematic), border-color 0.2s ease, box-shadow 0.2s ease;
     }
     .trust-item-card:hover {
+      transform: translateY(-2px);
       border-color: var(--ambo-brand-blue);
-      box-shadow: none;
+      box-shadow: var(--shadow-sm);
     }
 
     .trust-vector-icon {
@@ -754,24 +717,12 @@
       transition: transform 0.2s var(--ease-cinematic);
     }
     .trust-item-card:hover .trust-vector-icon {
-      transform: none;
+      transform: scale(1.06);
     }
-    .icon-emerald {
-      background: var(--ambo-navy-tint);
-      color: var(--link);
-    }
-    .icon-blue {
-      background: var(--ambo-navy-tint);
-      color: var(--link);
-    }
-    .icon-amber {
-      background: var(--ambo-navy-tint);
-      color: var(--link);
-    }
-    .icon-purple {
-      background: var(--ambo-navy-tint);
-      color: var(--link);
-    }
+    .icon-emerald { background: rgba(16, 185, 129, 0.12); color: #059669; }
+    .icon-blue { background: rgba(37, 99, 235, 0.1); color: var(--ambo-brand-blue); }
+    .icon-amber { background: var(--ambo-brand-amber-subtle); color: #d97706; }
+    .icon-purple { background: rgba(124, 58, 237, 0.12); color: #7c3aed; }
 
     .trust-item-text h4 {
       font-size: 0.88rem;
@@ -795,24 +746,25 @@
     }
 
     .auth-welcome-banner {
-      background: var(--surface);
-      border: 1px solid var(--rule);
-      border-top: 3px solid var(--ambo-navy);
-      border-radius: var(--radius-lg);
+      background: linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 16px;
       padding: 28px 32px;
-      color: var(--ink);
+      color: #ffffff;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 24px;
       margin-bottom: 24px;
+      box-shadow: 0 12px 28px -6px rgba(30, 58, 138, 0.35);
       position: relative;
       overflow: hidden;
       flex-wrap: wrap;
     }
 
     .auth-welcome-banner.committee-banner {
-      border-top-color: var(--misconduct-fill);
+      background: linear-gradient(135deg, #7f1d1d 0%, #991b1b 100%);
+      box-shadow: 0 12px 28px -6px rgba(127, 29, 29, 0.35);
     }
 
     .auth-user-identity {
@@ -825,28 +777,30 @@
       width: 56px;
       height: 56px;
       border-radius: 50%;
-      background: var(--action-bg);
-      color: var(--action-fg);
-      font-size: var(--text-headline);
-      font-weight: 600;
+      background: rgba(255, 255, 255, 0.2);
+      border: 2px solid rgba(255, 255, 255, 0.45);
+      color: #ffffff;
+      font-size: 1.55rem;
+      font-weight: 800;
       display: flex;
       align-items: center;
       justify-content: center;
       flex-shrink: 0;
+      backdrop-filter: blur(6px);
     }
 
     .auth-user-meta h2 {
-      font-family: var(--font-serif);
-      font-size: var(--text-headline);
-      font-weight: 600;
-      color: var(--ink);
+      font-family: var(--font-family);
+      font-size: 1.6rem;
+      font-weight: 800;
+      color: #ffffff;
       margin: 0 0 6px;
-      letter-spacing: -0.01em;
+      letter-spacing: -0.02em;
     }
 
     .auth-user-meta p {
-      font-size: var(--text-label);
-      color: var(--ink-muted);
+      font-size: 0.90rem;
+      color: rgba(255, 255, 255, 0.92);
       margin: 0;
       display: flex;
       align-items: center;
@@ -858,13 +812,14 @@
       display: inline-flex;
       align-items: center;
       gap: 6px;
-      background: var(--ambo-navy-tint);
-      color: var(--link);
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      color: #ffffff;
       padding: 4px 12px;
-      border-radius: var(--radius-sm);
-      font-size: var(--text-caption);
-      font-weight: 600;
-      letter-spacing: 0.06em;
+      border-radius: 9999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
       text-transform: uppercase;
     }
 
@@ -895,18 +850,19 @@
       display: flex;
       flex-direction: column;
       justify-content: space-between;
-      box-shadow: none;
+      box-shadow: var(--shadow-sm);
       transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
     }
 
     .auth-metric-card:hover {
+      transform: translateY(-2px);
       border-color: var(--primary);
-      box-shadow: none;
+      box-shadow: var(--shadow-md);
     }
 
     .auth-metric-card.action-card {
-      background: var(--ambo-navy-tint);
-      border: 1px dashed var(--link);
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.08) 0%, rgba(37, 99, 235, 0.02) 100%);
+      border: 1px dashed var(--primary);
       align-items: center;
       justify-content: center;
       text-align: center;
@@ -915,7 +871,8 @@
     }
 
     .auth-metric-card.action-card:hover {
-      border-style: solid;
+      background: rgba(37, 99, 235, 0.12);
+      transform: translateY(-2px);
     }
 
     .auth-metric-val {
@@ -941,7 +898,7 @@
       border-radius: 14px;
       padding: 24px 26px;
       margin-bottom: 28px;
-      box-shadow: none;
+      box-shadow: var(--shadow-sm);
     }
 
     .auth-recent-header {
@@ -1031,7 +988,7 @@
       background: var(--surface);
       border: 1px solid var(--border-color);
       border-radius: 12px;
-      box-shadow: none;
+      box-shadow: var(--shadow-sm);
       margin-bottom: 40px;
     }
 
@@ -1117,8 +1074,9 @@
     }
 
     .workflow-step-card:hover {
+      transform: translateY(-2px);
       border-color: var(--primary);
-      box-shadow: none;
+      box-shadow: var(--shadow-md);
     }
 
     .workflow-step-card.highlight {
@@ -1283,10 +1241,10 @@
                       <span>Statement and evidence filed</span>
                     </div>
                     <div class="chain-node">
-                      <div class="chain-node-icon" style="background: var(--ambo-gold); color: #F0A35E;">
+                      <div class="chain-node-icon" style="background: rgba(245, 158, 11, 0.25); color: #fcd34d;">
                         <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
                       </div>
-                      <span style="color: #F0A35E; font-weight: 600;">Teacher re-checks the marking</span>
+                      <span style="color: #fcd34d; font-weight: 600;">Teacher re-checks the marking</span>
                     </div>
                     <div class="chain-node">
                       <div class="chain-node-icon">○</div>
@@ -1300,8 +1258,8 @@
             <!-- Slide 2: Confidentiality & Anti-Retaliation -->
             <div class="billboard-slide" data-index="1">
               <div>
-                <div class="slide-kicker" style="color: #E9EFF6;">
-                  <span class="kicker-dot" style="background: var(--action-bg); box-shadow: none;"></span>
+                <div class="slide-kicker" style="color: #93c5fd;">
+                  <span class="kicker-dot" style="background: #60a5fa; box-shadow: 0 0 10px rgba(96,165,250,0.8);"></span>
                   <span>Sealed identity</span>
                 </div>
                 <h1 class="billboard-headline">Your teacher doesn't have to know it was you.</h1>
@@ -1530,7 +1488,7 @@
                 <span class="portal-role-tag role-tag-amber">2. Faculty</span>
               </div>
               <h3>Course Teacher / Lecturer</h3>
-              <p>Re-check exam scripts under blind review (sealed identities redacted), propose grade fixes, or request a 3-member remark panel.</p>
+              <p>Re-check exam scripts under blind review (sealed identities redacted) and submit proposed fixes or explanations to the HoD.</p>
             </div>
             <a href="login.html?role=teacher" class="btn btn-secondary btn-portal-entry">
               <span>Enter Faculty Portal &rarr;</span>
@@ -1942,7 +1900,7 @@
             <a href="submit_complaint.html" class="auth-shortcut-pill primary">+ File Academic Complaint</a>
             <a href="my_complaints.html" class="auth-shortcut-pill">My Complaints Timeline</a>
             <a href="student_dashboard.html" class="auth-shortcut-pill">Student Dashboard</a>
-            <a href="#workflowSection" class="auth-shortcut-pill">Review Complaint SLAs &amp; Guide</a>
+            <a href="submission_guide.html" class="auth-shortcut-pill">Review Complaint SLAs &amp; Guide</a>
           `;
 
         } else if (currentUser.role === 'teacher') {
@@ -1984,7 +1942,7 @@
           } else {
             recentList.innerHTML = assigned.slice(0, 4).map(c => {
               const studentDisplay = (c.isIdentitySealed || c.isAnonymous || c.severity === 'serious')
-                ? '<span class="badge-sealed">&#128274; Sealed Identity</span>'
+                ? '<span class="badge-sealed">Sealed Identity</span>'
                 : `<strong>${c.studentName}</strong>`;
               return `
               <div class="auth-complaint-item">
@@ -2008,7 +1966,7 @@
             <span class="auth-shortcuts-label">Faculty Shortcuts:</span>
             <a href="teacher_dashboard.html#assignedTable" class="auth-shortcut-pill primary">Assigned Queue (${assigned.length})</a>
             <a href="teacher_dashboard.html" class="auth-shortcut-pill">Faculty Dashboard</a>
-            <a href="#workflowSection" class="auth-shortcut-pill">How cases move</a>
+            <a href="submission_guide.html" class="auth-shortcut-pill">How cases move</a>
           `;
 
         } else if (currentUser.role === 'hod' || currentUser.role === 'hod') {
@@ -2020,7 +1978,7 @@
 
           const acad = complaints.filter(c => c.track !== 'disciplinary');
           const pendingTriage = acad.filter(c => c.status === 'pending').length;
-          const awaitingConfirm = acad.filter(c => c.status === 'needs_confirmation' || c.status === 'remark_panel').length;
+          const awaitingConfirm = acad.filter(c => c.status === 'needs_confirmation').length;
           const escalated = acad.filter(c => c.status === 'withdrawn').length;
 
           metricsGrid.innerHTML = `
@@ -2030,7 +1988,7 @@
             </div>
             <div class="auth-metric-card">
               <span class="auth-metric-val" style="color: var(--warning);">${awaitingConfirm}</span>
-              <span class="auth-metric-label">Endorsements / Panels</span>
+              <span class="auth-metric-label">Endorsements Waiting</span>
             </div>
             <div class="auth-metric-card">
               <span class="auth-metric-val" style="color: var(--danger);">${escalated}</span>
@@ -2046,7 +2004,7 @@
           recentViewAllBtn.href = 'admin_dashboard.html';
           recentViewAllBtn.textContent = 'HoD Dashboard →';
 
-          const actionable = acad.filter(c => c.status === 'pending' || c.status === 'needs_confirmation' || c.status === 'remark_panel');
+          const actionable = acad.filter(c => c.status === 'pending' || c.status === 'needs_confirmation');
           if (actionable.length === 0) {
             recentList.innerHTML = `<div style="text-align:center; padding: 24px; color: var(--text-muted);">No pending triage or confirmation tasks at this time.</div>`;
           } else {
@@ -2073,7 +2031,7 @@
             <span class="auth-shortcuts-label">Admin Shortcuts:</span>
             <a href="admin_dashboard.html" class="auth-shortcut-pill primary">My Dashboard</a>
             <a href="admin_all_complaints.html" class="auth-shortcut-pill">All Complaints</a>
-            <a href="#workflowSection" class="auth-shortcut-pill">How cases move</a>
+            <a href="submission_guide.html" class="auth-shortcut-pill">How cases move</a>
           `;
 
         } else if (currentUser.role === 'gender') {
@@ -2194,7 +2152,7 @@
           shortcutsBar.innerHTML = `
             <span class="auth-shortcuts-label">Disciplinary Committee Shortcuts:</span>
             <a href="committee_dashboard.html" class="auth-shortcut-pill primary" style="background:var(--danger-fill); border-color:var(--danger);">Conduct Cases</a>
-            <a href="#workflowSection" class="auth-shortcut-pill">How cases move</a>
+            <a href="submission_guide.html" class="auth-shortcut-pill">How cases move</a>
           `;
 
         } else if (currentUser.role === 'president') {

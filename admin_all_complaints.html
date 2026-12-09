@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -137,7 +137,7 @@
 
         if (activeFilter !== 'all') {
           if (activeFilter === 'in_progress') {
-            filtered = filtered.filter(c => c.status === 'in_progress' || c.status === 'assigned' || c.status === 'remark_panel');
+            filtered = filtered.filter(c => c.status === 'in_progress' || c.status === 'assigned');
           } else if (activeFilter === 'needs_confirmation') {
             filtered = filtered.filter(c => c.status === 'needs_confirmation' || c.status === 'gender_triaged');
           } else if (activeFilter === 'escalated') {
@@ -186,7 +186,7 @@
 
           let studentCol = c.studentName;
           if (c.isIdentitySealed || c.isAnonymous) {
-            studentCol = `<div>${c.studentName}</div><span class="badge-sealed" style="font-size:0.68rem;">🔒 Sealed</span>`;
+            studentCol = `<div>${c.studentName}</div><span class="badge-sealed" style="font-size:0.68rem;">Sealed</span>`;
           }
 
           let actions = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a">View</a>`;
@@ -199,7 +199,7 @@
           if (handles && c.status === 'pending') {
             actions += `<a href="admin_assign.html?id=${c.id}" class="action-btn-a action-assign-a">Review &amp; Send</a>`;
             actions += `<a href="admin_escalate.html?id=${c.id}" class="action-btn-a action-escalate-a">Send to Committee</a>`;
-          } else if (handles && (c.status === 'needs_confirmation' || c.status === 'remark_panel')) {
+          } else if (handles && c.status === 'needs_confirmation') {
             actions += `<a href="admin_confirm.html?id=${c.id}" class="action-btn-a action-confirm-a">Approve</a>`;
           }
 

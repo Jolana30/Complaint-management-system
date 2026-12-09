@@ -99,9 +99,9 @@ final class NotificationDispatcher
         $status = (string) ($complaint['status'] ?? '');
         $audiences = match (true) {
             in_array($status, ['assigned', 'in_progress'], true) => ['teacher', 'handler'],
-            in_array($status, ['pending', 'needs_confirmation', 'remark_panel'], true) => ['handler'],
+            in_array($status, ['pending', 'needs_confirmation'], true) => ['handler'],
             $status === 'academic_appeal' => [in_array((string) ($complaint['handler_role'] ?? 'hod'), ['vpaa', 'president'], true) ? 'president' : 'vpaa'],
-            in_array($status, ['sanction_recommended', 'council_decided', 'president_review'], true) => ['president'],
+            in_array($status, ['council_decided', 'president_review'], true) => ['president'],
             default => ['dc'],
         };
         // A pending disciplinary report is with the Committee, not the HoD.

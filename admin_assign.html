@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -125,6 +125,18 @@
             <textarea id="adminRemark" name="adminRemark" rows="4" placeholder="e.g. Please re-check midterm question 4 against official rubric and report discrepancy back to HoD…"></textarea>
           </div>
 
+          <div class="form-group" id="relatedNoticeWrap" hidden style="background: var(--surface-alt); padding: 12px 16px; border-radius: 8px; border: 1px dashed var(--border-color); margin-bottom: 16px;">
+            <p id="relatedNoticeText" style="margin: 0 0 6px; font-size: 0.85rem; color: var(--text-main);"></p>
+            <a id="relatedNoticeLink" href="#" style="font-size: 0.84rem; font-weight: 600;">Review &amp; link matching complaints on the case file &rarr;</a>
+          </div>
+
+          <div class="form-group" id="applyAssignLinkedWrap" hidden style="background: var(--surface-alt); padding: 12px 16px; border-radius: 8px; border: 1px solid var(--border-color); margin-bottom: 16px;">
+            <label class="checkbox-label" style="display: flex; align-items: center; gap: 10px; cursor: pointer; margin: 0;">
+              <input type="checkbox" id="checkApplyAssignLinked" checked style="width: 18px; height: 18px;">
+              <span id="applyAssignLinkedLabel">Also send linked companion cases to this teacher</span>
+            </label>
+          </div>
+
           <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 24px; flex-wrap: wrap;">
             <button type="button" id="toggleDeclineBtn" class="btn btn-secondary" style="color: var(--danger); border-color: var(--danger);">
               Decline…
@@ -146,6 +158,7 @@
               <select id="declineReasonType" name="declineReasonType" required style="width: 100%; padding: 9px; border-radius: 6px; border: 1px solid var(--border-color);">
                 <option value="insufficient_evidence" selected>Not enough evidence (the student may submit again with proof)</option>
                 <option value="out_of_scope">Not something this system handles</option>
+                <option value="identity_required" id="identityRequiredOpt" hidden>Needs student identity (individual sealed issue cannot be resolved without knowing the student)</option>
               </select>
             </div>
 
@@ -185,7 +198,7 @@
       document.getElementById('complaintHeader').textContent = `${complaint.id}: ${complaint.title}`;
       const isSealed = complaint.isIdentitySealed || complaint.isAnonymous;
       document.getElementById('valStudent').innerHTML = isSealed
-        ? `${complaint.studentName} <span class="badge-sealed" style="margin-left:6px; font-size:0.72rem;">🔒 Sealed to Faculty</span>`
+        ? `${complaint.studentName} <span class="badge-sealed" style="margin-left:6px; font-size:0.72rem;">Sealed to Faculty</span>`
         : complaint.studentName;
       document.getElementById('valCourse').textContent = complaint.course;
       document.getElementById('valDepartment').textContent = complaint.department;
@@ -233,6 +246,15 @@
         });
       }
 
+      const idOpt = document.getElementById('identityRequiredOpt');
+      if (idOpt) {
+        if (complaint.isIdentitySealed || complaint.isAnonymous) {
+          idOpt.hidden = false;
+        } else {
+          idOpt.remove();
+        }
+      }
+
       const declineForm = document.getElementById('declineForm');
       if (declineForm) {
         declineForm.addEventListener('submit', (e) => {
@@ -246,7 +268,12 @@
             window.AmboCMS.showToast(err.message, 'error');
             return;
           }
-          window.AmboCMS.showToast(`Complaint ${complaint.id}: not upheld. The student has been told why.`, 'info');
+          window.AmboCMS.showToast(
+            reasonType === 'identity_required'
+              ? `Complaint ${complaint.id} declined: student identity is required to resolve it.`
+              : `Complaint ${complaint.id}: not upheld. The student has been told why.`,
+            'info'
+          );
 
           setTimeout(() => {
             window.location.href = 'admin_all_complaints.html';
@@ -257,6 +284,28 @@
       if (complaint.isIdentitySealed || complaint.isAnonymous) {
         const blindCheck = document.getElementById('checkBlindReview');
         if (blindCheck) blindCheck.checked = true;
+      }
+
+      const assignUser = window.AmboCMS.getCurrentUser();
+      const linkedChildren = window.AmboCMS.getLinkedChildren(complaint.id, assignUser);
+      const relatedCases = window.AmboCMS.findRelatedCases(complaint.id, assignUser);
+      if (relatedCases.length > 0) {
+        const wrap = document.getElementById('relatedNoticeWrap');
+        const txt = document.getElementById('relatedNoticeText');
+        const lnk = document.getElementById('relatedNoticeLink');
+        if (wrap && txt && lnk) {
+          txt.textContent = `${relatedCases.length} other unlinked complaint(s) from different students match this course and teacher.`;
+          lnk.href = `complaint_details.html?id=${encodeURIComponent(complaint.id)}`;
+          wrap.hidden = false;
+        }
+      }
+      if (linkedChildren.length > 0) {
+        const lWrap = document.getElementById('applyAssignLinkedWrap');
+        const lLabel = document.getElementById('applyAssignLinkedLabel');
+        if (lWrap && lLabel) {
+          lLabel.textContent = `Also send ${linkedChildren.length} linked companion case(s) to this teacher`;
+          lWrap.hidden = false;
+        }
       }
 
       const form = document.getElementById('assignForm');
@@ -279,8 +328,10 @@
         }
         const remark = document.getElementById('adminRemark').value.trim();
         const isBlind = document.getElementById('checkBlindReview') ? document.getElementById('checkBlindReview').checked : false;
+        const applyLinkedEl = document.getElementById('checkApplyAssignLinked');
+        const applyToLinked = !!(applyLinkedEl && !document.getElementById('applyAssignLinkedWrap').hidden && applyLinkedEl.checked);
 
-        window.AmboCMS.assignTeacher(complaint.id, teacher, isBlind, remark);
+        window.AmboCMS.assignTeacher(complaint.id, teacher, isBlind, remark, applyToLinked);
 
         const corrected = teacher !== (complaint.assignedTeacher || '');
         window.AmboCMS.showToast(`${complaint.id} sent to ${teacher}${corrected ? ' (name corrected)' : ''}${isBlind ? ' with Blind Review' : ''}.`, 'success');

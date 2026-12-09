@@ -130,7 +130,7 @@
 flowchart TD
     Student["👤 Student (Abebe)\n• Files complaints (Academic / Misconduct)\n• Can seal identity (Blind Review)\n• 7-day statutory right to appeal"]
     
-    HoD["🏛️ Department Head (Dr. Gemechu)\n• Reviews academic complaints\n• Assigns instructor (Blind if sealed)\n• Convenes 3-member neutral remark panel\n• Signs off grade amendments to Registrar"]
+    HoD["🏛️ Department Head (Dr. Gemechu)\n• Reviews academic complaints\n• Assigns instructor (Blind if sealed)\n• Signs off grade amendments to Registrar"]
     Teacher["👨‍🏫 Teacher (Mr. Eyuel)\n• Re-checks exam papers & criteria\n• Proposes grade fix (requires HoD sign-off)\n• Submits written defense\n• CANNOT see sealed student ID"]
     
     Gender["⚖️ Gender Directorate (Sister Aster)\n• Safe harbor intake for misconduct\n• Issues interim anti-retaliation orders\n• Coordinates joint dossier with Council & Disciplinary Committee"]
@@ -173,7 +173,7 @@ flowchart LR
         A2 --> A3["3. Teacher Reviews\nExamines exam paper & criteria"]
         A3 --> A4{"HoD Decision"}
         A4 -->|"Grade Corrected"| A5["4. HoD Signs Off\nRegistrar updates grade ✅"]
-        A4 -->|"Still Disputed"| A6["Convene 3-Member\nNeutral Remark Panel"]
+        A4 -->|"Deadlock"| A6["Escalate to VPAA"]
         A6 --> A5
         A5 --> A7["5. 7-Day Appeal Window\nTo Academic Affairs (VPAA) 📘"]
     end
@@ -218,7 +218,7 @@ flowchart LR
           <tr>
             <td><strong>Dept Head (HoD)</strong></td>
             <td><code>admin_dashboard.html</code></td>
-            <td><span class="tag-can">• Assign instructor<br>• Convene neutral remark panel<br>• Sign off grade fixes to Registrar<br>• Refer misconduct to Disciplinary Committee</span></td>
+            <td><span class="tag-can">• Assign instructor<br>• Sign off grade fixes to Registrar<br>• Refer misconduct to Disciplinary Committee</span></td>
             <td><span class="tag-cannot">• Cannot dismiss or fine faculty<br>• Cannot handle sexual harassment alone</span></td>
           </tr>
           <tr>

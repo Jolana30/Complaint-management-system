@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -91,7 +91,7 @@
           <span class="authority-mark">Issued by the President</span>
         </div>
         <ul class="notice-list" id="decisionNoticeList"></ul>
-        <p class="form-hint">The Office of the President sends the formal decree letter. To appeal, go in person to the Office of the President within 7 days of the decision; that office records your appeal.</p>
+        <p class="form-hint">You may submit a 7-day appeal to the President directly from this section only after a final decision has been issued and sent to you. Student identities and case files remain sealed.</p>
       </section>
 
       <div class="card" id="assignedTable" style="width: 100%;">
@@ -141,7 +141,7 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
-  <script>    document.addEventListener('DOMContentLoaded', () => {
+  <script>    document.addEventListener('DOMContentLoaded', async () => {
       const user = window.AmboCMS.getCurrentUser();
       if (!user) {
         window.location.href = 'login.html';
@@ -152,21 +152,113 @@
         document.getElementById('teacherHeaderName').textContent = `Welcome, ${user.name}`;
       }
 
-      const notices = window.AmboCMS.getTeacherNotices(user.name);
-      if (notices.length) {
+      let decisions = window.AmboCMS.getDisciplinaryDecisionsForTeacher(user);
+      if (window.AmboCMS.isSignedIn()) {
+        const apiDecisions = await window.AmboCMS.apiRequest('api/complaints/teacher_decisions.php', { method: 'GET' });
+        if (apiDecisions && apiDecisions.ok && Array.isArray(apiDecisions.decisions)) {
+          decisions = apiDecisions.decisions.map(d => ({
+            id: d.id,
+            decision: d.final_penalty || 'See formal decree',
+            councilRef: d.council_resolution_ref || null,
+            issuedOn: d.issued_on || '',
+            appealDeadlineAt: d.appeal_deadline_at || null,
+            status: d.status
+          }));
+        }
+      }
+      if (decisions.length) {
         const list = document.getElementById('decisionNoticeList');
-        notices.forEach(n => {
+        decisions.forEach(n => {
           const li = document.createElement('li');
           li.className = 'notice-item';
+          li.style.cssText = 'display:flex; flex-direction:column; gap:8px; padding:12px 0; border-bottom:1px solid var(--border-color);';
+
+          const topRow = document.createElement('div');
+          topRow.style.cssText = 'display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;';
+          const left = document.createElement('div');
+          left.style.cssText = 'display:flex; align-items:center; gap:10px; flex-wrap:wrap;';
           const code = document.createElement('span');
           code.className = 'case-code';
-          code.textContent = n.caseId;
+          code.textContent = n.id;
           const decision = document.createElement('strong');
           decision.textContent = n.decision;
           const meta = document.createElement('span');
           meta.className = 'form-hint';
           meta.textContent = `Issued ${n.issuedOn}` + (n.councilRef ? ` · University Council resolution ${n.councilRef}` : '');
-          li.append(code, decision, meta);
+          left.append(code, decision, meta);
+          topRow.appendChild(left);
+
+          if (n.status === 'president_review') {
+            const appealedBadge = document.createElement('span');
+            appealedBadge.className = 'status-badge status-president_review';
+            appealedBadge.textContent = 'Appeal Submitted — Under President Review';
+            topRow.appendChild(appealedBadge);
+            li.appendChild(topRow);
+          } else if (n.status === 'resolved') {
+            const expired = !!(n.appealDeadlineAt && new Date(n.appealDeadlineAt).getTime() < Date.now());
+            if (!expired) {
+              const appealBtn = document.createElement('button');
+              appealBtn.type = 'button';
+              appealBtn.className = 'btn btn-secondary btn-sm';
+              appealBtn.textContent = 'Appeal to President (7-Day Window)';
+              const form = document.createElement('form');
+              form.hidden = true;
+              form.style.cssText = 'margin-top:6px; display:flex; flex-direction:column; gap:8px;';
+              const label = document.createElement('label');
+              label.textContent = 'Grounds for appeal (minimum 20 characters)';
+              label.style.fontSize = '0.84rem';
+              const textarea = document.createElement('textarea');
+              textarea.rows = 3;
+              textarea.required = true;
+              textarea.minLength = 20;
+              textarea.placeholder = 'State why you are appealing the final decision…';
+              const errEl = document.createElement('span');
+              errEl.className = 'field-error';
+              const row = document.createElement('div');
+              row.style.cssText = 'display:flex; gap:8px; justify-content:flex-end;';
+              const cancelBtn = document.createElement('button');
+              cancelBtn.type = 'button';
+              cancelBtn.className = 'btn btn-secondary btn-sm';
+              cancelBtn.textContent = 'Cancel';
+              const submitBtn = document.createElement('button');
+              submitBtn.type = 'submit';
+              submitBtn.className = 'btn btn-primary btn-sm';
+              submitBtn.textContent = 'Submit Appeal to President';
+              row.append(cancelBtn, submitBtn);
+              form.append(label, textarea, errEl, row);
+
+              appealBtn.onclick = () => {
+                form.hidden = !form.hidden;
+                if (!form.hidden) textarea.focus();
+              };
+              cancelBtn.onclick = () => { form.hidden = true; };
+              form.onsubmit = async (e) => {
+                e.preventDefault();
+                errEl.textContent = '';
+                try {
+                  submitBtn.disabled = true;
+                  await window.AmboCMS.teacherAppealDecision(n.id, textarea.value);
+                  window.AmboCMS.showToast(`7-day appeal for ${n.id} sent to the President.`, 'success');
+                  setTimeout(() => location.reload(), 400);
+                } catch (err) {
+                  errEl.textContent = err.message;
+                } finally {
+                  submitBtn.disabled = false;
+                }
+              };
+              topRow.appendChild(appealBtn);
+              li.append(topRow, form);
+            } else {
+              const closedNote = document.createElement('span');
+              closedNote.className = 'form-hint';
+              closedNote.textContent = '7-day appeal window closed';
+              topRow.appendChild(closedNote);
+              li.appendChild(topRow);
+            }
+          } else {
+            li.appendChild(topRow);
+          }
+
           list.appendChild(li);
         });
         document.getElementById('decisionNotices').hidden = false;
@@ -178,7 +270,7 @@
 
       const totalAssigned = assigned.length;
       const needsResponse = assigned.filter(c => c.status === 'assigned' || c.status === 'in_progress').length;
-      const pendingAdmin = assigned.filter(c => c.status === 'needs_confirmation' || c.status === 'remark_panel').length;
+      const pendingAdmin = assigned.filter(c => c.status === 'needs_confirmation').length;
       const resolved = assigned.filter(c => c.status === 'resolved').length;
 
       document.getElementById('statAssigned').textContent = totalAssigned;
@@ -209,7 +301,7 @@
         return `
           <tr>
             <td><strong>${c.id}</strong></td>
-            <td>${(c.isIdentitySealed || c.isAnonymous || c.severity === 'serious') ? '<span class="badge-sealed">🔒 Sealed Identity</span>' : c.studentName}</td>
+            <td>${(c.isIdentitySealed || c.isAnonymous || c.severity === 'serious') ? '<span class="badge-sealed">Sealed Identity</span>' : c.studentName}</td>
             <td><a href="complaint_details.html?id=${c.id}" class="table-link">${c.title}</a></td>
             <td>${c.course}</td>
             <td>${urgencyBadge}</td>

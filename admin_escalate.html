@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -160,7 +160,7 @@
       // VPAA escalation only exists once the case is under review; Disciplinary Committee referral works until then too.
       const authoritySel = document.getElementById('escalationAuthority');
       const vpaaOpt = authoritySel.querySelector('option[value="academic_affairs"]');
-      if (vpaaOpt && !['in_progress', 'needs_confirmation', 'remark_panel'].includes(complaint.status)) vpaaOpt.remove();
+      if (vpaaOpt && !['in_progress', 'needs_confirmation'].includes(complaint.status)) vpaaOpt.remove();
       const genderWrap = document.getElementById('genderFlagWrap');
       const hint = document.getElementById('authorityHint');
       authoritySel.addEventListener('change', () => {

@@ -76,9 +76,9 @@ insert into public.complaints (
   'CMP-107', null, 'Chala Gutema', 'ugr/17551/16',
   'Information Technology', 'SAD', 'Assessment & Grading', 'academic', true, 'normal', 'high',
   'Disputed Midterm Exam Grading & Impasse',
-  'Student and instructor could not agree on marking criteria for System Design Case Study. Student requested neutral faculty review.',
-  'remark_panel', '00000000-0000-4000-8000-000000000002', 'Mr. Eyuel',
-  'HoD convened 3-member neutral faculty remarking panel to evaluate blind exam script.',
+  'Student and instructor could not agree on marking criteria for System Design Case Study. Student requested departmental review.',
+  'needs_confirmation', '00000000-0000-4000-8000-000000000002', 'Mr. Eyuel',
+  'Assigned to Mr. Eyuel under blind review; teacher reply awaits HoD review.',
   'I evaluated according to standard rubric; student argues alternate architecture is valid.',
   null, null, '2026-10-11', '2026-10-11', now() + interval '48 hours', null
 ),

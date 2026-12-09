@@ -32,12 +32,28 @@ final class ComplaintStateMachine
      * ComplaintRepository::transition() checks which of the two may act on a given case.
      */
     public const HOD_ACTIONS = [
-        'assign_teacher', 'convene_remark_panel', 'endorse_grade', 'decline_complaint',
+        'assign_teacher', 'endorse_grade', 'decline_complaint',
         'mark_false_complaint', 'request_revision', 'refer_to_dc',
     ];
 
     /** Statuses in which the HoD is actively reviewing an academic complaint. */
-    public const HOD_REVIEW_STATUSES = ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'remark_panel'];
+    public const HOD_REVIEW_STATUSES = ['pending', 'assigned', 'in_progress', 'needs_confirmation'];
+
+    /**
+     * Actions that a staff handler may optionally propagate from a Primary Case
+     * to its linked companion cases. False-complaint warnings and individual appeals
+     * or withdrawals are excluded because they apply to a specific student.
+     */
+    public const LINKABLE_PROPAGATION_ACTIONS = [
+        'assign_teacher', 'endorse_grade', 'decline_complaint',
+        'schedule_hearing', 'submit_dc_recommendation', 'record_council_resolution',
+        'promulgate_decree', 'remand_dc',
+    ];
+
+    public static function canPropagateToLinked(string $action): bool
+    {
+        return in_array($action, self::LINKABLE_PROPAGATION_ACTIONS, true);
+    }
 
     /**
      * Why the President sends a case back for a new hearing (decided 6 Dec 2026).
@@ -63,26 +79,21 @@ final class ComplaintStateMachine
             'from' => ['pending'],
             'to' => 'assigned',
         ],
-        'convene_remark_panel' => [
-            'roles' => ['hod', 'vpaa'],
-            'from' => ['pending', 'needs_confirmation', 'in_progress'],
-            'to' => 'remark_panel',
-        ],
         'endorse_grade' => [
             'roles' => ['hod', 'vpaa'],
-            'from' => ['needs_confirmation', 'remark_panel'],
+            'from' => ['needs_confirmation'],
             'to' => 'resolved',
         ],
         'escalate_vpaa' => [
             'roles' => ['hod', 'teacher'],
-            'from' => ['needs_confirmation', 'remark_panel', 'in_progress'],
+            'from' => ['needs_confirmation', 'in_progress'],
             'to' => 'academic_appeal',
         ],
         // "Not upheld": the complaint fails, but was made in good faith. No warning.
         // Every decline must state the facts it rests on (decided 6 Dec 2026).
         'decline_complaint' => [
             'roles' => ['hod', 'vpaa', 'dc'],
-            'from' => ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'remark_panel', 'dc_intake', 'flagged_investigation'],
+            'from' => ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'dc_intake', 'flagged_investigation'],
             'to' => 'declined',
         ],
         // "False complaint": the student knew it was untrue. Needs the facts AND attached
@@ -90,7 +101,7 @@ final class ComplaintStateMachine
         // (Replaces 'flag_investigation'; old flagged cases are still heard or declined by the DC.)
         'mark_false_complaint' => [
             'roles' => ['hod', 'vpaa'],
-            'from' => ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'remark_panel'],
+            'from' => ['pending', 'assigned', 'in_progress', 'needs_confirmation'],
             'to' => 'declined',
         ],
         'request_revision' => [
@@ -102,7 +113,7 @@ final class ComplaintStateMachine
         'teacher_respond' => [
             'roles' => ['teacher', 'hod'],
             'from' => ['assigned', 'in_progress'],
-            'to' => 'needs_confirmation', // may override to 'in_progress' or 'remark_panel'
+            'to' => 'needs_confirmation', // may override to 'in_progress'
         ],
         // Disciplinary complaints go straight to Disciplinary Committee (decided 2 Dec 2026).
         // The Gender Directorate is read-only, so it has no actions here.
@@ -129,10 +140,10 @@ final class ComplaintStateMachine
             'from' => ['joint_docket', 'dc_hearing', 'escalated', 'committee_review'],
             'to' => 'sanction_recommended',
         ],
-        // The University Council has no login. The Office of the President records the
-        // Council's resolution from its signed minutes (decided 5 Dec 2026).
+        // The University Council has no login. The Disciplinary Committee records the
+        // Council's resolution from its signed minutes and sends it to the President.
         'record_council_resolution' => [
-            'roles' => ['president'],
+            'roles' => ['dc'],
             'from' => ['sanction_recommended'],
             'to' => 'council_decided',
         ],
@@ -160,13 +171,13 @@ final class ComplaintStateMachine
         // is closed. Disciplinary complaints can never be withdrawn (decided 2 Dec 2026).
         'withdraw' => [
             'roles' => ['student'],
-            'from' => ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'remark_panel', 'academic_appeal'],
+            'from' => ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'academic_appeal'],
             'to' => 'withdrawn',
         ],
-        // A teacher can't open a disciplinary case, so they appeal in person to the
-        // President's office, which enters the appeal for them (decided 6 Dec 2026).
+        // A teacher appeals a decided disciplinary case directly from their Faculty Dashboard
+        // (only after the final decision is sent to them; never via an in-person entry).
         'file_appeal' => [
-            'roles' => ['student', 'teacher', 'president'],
+            'roles' => ['student', 'teacher'],
             'from' => ['resolved', 'declined'],
             'to' => 'academic_appeal', // switches to 'president_review' for misconduct track
         ],
@@ -203,7 +214,7 @@ final class ComplaintStateMachine
         self::assertAppealIsHeardByAnotherOffice($action, $actorRole, $handlerRole);
 
         if ($action === 'teacher_respond' && $requestedTeacherAction !== null) {
-            if (!in_array($requestedTeacherAction, ['needs_confirmation', 'remark_panel', 'in_progress'], true)) {
+            if (!in_array($requestedTeacherAction, ['needs_confirmation', 'in_progress'], true)) {
                 throw new DomainException("Invalid teacher response status '{$requestedTeacherAction}'.", 422);
             }
             return $requestedTeacherAction;
@@ -258,6 +269,10 @@ final class ComplaintStateMachine
             $complaint['student_name'] = 'Verified Enrolled Student (Sealed)';
             $complaint['student_id'] = 'Hidden (sealed identity)';
             $complaint['student_uuid'] = null;
+        }
+        // Students and teachers must never see cross-case linking metadata.
+        if (in_array($viewerRole, ['student', 'teacher'], true)) {
+            unset($complaint['parent_case_id'], $complaint['linked_cases'], $complaint['related_cases'], $complaint['parent_case_summary']);
         }
 
         return $complaint;
@@ -356,13 +371,13 @@ final class ComplaintStateMachine
             $stages = [
                 ['key' => 'submitted', 'label' => 'Submitted'],
                 ['key' => 'triage', 'label' => 'Department Head Review'],
-                ['key' => 'review', 'label' => 'Teacher or Panel Review'],
+                ['key' => 'review', 'label' => 'Teacher Review'],
                 ['key' => 'endorsed', 'label' => $status === 'withdrawn' ? 'Withdrawn by Student' : 'Approved & Closed'],
             ];
             $stepIdx = match ($status) {
                 'pending' => 0,
                 'assigned' => 1,
-                'in_progress', 'needs_confirmation', 'remark_panel', 'academic_appeal' => 2,
+                'in_progress', 'needs_confirmation', 'academic_appeal' => 2,
                 'resolved', 'declined', 'withdrawn' => 3,
                 default => 0,
             };

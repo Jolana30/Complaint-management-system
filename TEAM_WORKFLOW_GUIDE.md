@@ -12,6 +12,7 @@
 2. **Students always log in**, but can **seal their identity** so the teacher never sees their name.
 3. **Nobody handles a complaint about themselves.** A complaint naming the department's own HoD is handled by the **VPAA** instead.
 4. **Only the President** can suspend, fine or dismiss staff, by decree.
+5. **Same complaint from different students:** each student keeps their own private reference and identity isolation, while the HoD/VPAA (academic) or Disciplinary Committee (disciplinary) can link matching complaints under one **Primary Case** and optionally propagate shared actions across them (except false-complaint warnings, which remain individual).
 
 ---
 
@@ -36,7 +37,7 @@ flowchart LR
         direction TB
         D1["Student files"] --> D2["Disciplinary Committee<br/>hearing"]
         D2 --> D3["Committee recommends<br/>a penalty"]
-        D3 --> D4["University Council:<br/>keep / increase / decrease<br/>(recorded by the President's office)"]
+        D3 --> D4["University Council:<br/>keep / increase / decrease<br/>(recorded by the Committee & sent to President)"]
         D4 --> D5["President receives the Council's decision<br/>and issues the decree;<br/>teacher told the decision only"]
         D5 --> D6["7 days to appeal<br/>to the President"]
         D4 -.->|"President sends back<br/>(reason from a list or own words;<br/>48 h to set the new hearing date)"| D2
@@ -50,14 +51,14 @@ flowchart LR
 | Role (key) | Main page | Can | Cannot |
 | :--- | :--- | :--- | :--- |
 | **Student** (`student`) | `student_dashboard.html` | File a complaint and name the teacher; seal identity; track it; withdraw an academic complaint; appeal within 7 days | File without logging in; withdraw a disciplinary complaint |
-| **Teacher** (`teacher`) | `teacher_dashboard.html` | See academic complaints about them once the HoD sends them on; respond with evidence; see the final decision of a disciplinary case about them | See a sealed student's name; see any disciplinary case; appeal through the system (they appeal in person to the President's office) |
-| **Head of Department** (`hod`) | `admin_dashboard.html` | Triage academic complaints; confirm or correct the teacher named; convene a remark panel; endorse grade changes; decline (**not upheld**, with facts) or mark a **false complaint** (facts + proof); refer to the Disciplinary Committee; keep the course list (`roster.html`) | Handle a complaint about themselves (the VPAA does; they answer it as the teacher); see disciplinary cases |
+| **Teacher** (`teacher`) | `teacher_dashboard.html` | See academic complaints about them once the HoD sends them on; respond with evidence; see the final decision of a disciplinary case about them and submit a 7-day appeal to the President directly from their dashboard after receiving the decision | See a sealed student's name; see any disciplinary case file; appeal before a final decision is issued |
+| **Head of Department** (`hod`) | `admin_dashboard.html` | Triage academic complaints; confirm or correct the teacher named; endorse grade changes; decline (**not upheld**, **needs student identity** for unsolvable sealed individual cases, or **false complaint** with facts + proof); refer to the Disciplinary Committee; keep the course list (`roster.html`) | Handle a complaint about themselves (the VPAA does; they answer it as the teacher); see disciplinary cases |
 | **Gender Directorate** (`gender`) | `admin_dashboard.html` | Read gender-related disciplinary cases | Act on any case |
-| **Disciplinary Committee** (`dc`) | `committee_dashboard.html` | Hear disciplinary cases about **staff and students**; recommend a penalty; decide the penalty in a **student conduct case** (repeated false complaints), naming the rule it rests on | Issue a staff penalty itself (it goes to the Council and President) |
-| **President / VPAA** (`president`) | `committee_dashboard.html?view=executive` | VPAA: academic appeals, and complaints that name an HoD. President's office: record the Council's decision from the signed minutes, enter a teacher's appeal. President: endorse the decree, remand, decide appeals | Triage ordinary academic complaints |
+| **Disciplinary Committee** (`dc`) | `committee_dashboard.html` | Hear disciplinary cases about **staff and students**; recommend a penalty; record the University Council's decision & signed minutes and send to the President; decide the penalty in a **student conduct case** (repeated false complaints), naming the rule it rests on | Issue a staff penalty itself (it goes to the Council and President) |
+| **President / VPAA** (`president`) | `committee_dashboard.html?view=executive` | VPAA: academic appeals, and complaints that name an HoD. President: endorse the decree after the Committee records the Council's decision, remand, decide appeals | Triage ordinary academic complaints |
 | **System administrator** (`sysadmin`) | `sysadmin_dashboard.html` | Accounts, roles, the current semester, help with course lists. Granting `dc`, `president` or `sysadmin` needs a **second** administrator | **See any complaint**; change their own role; approve their own request |
 
-The University Council has **no login**: the President's office records its decision and uploads the signed minutes.
+The University Council has **no login**: the Disciplinary Committee records its decision, uploads the signed minutes, and forwards the case to the President.
 
 ---
 

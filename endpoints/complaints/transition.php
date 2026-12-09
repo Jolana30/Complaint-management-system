@@ -31,13 +31,21 @@ try {
 
     $repo = new ComplaintRepository($pdo);
     $updated = $repo->transition($id, $user, $action, $body);
+    $propagated = $repo->consumeLastPropagated();
 
     $dispatcher = new NotificationDispatcher($pdo, new CurlHttpClient());
     $notifications = $dispatcher->dispatchWorkflowTransition($updated, $action, $user);
+    foreach ($propagated as $linkedUpdated) {
+        $notifications = array_merge(
+            $notifications,
+            $dispatcher->dispatchWorkflowTransition($linkedUpdated, $action, $user)
+        );
+    }
 
     JsonResponse::send([
         'ok' => true,
         'complaint' => $updated,
+        'propagated_case_ids' => array_values(array_map(static fn (array $r): string => (string) $r['id'], $propagated)),
         'notifications' => $notifications,
     ]);
 } catch (\Throwable $e) {

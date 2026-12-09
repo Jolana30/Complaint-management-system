@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -13,7 +13,7 @@
   <title>Course List - Ambo University CMS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:wght@600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/nav.css">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -145,8 +145,8 @@
     document.addEventListener('DOMContentLoaded', () => {
       const A = window.AmboCMS;
       const me = A.getCurrentUser();
-      if (!me || !['hod', 'sysadmin'].includes(me.role)) {
-        alert('Only a Head of Department or system administrator can open the course list.');
+      if (!me || me.role !== 'hod') {
+        alert('Only a Head of Department can open the course list.');
         window.location.href = 'login.html';
         return;
       }
@@ -155,14 +155,11 @@
       const current = A.getCurrentSemester();
       let pendingCsv = null;
 
-      // HoD: own department only. Sysadmin: any academic department.
-      const baseDepts = ['Information Technology', 'Computer Science', 'Electrical and Computer Engineering'];
-      const depts = me.role === 'hod'
-        ? [me.department]
-        : [...new Set([...baseDepts, ...A.getAccounts().filter(a => ['teacher', 'hod'].includes(a.role)).map(a => a.department)])].sort();
+      // HoD: own department only.
+      const depts = [me.department].filter(Boolean);
       depts.forEach(d => el('department').appendChild(new Option(d, d)));
-      el('department').disabled = me.role === 'hod';
-      el('scopeBadge').textContent = me.role === 'hod' ? me.department : 'All departments';
+      el('department').disabled = true;
+      el('scopeBadge').textContent = me.department || 'Department';
       el('semester').value = current;
       el('semesterHint').textContent = `The current semester is ${current}.`;
 

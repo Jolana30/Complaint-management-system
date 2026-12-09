@@ -7,12 +7,13 @@ namespace AmboCMS\Workflow;
 use DomainException;
 
 /**
- * The University Council's say on an Disciplinary Committee penalty recommendation.
+ * The University Council's say on a Disciplinary Committee penalty recommendation.
  *
- * The Council has no login. The Office of the President copies the resolution
- * from the Council's signed minutes; the minutes are the authoritative record.
+ * The Council has no login. The Disciplinary Committee copies the resolution
+ * from the Council's signed minutes and forwards the case to the President;
+ * the minutes are the authoritative record.
  * The Council keeps, increases or decreases Disciplinary Committee's recommended penalty, and the
- * President then endorses the Council's final penalty in a decree (decided 5 Dec 2026).
+ * President then endorses the Council's final penalty in a decree.
  */
 final class CouncilResolution
 {
@@ -25,7 +26,7 @@ final class CouncilResolution
     ];
 
     /**
-     * @param array<string, mixed> $payload  form input from the Office of the President
+     * @param array<string, mixed> $payload  form input from the Disciplinary Committee
      * @param array<string, mixed> $complaint current complaint row
      * @return array{meeting_date: string, resolution_ref: string, decision: string, final_penalty: string, reason: ?string, minutes_attachment_id: string}
      */
@@ -118,6 +119,6 @@ final class CouncilResolution
             $text .= "Disciplinary Committee recommended \"{$dcPenalty}\"; the Council {$council['decision']} it to \"{$council['final_penalty']}\". "
                 . "Reason: \"{$council['reason']}\".";
         }
-        return $text . ' Recorded by the Office of the President from the signed minutes.';
+        return $text . ' Recorded by the Disciplinary Committee from the signed minutes.';
     }
 }

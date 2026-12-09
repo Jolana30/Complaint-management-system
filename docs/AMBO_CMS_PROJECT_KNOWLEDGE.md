@@ -81,19 +81,19 @@ These explain almost every "why" question.
 | Role (internal key) | Main page | Can | Cannot | Why it's designed this way |
 | :--- | :--- | :--- | :--- | :--- |
 | **Student** (`student`) | Student Dashboard | File a complaint and name the teacher; seal identity; track; edit while pending; withdraw an academic complaint; appeal within 7 days | File without logging in; withdraw a disciplinary complaint | Login stops fake/spam complaints and lets false complaints be traced. Sealing hides them from the teacher only. |
-| **Teacher** (`teacher`) | Faculty Dashboard | See academic complaints about them **after** the HoD sends them on; respond with evidence; see the final decision of a disciplinary case about them | See a sealed student's name; see any disciplinary case; appeal in the system | Seeing disciplinary cases could expose victims and witnesses. Teachers appeal in person at the President's office, which enters it for them. |
-| **Head of Department** (`hod`) | HoD Dashboard | Triage academic complaints; confirm/correct the teacher named; convene a remark panel; endorse resolutions; decline (not upheld / false accusation); refer to the Disciplinary Committee; keep the semester's course list | Handle a complaint naming themselves; see disciplinary cases | The HoD knows the courses and teachers, so is the natural first stop for academic issues. |
+| **Teacher** (`teacher`) | Faculty Dashboard | See academic complaints about them **after** the HoD sends them on; respond with evidence; see the final decision of a disciplinary case about them and submit a 7-day appeal to the President directly from their dashboard | See a sealed student's name; see any disciplinary case file; appeal before a final decision is issued | Seeing disciplinary cases could expose victims and witnesses; teachers still appeal their final penalty online after the decision is sent to them. |
+| **Head of Department** (`hod`) | HoD Dashboard | Triage academic complaints; confirm/correct the teacher named; endorse resolutions; decline (not upheld / needs student identity / false accusation); refer to the Disciplinary Committee; keep the semester's course list | Handle a complaint naming themselves; see disciplinary cases | The HoD knows the courses and teachers, so is the natural first stop for academic issues. |
 | **Gender Directorate** (`gender`) | Gender-Related Cases | Read gender-related disciplinary cases | Act on any case | The university wants them informed on gender-based cases, but the Committee runs the case. |
-| **Disciplinary Committee** (`dc`) | Conduct Cases | Hear disciplinary cases about staff **and students**; recommend a penalty; return academic matters to the HoD; decide student conduct cases (repeated false complaints) | Issue a staff penalty itself | Investigation and punishment are separated: the Committee recommends, others decide. |
+| **Disciplinary Committee** (`dc`) | Conduct Cases | Hear disciplinary cases about staff **and students**; recommend a penalty; record the University Council's decision and signed minutes and send to the President; return academic matters to the HoD; decide student conduct cases (repeated false complaints) | Issue a staff penalty itself | Investigation and punishment are separated: the Committee recommends, Council decides, President decrees. |
 | **VPAA** — Vice President for Academic Affairs (`vpaa`) | My Cases | Academic side: does the HoD's job on a complaint naming the HoD; decides academic appeals and false-complaint warning appeals | Decide an appeal against its own decision (that goes to the President); see disciplinary cases | Split from the President on 7 Dec so one person is never on both sides of an appeal. |
-| **President** (`president`) | My Cases | Disciplinary side: records the Council's decision from its signed minutes; issues the decree; sends a case back for a new hearing; decides disciplinary appeals, student conduct appeals, and appeals against VPAA decisions; enters teachers' appeals | Triage ordinary academic complaints | Only the President has the legal power to punish staff. Sees every case. |
+| **President** (`president`) | My Cases | Disciplinary side: issues the decree after the Committee forwards the Council's decision; sends a case back for a new hearing; decides disciplinary appeals, student conduct appeals, and appeals against VPAA decisions | Triage ordinary academic complaints | Only the President has the legal power to punish staff. Sees every case. |
 | **System Administrator** (`sysadmin`) — University ICT | Accounts & Roles | Create accounts, start accounts with activation codes, change roles, set the current semester, help with course lists | **See any complaint**; change their own role; approve their own request | IT runs the system, not the cases. Giving the Committee, VPAA, President or admin roles needs a **second** administrator to approve. |
 
 Old internal names you may see in old code or audit entries: `admin` = HoD, `committee` / `asdc` = Disciplinary Committee, `misconduct` = disciplinary track. The VPAA used to share the `president` account until 7 Dec.
 
 ### Who doesn't log in (and why)
 
-* **University Council** — meets rarely and decides by signed minutes. The President's office types in the Council's decision and uploads the signed minutes, which keeps a real record without giving a whole council accounts.
+* **University Council** — meets rarely and decides by signed minutes. The Disciplinary Committee types in the Council's decision, uploads the signed minutes, and sends the case to the President, which keeps a real record without giving a whole council accounts.
 * **Registrar** — just needs to be told about grade changes; it doesn't decide anything in this process. The HoD keeps the course–teacher list instead, imported from the Registrar's spreadsheet.
 
 ---
@@ -114,12 +114,11 @@ The student picks the track when filing:
 1. **Student files**, choosing the department, course and the **teacher concerned** (a course can have two teachers, so the student names the right one).
 2. **HoD triage — "Check & Send On".** The HoD ticks that the student is enrolled, that the named teacher really teaches this course (checked against the course list), and that it's a valid academic complaint. They can correct the teacher, turn on **blind review** (hide the student's name on the exam script), and write instructions.
    * If the complaint **names the department's own HoD**, the **VPAA** does this step instead, and the HoD answers it as the teacher.
-3. **Teacher responds** with evidence and one finding: propose a score change / keep the original mark / ask for a neutral 3-member remark panel / keep it in progress.
+3. **Teacher responds** with evidence and one finding: propose a score change / keep the original mark / keep it in progress.
 4. **HoD decides:**
    * **Endorse Resolution** → case **Resolved**; the Registrar is told about any grade change.
    * **Ask Teacher to Revise** → back to the teacher.
-   * **Convene Remark Panel** → a neutral 3-member panel re-marks; then **Record Panel Result**.
-   * **Decline…** → *Not upheld* or *False accusation* (see 5.5).
+   * **Decline…** → *Not upheld*, *Needs student identity* (for sealed individual issues that cannot be checked anonymously, inviting the student to re-submit unsealed with no warning), or *False accusation* (see 5.5).
    * **Escalate to Academic Affairs (VPAA)** → for a deadlock between HoD and teacher.
    * **Refer to the Disciplinary Committee** → if it turns out to be misconduct.
 5. **7 days to appeal.**
@@ -131,7 +130,7 @@ The student may **withdraw** an academic complaint at any point before it's clos
 1. **Student files** → goes straight to the **Disciplinary Committee**. The teacher is never shown it. If marked gender-related, the Gender Directorate can read it.
 2. **Committee intake:** **Schedule Hearing**, **Return to HoD** (if it's really academic, with a reason), or **Decline** (with facts).
 3. **Hearing**, then the Committee records the **finding** (Upheld / Partly upheld / Not upheld) and **recommends a penalty** (written warning & file reprimand / 1-semester suspension without pay / 1-year suspension & academic demotion / dismissal / no penalty). It confirms both sides were heard. → sent to the University Council.
-4. **Council decision:** the President's office records whether the Council **kept, increased or decreased** the penalty, the meeting date, minute number, reason, and uploads the **signed minutes**.
+4. **Council decision:** the Disciplinary Committee records whether the Council **kept, increased or decreased** the penalty, the meeting date, minute number, reason, uploads the **signed minutes**, and forwards the case to the President.
 5. **President:** **Endorse & Issue Decree** (the teacher is notified of the decision) or **Send Back for a New Hearing** with a reason from a list (someone wasn't heard / evidence missed / new evidence / penalty doesn't match findings / procedure not followed / other, in own words). A sent-back case gets **48 hours for the Committee to set the new hearing date**, which then becomes the deadline.
 6. **7 days to appeal** to the President.
 
@@ -149,7 +148,7 @@ The rule: **an appeal is never decided by the office that made the decision.**
 | VPAA's academic decision (complaint named the HoD) | President |
 | False-complaint warning | VPAA (President if the VPAA handled the complaint) |
 | Disciplinary decree (student) | President |
-| Disciplinary decree (teacher) | Teacher goes in person to the President's office, which enters the appeal |
+| Disciplinary decree (teacher) | President (teacher appeals from their Faculty Dashboard within 7 days after receiving the final decision) |
 | Student conduct case penalty | President — but not anyone who confirmed the warnings behind it |
 
 Appeals must be filed within **7 days** of the decision, with grounds.
@@ -190,7 +189,6 @@ Warning rules:
 | Assigned | Sent to the teacher |
 | In Progress | Teacher working on it |
 | Needs Confirmation | Teacher answered; HoD must endorse or send back |
-| Remark Panel | Neutral panel re-marking |
 | Academic Appeal | With the VPAA (or President) |
 | With the Disciplinary Committee | Intake or hearing |
 | Penalty recommended | Waiting for the Council |
@@ -245,33 +243,33 @@ Filter chips with counts (All, Pending, In Progress, Needs Confirmation, Resolve
 Shows the complaint, the teacher's response, decisions, history and deadlines. Always: **Print Case File**, **Back to …**, **Live SLA Tracker**. Action buttons depend on role and status:
 
 * **Student:** **Edit Complaint** (pending), **Withdraw Complaint** (academic only; confirms first), **File 7-Day Appeal to VPAA / President** (asks for grounds). A false-accusation decision shows a note explaining the warning and the appeal deadline.
-* **HoD** (or **VPAA** on a complaint naming the HoD — a note says so): **Check Teacher & Send On**, **Convene Remark Panel**, **Refer to Disciplinary Committee**, **Endorse Resolution** / **Record Panel Result**, **Escalate to Academic Affairs (VPAA)** (HoD only), **Decline…** (panel with Not upheld / False accusation + facts).
+* **HoD** (or **VPAA** on a complaint naming the HoD — a note says so): **Check Teacher & Send On**, **Refer to Disciplinary Committee**, **Endorse Resolution**, **Escalate to Academic Affairs (VPAA)** (HoD only), **Decline…** (panel with Not upheld / Needs student identity for sealed academic cases / False accusation + facts).
 * **Teacher:** **Write Faculty Resolution** (when assigned / in progress).
 * **Gender Directorate:** no buttons — "Read-only. The Disciplinary Committee handles this case."
-* **Disciplinary Committee:** **Schedule Hearing**, **Return to HoD (academic matter)**, **Decline…** (not upheld only), **Set New Hearing Date** (after a send-back), **Render Finding & Recommend Sanction**.
+* **Disciplinary Committee:** **Schedule Hearing**, **Return to HoD (academic matter)**, **Decline…** (not upheld only), **Set New Hearing Date** (after a send-back), **Render Finding & Recommend Sanction**, **Record Council Decision**.
 * **VPAA:** **Record Final Decision** on academic appeals (refused if the VPAA handled the case itself).
-* **President:** **Record Council Decision**, **Endorse & Issue Decree** (confirms the final penalty first), **Send Back for a New Hearing** (reason list), **Record Appeal Decision** on a disciplinary appeal, and **Record Final Decision** on an academic appeal against a case the VPAA handled.
+* **President:** **Endorse & Issue Decree** (confirms the final penalty first), **Send Back for a New Hearing** (reason list), **Record Appeal Decision** on a disciplinary appeal, and **Record Final Decision** on an academic appeal against a case the VPAA handled.
 
 ### Track Your Complaint (`track_complaint.html`)
 Type the reference (spaces, lowercase and O/I/L typos are fine) → **Track Case**. Shows the stage bar, deadline countdown, history with short audit hashes — never the statement, names or private details. **Open My Complaint** → full case (needs sign-in). Unknown references get the same answer every time, so nobody can probe which codes exist.
 
 ### Faculty Dashboard (`teacher_dashboard.html`)
-Counters, **Assigned Complaints Queue**, **How Responding Works** (side panel; **Close**), **Decisions Concerning You** (final decisions on disciplinary cases about you, "Issued by the President"; appeal in person within 7 days), per case **View / Respond**.
+Counters, **Assigned Complaints Queue**, **How Responding Works** (side panel; **Close**), **Decisions Concerning You** (final decisions on disciplinary cases about you, "Issued by the President"; submit a 7-day appeal directly after the decision is issued), per case **View / Respond**.
 
 ### Respond to Student Complaint (`teacher_respond.html`)
-Explanation, optional evidence (e.g. corrected mark sheet), and the finding: *Propose Score Amendment* / *Maintain Original Assessment* / *Request Neutral 3-Member Remark Panel* / *Keep In Progress*. **Submit Response**, **Cancel**.
+Explanation, optional evidence (e.g. corrected mark sheet), and the finding: *Propose Score Amendment* / *Maintain Original Assessment* / *Keep In Progress*. **Submit Response**, **Cancel**.
 
 ### HoD Dashboard (`admin_dashboard.html`)
-**Academic Queue**, **All Academic Complaints**, counters, and the action table: **Case File**, **Check & Send**, **Refer to Disciplinary Committee**, **Endorse Resolution** or **Record Panel Result**. The Gender Directorate sees this page as a read-only list with **Read** links.
+**Academic Queue**, **All Academic Complaints**, counters, and the action table: **Case File**, **Check & Send**, **Refer to Disciplinary Committee**, **Endorse Resolution**. The Gender Directorate sees this page as a read-only list with **Read** links.
 
 ### All Complaints (`admin_all_complaints.html`) — HoD, VPAA, President
 Filter tabs (All, Pending, In Progress, Needs Confirmation, Resolved, Escalated, Declined); per row **View**, and action links only for the office that handles that case.
 
 ### Check & Send On (`admin_assign.html`)
-Three checks (enrolled; named teacher teaches this course — check the timetable, some courses have two; valid academic complaint), **Teacher Concerned**, **Enforce Blind Review**, instructions → **Confirm Assignment**. **Not Upheld…** opens reason + facts → **Confirm: Not Upheld** / **Close**. **Refer to Disciplinary Committee instead →**. **Cancel**.
+Three checks (enrolled; named teacher teaches this course — check the timetable, some courses have two; valid academic complaint), **Teacher Concerned**, **Enforce Blind Review**, instructions → **Confirm Assignment**. **Decline…** opens reason (not enough evidence / out of scope / needs student identity on sealed cases) + facts → **Confirm Decline**. **Refer to Disciplinary Committee instead →**. **Cancel**.
 
 ### Endorse the Teacher's Fix (`admin_confirm.html`)
-Note for the student → **Endorse & Close Case** or **Ask Teacher to Revise**. For a remark panel it becomes **Record the Panel's Result**: the panel's mark is required, the button reads **Record Result & Close Case**, and "Ask Teacher to Revise" is hidden.
+Note for the student → **Endorse & Close Case** or **Ask Teacher to Revise**.
 
 ### Refer or Escalate (`admin_escalate.html`)
 **Send to**: Disciplinary Committee (disciplinary matter) or VPAA (academic deadlock); **Gender-related** tick; justification → **Confirm Escalation to Committee**.
@@ -280,7 +278,7 @@ Note for the student → **Endorse & Close Case** or **Ask Teacher to Revise**. 
 Per-semester list of which teacher (by **staff ID**, never by name — names repeat and get misspelled) teaches which course and section. **Download a template**, **Check the File** (validates the Registrar's CSV) → **Replace the Course List** / **Cancel**; **Add Entry**.
 
 ### Disciplinary Committee Portal / My Cases (`committee_dashboard.html`)
-Committee: counters, **Conduct Cases**, "Who decides what" box; per case **Case File**, **Set Hearing or Decline**, **Recommend Penalty**. VPAA/President (`?view=executive`): **Handle (names the HoD)** (VPAA), **Decide Appeal**, **Record Council Decision** and **Endorse & Decree** (President).
+Committee: counters, **Conduct Cases**, "Who decides what" box; per case **Case File**, **Set Hearing or Decline**, **Recommend Penalty**, **Record Council Decision**. VPAA/President (`?view=executive`): **Handle (names the HoD)** (VPAA), **Decide Appeal**, and **Endorse & Decree** (President).
 
 ### Committee Case File (`committee_complaint_details.html`)
 Confidential view: details, statement, ruling, history. **Back to Dashboard**.
@@ -288,8 +286,8 @@ Confidential view: details, statement, ruling, history. **Back to Dashboard**.
 ### Record the Hearing Outcome (`committee_decision.html`)
 Hearing date, finding, recommended penalty, facts, "both sides were heard" tick → **Send to the University Council**.
 
-### Record University Council Decision (`council_resolution.html`) — President's office
-Meeting date, minute number, kept / increased / decreased, final penalty, reason, **signed minutes upload**, "copied accurately" tick → **Record Council Decision**.
+### Record University Council Decision (`council_resolution.html`) — Disciplinary Committee
+Meeting date, minute number, kept / increased / decreased, final penalty, reason, **signed minutes upload**, "copied accurately" tick → **Save Council Decision & Send to President**.
 
 ### Accounts & Roles (`sysadmin_dashboard.html`)
 * **Waiting for Your Approval** → **Approve / Reject** the other administrator's role requests.
@@ -350,6 +348,7 @@ Meeting date, minute number, kept / increased / decreased, final penalty, reason
 ## 10. Privacy and security
 
 * **Sealed identity.** The server removes the student's name and ID before a teacher ever receives the case (`redactForRole`); it isn't just hidden on screen. Serious cases are sealed automatically. It always looks the same: "🔒 Sealed identity — Verified enrolled student". "Anonymous" and "sealed" are the same feature: the university knows who filed (so false complaints can be traced), the teacher doesn't.
+* **Primary Case + Linked Companion Cases:** when different students file matching complaints (same track, department, teacher, and course for academic cases), the HoD/VPAA (academic) or Disciplinary Committee (disciplinary) can link them under one Primary Case (`parent_case_id`) and optionally apply shared workflow actions across linked cases (except false-complaint warnings, which remain individual)—without exposing any complainant's identity or statement to other students or teachers.
 * **Who sees what** is decided in one place on the server (`AccessPolicy.php`) and mirrored in the pages. The sysadmin sees no complaints; the Gender Directorate sees only gender-related cases; teachers never see disciplinary cases.
 * **Random references** (`AMB-XXXX-XXXX`, ~1.1 trillion possibilities, no I/L/O/U to avoid misreading). They can't be guessed or counted through, which is why the separate tracking PIN was dropped (6 Dec). Old numbered references (`CMP-101`) work only for signed-in people.
 * **Public tracker hardening** (6 Dec): removed sample buttons that exposed case numbers and PINs, the share link containing a PIN, and the alert delivery log; no notification records in the public view.
@@ -470,9 +469,8 @@ The research also noted that no public Ambo complaint procedure was found, so th
 | ASDC | Old name used for the Disciplinary Committee in earlier code |
 | Track | Academic or Disciplinary |
 | Triage | The HoD's first check of a complaint |
-| Remark panel | Three neutral staff who re-mark an exam |
-| Blind review | Student's name hidden on the script being re-marked |
-| Sealed identity | Teacher can't see who filed |
+| Blind review | Student's name hidden on the script being re-checked |
+| Sealed identity | Teacher can't see who filed (if an individual mark can't be verified anonymously, HoD may decline as `identity_required` so the student can re-submit unsealed) |
 | Not upheld | Declined in good faith, no warning |
 | False accusation | Declined because the student knew it was untrue; warning |
 | Conduct case | Opened after two confirmed false-complaint warnings |
@@ -497,7 +495,7 @@ The research also noted that no public Ambo complaint procedure was found, so th
 * **Why are the VPAA and President separate accounts?** With one shared account, the same person could decide a case and then hear the appeal against it.
 * **Why can't the system administrator read complaints?** IT staff manage accounts, not cases; it protects privacy.
 * **Why does giving someone a Committee/VPAA/President/admin role need two administrators?** One rogue admin shouldn't be able to make themselves (or a friend) a judge.
-* **Why no Council login?** The Council decides by signed minutes; the President's office records them with the minutes attached.
+* **Why no Council login?** The Council decides by signed minutes; the Disciplinary Committee records them with the minutes attached and forwards the case to the President.
 * **Why is there one "Decline…" button?** Two look-alike buttons confused people; the panel makes the choice explicit, and "false accusation" stays locked until proof is attached.
 * **Why does every decline need written facts?** So the student understands and can appeal properly.
 * **Why do false complaints give a warning, not an instant penalty?** One mistake shouldn't punish an honest student; it takes two confirmed warnings within a year, and each can be appealed.

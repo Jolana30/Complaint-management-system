@@ -25,7 +25,7 @@ final class AccessPolicy
      * Pending, declined, withdrawn and flagged cases stay hidden from them.
      */
     public const TEACHER_STATUSES = [
-        'assigned', 'in_progress', 'needs_confirmation', 'remark_panel', 'academic_appeal', 'resolved',
+        'assigned', 'in_progress', 'needs_confirmation', 'academic_appeal', 'resolved',
     ];
 
     /** Roles with institution-wide read access. */
@@ -110,6 +110,20 @@ final class AccessPolicy
     public static function namesUser(array $complaint, array $user): bool
     {
         return self::sameNonEmpty($complaint['assigned_teacher_uuid'] ?? null, $user['id'] ?? null);
+    }
+
+    /**
+     * True when the user is the teacher named in this complaint (by UUID or teacher display name).
+     * Used only for listing/appealing decided disciplinary decrees without exposing the case file.
+     *
+     * @param array<string, mixed> $user
+     * @param array<string, mixed> $complaint
+     */
+    public static function isNamedTeacher(array $user, array $complaint): bool
+    {
+        return self::sameNonEmpty($complaint['assigned_teacher_uuid'] ?? null, $user['id'] ?? null)
+            || (in_array((string) ($user['role'] ?? ''), ['teacher', 'hod'], true)
+                && self::sameNonEmpty($complaint['assigned_teacher'] ?? null, $user['name'] ?? null));
     }
 
     /**

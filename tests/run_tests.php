@@ -83,8 +83,14 @@ assertSame('hod', $legacyView['timeline'][0]['actor_role'], 'Tracker shows the n
 
 // 1. State Machine Transitions & Role Guards
 assertSame('assigned', ComplaintStateMachine::resolveTargetStatus('assign_teacher', 'hod', 'pending', 'academic'), 'HoD assigns pending academic case');
-assertSame('remark_panel', ComplaintStateMachine::resolveTargetStatus('teacher_respond', 'teacher', 'assigned', 'academic', 'remark_panel'), 'Teacher requests neutral remark panel');
-assertSame('resolved', ComplaintStateMachine::resolveTargetStatus('endorse_grade', 'hod', 'remark_panel', 'academic'), 'HoD endorses remark panel resolution');
+assertSame('needs_confirmation', ComplaintStateMachine::resolveTargetStatus('teacher_respond', 'teacher', 'assigned', 'academic', 'needs_confirmation'), 'Teacher submits response for HoD review');
+assertSame('resolved', ComplaintStateMachine::resolveTargetStatus('endorse_grade', 'hod', 'needs_confirmation', 'academic'), 'HoD endorses teacher resolution');
+$panelRemoved = false;
+try { ComplaintStateMachine::resolveTargetStatus('convene_remark_panel', 'hod', 'pending', 'academic'); } catch (DomainException $e) { $panelRemoved = $e->getCode() === 400; }
+assertTrue($panelRemoved, 'convene_remark_panel action has been removed');
+$panelStatusBlocked = false;
+try { ComplaintStateMachine::resolveTargetStatus('teacher_respond', 'teacher', 'assigned', 'academic', 'remark_panel'); } catch (DomainException $e) { $panelStatusBlocked = $e->getCode() === 422; }
+assertTrue($panelStatusBlocked, 'remark_panel teacher response status is rejected');
 assertSame('academic_appeal', ComplaintStateMachine::resolveTargetStatus('file_appeal', 'student', 'resolved', 'academic'), 'Student files 7-day academic appeal');
 assertSame('president_review', ComplaintStateMachine::resolveTargetStatus('file_appeal', 'student', 'resolved', 'disciplinary'), 'Student files 7-day misconduct appeal');
 assertSame('dc_intake', ComplaintStateMachine::resolveTargetStatus('refer_to_dc', 'hod', 'assigned', 'academic'), 'HoD refers an academic case to Disciplinary Committee');
@@ -97,14 +103,15 @@ assertSame('sanction_recommended', ComplaintStateMachine::resolveTargetStatus('s
 $early = false;
 try { ComplaintStateMachine::resolveTargetStatus('remand_dc', 'president', 'sanction_recommended', 'disciplinary'); } catch (DomainException $e) { $early = $e->getCode() === 422; }
 assertTrue($early, 'The President cannot send a case back before the Council has decided');
-// The University Council decides on Disciplinary Committee's penalty before the President endorses it (decided 5 Dec 2026).
-assertSame('council_decided', ComplaintStateMachine::resolveTargetStatus('record_council_resolution', 'president', 'sanction_recommended', 'disciplinary'), 'President\'s office records the Council resolution');
+// The University Council decides on Disciplinary Committee's penalty; the Committee records the
+// Council's resolution from its signed minutes and forwards it to the President.
+assertSame('council_decided', ComplaintStateMachine::resolveTargetStatus('record_council_resolution', 'dc', 'sanction_recommended', 'disciplinary'), 'Disciplinary Committee records the Council resolution');
 assertSame('resolved', ComplaintStateMachine::resolveTargetStatus('promulgate_decree', 'president', 'council_decided', 'disciplinary'), 'President endorses the Council decision in a decree');
 assertSame('dc_hearing', ComplaintStateMachine::resolveTargetStatus('remand_dc', 'president', 'council_decided', 'disciplinary'), 'President can still remand after the Council decided');
 $noCouncil = false;
 try { ComplaintStateMachine::resolveTargetStatus('promulgate_decree', 'president', 'sanction_recommended', 'disciplinary'); } catch (DomainException $e) { $noCouncil = $e->getCode() === 422; }
 assertTrue($noCouncil, 'No decree before the University Council has decided');
-foreach (['dc', 'hod', 'teacher', 'student', 'gender', 'vpaa'] as $r) {
+foreach (['president', 'hod', 'teacher', 'student', 'gender', 'vpaa'] as $r) {
     $blocked = false;
     try { ComplaintStateMachine::resolveTargetStatus('record_council_resolution', $r, 'sanction_recommended', 'disciplinary'); } catch (DomainException $e) { $blocked = $e->getCode() === 403; }
     assertTrue($blocked, "Role {$r} cannot record a Council resolution");
@@ -157,7 +164,7 @@ assertSame(false, $decisionMsg['track_button'], 'No tracker button: the teacher 
 
 // Withdrawal: academic only, by the student, before the case closes.
 assertSame('withdrawn', ComplaintStateMachine::resolveTargetStatus('withdraw', 'student', 'pending', 'academic'), 'Student withdraws a pending academic complaint');
-assertSame('withdrawn', ComplaintStateMachine::resolveTargetStatus('withdraw', 'student', 'remark_panel', 'academic'), 'Student withdraws during remark panel');
+assertSame('withdrawn', ComplaintStateMachine::resolveTargetStatus('withdraw', 'student', 'needs_confirmation', 'academic'), 'Student withdraws before HoD confirms');
 $wBlocked = false;
 try { ComplaintStateMachine::resolveTargetStatus('withdraw', 'student', 'dc_intake', 'disciplinary'); } catch (DomainException $e) { $wBlocked = true; }
 assertTrue($wBlocked, 'A disciplinary complaint can never be withdrawn');
@@ -200,7 +207,13 @@ foreach (['promulgate_decree', 'remand_dc'] as $presidentOnly) {
     try { ComplaintStateMachine::resolveTargetStatus($presidentOnly, 'vpaa', 'council_decided', 'disciplinary'); } catch (DomainException $e) { $blockedVpaa = $e->getCode() === 403; }
     assertTrue($blockedVpaa, "The VPAA cannot {$presidentOnly}");
 }
-assertSame('president_review', ComplaintStateMachine::resolveTargetStatus('file_appeal', 'president', 'resolved', 'disciplinary'), 'The President\'s office enters a teacher\'s appeal');
+$presAppealBlocked = false;
+try { ComplaintStateMachine::resolveTargetStatus('file_appeal', 'president', 'resolved', 'disciplinary'); } catch (DomainException $e) { $presAppealBlocked = $e->getCode() === 403; }
+assertTrue($presAppealBlocked, 'The President no longer enters in-person appeals for teachers');
+assertSame('president_review', ComplaintStateMachine::resolveTargetStatus('file_appeal', 'teacher', 'resolved', 'disciplinary'), 'The teacher appeals a decided disciplinary case directly in the system');
+$teacherAppealMsg = NotificationMessages::build('file_appeal', 'president', ['track' => 'disciplinary', 'id' => 'CMP-202', 'admin_remark' => '7-Day Appeal Filed to University President. Grounds: "Witnesses were not called."'], ['actor_role' => 'teacher']);
+assertTrue($teacherAppealMsg !== null && str_contains($teacherAppealMsg['lead'] ?? '', 'teacher concerned'), 'President is notified when a teacher appeals a disciplinary decree');
+assertTrue(!str_contains($decisionMsg['email_html'], 'in person'), 'Teacher final decision notice no longer tells them to appeal in person');
 $gone = false;
 try { ComplaintStateMachine::resolveTargetStatus('flag_investigation', 'hod', 'pending', 'academic'); } catch (DomainException $e) { $gone = $e->getCode() === 400; }
 assertTrue($gone, 'The old "flag as suspected false" action is replaced by "false complaint"');
@@ -361,7 +374,7 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $db = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $db->exec('CREATE TABLE complaints (id TEXT PRIMARY KEY, track TEXT, severity TEXT, status TEXT, student_uuid TEXT, student_id TEXT,
         student_name TEXT, assigned_teacher_uuid TEXT, assigned_teacher TEXT, is_identity_sealed INTEGER DEFAULT 0, is_gender_related INTEGER DEFAULT 0, created_at TEXT,
-        sla_due_at TEXT, appeal_deadline_at TEXT, admin_remark TEXT, department TEXT DEFAULT \'Information Technology\',
+        submitted_date TEXT, updated_at TEXT, sla_due_at TEXT, appeal_deadline_at TEXT, admin_remark TEXT, department TEXT DEFAULT \'Information Technology\',
         handler_role TEXT DEFAULT \'hod\', remand_count INTEGER DEFAULT 0, decline_reason TEXT, decline_reason_type TEXT, teacher_reply TEXT, teacher_attachment TEXT, academic_determination TEXT,
         remand_reason_code TEXT, remand_reason_text TEXT, hearing_date TEXT)');
     $db->exec('CREATE TABLE complaint_timeline (id INTEGER PRIMARY KEY, complaint_id TEXT, actor_uuid TEXT, actor_role TEXT, title TEXT, description TEXT, prev_hash TEXT, entry_hash TEXT, created_at TEXT)');
@@ -449,15 +462,15 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $councilInput = ['council_meeting_date' => gmdate('Y-m-d'), 'council_resolution_ref' => 'UC/23/2026', 'council_decision' => 'increased',
         'council_final_penalty' => '1-Year Suspension', 'council_reason' => 'Second offence on record', 'council_minutes_attachment_id' => $minutes];
     $blocked = false;
-    try { $repo->transition('CMP-202', $president, 'record_council_resolution', $councilInput); } catch (DomainException $e) { $blocked = $e->getCode() === 422; }
+    try { $repo->transition('CMP-202', $committee, 'record_council_resolution', $councilInput); } catch (DomainException $e) { $blocked = $e->getCode() === 422; }
     assertTrue($blocked, 'Council resolution needs the signed minutes uploaded to this case');
     $db->exec("INSERT INTO complaint_attachments (id, complaint_id, original_filename, mime_type, size_bytes, uploader_role, created_at)
-               VALUES ('{$minutes}', 'CMP-202', 'UC-23-2026-minutes.pdf', 'application/pdf', 1000, 'president', '2026-12-05')");
+               VALUES ('{$minutes}', 'CMP-202', 'UC-23-2026-minutes.pdf', 'application/pdf', 1000, 'dc', '2026-12-05')");
     $blocked = false;
-    try { $repo->transition('CMP-202', $committee, 'record_council_resolution', $councilInput); } catch (DomainException $e) { $blocked = $e->getCode() === 403; }
-    assertTrue($blocked, 'Disciplinary Committee cannot record the Council\'s decision on its own recommendation');
+    try { $repo->transition('CMP-202', $president, 'record_council_resolution', $councilInput); } catch (DomainException $e) { $blocked = $e->getCode() === 403; }
+    assertTrue($blocked, 'Office of the President cannot record the Council\'s decision directly');
 
-    $council = $repo->transition('CMP-202', $president, 'record_council_resolution', $councilInput);
+    $council = $repo->transition('CMP-202', $committee, 'record_council_resolution', $councilInput);
     assertSame('council_decided', $council['status'] ?? null, 'Council decision recorded');
     assertSame('1-Year Suspension', $council['council_final_penalty'] ?? null, 'Council\'s final penalty is stored');
     $lastEvent = end($council['timeline']);
@@ -501,17 +514,26 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     assertSame(null, $remanded['council_decision'] ?? null, 'Remand clears the old Council resolution');
     assertSame(2, (int) ($remanded['remand_count'] ?? 0), 'Each send-back is counted');
 
-    // The President's office enters a teacher's appeal on a decided disciplinary case.
-    $db->exec("UPDATE complaints SET status = 'resolved' WHERE id = 'CMP-202'");
+    // Teacher appeals a decided disciplinary case directly in the system (only after final decision is sent to them).
     $expectCode = static function (callable $fn, int $code, string $msg): void {
         $got = null;
         try { $fn(); } catch (DomainException $e) { $got = $e->getCode(); }
         assertSame($code, $got, $msg);
     };
-    $expectCode(fn () => $repo->transition('CMP-202', $president, 'file_appeal', ['grounds' => 'short']), 422, 'A teacher\'s appeal needs their grounds written down');
-    $tAppeal = $repo->transition('CMP-202', $president, 'file_appeal', ['grounds' => 'The teacher says two witnesses were never heard.']);
-    assertSame('president_review', $tAppeal['status'] ?? null, 'Teacher\'s appeal entered by the President\'s office');
-    assertTrue(str_contains((string) end($tAppeal['timeline'])['description'], 'entered by the President\'s office'), 'Audit trail says who entered the appeal');
+    $db->exec("UPDATE complaints SET status = 'council_decided' WHERE id = 'CMP-202'");
+    $expectCode(fn () => $repo->transition('CMP-202', $teacher, 'file_appeal', ['grounds' => 'The teacher wants to appeal before any decision was sent.']), 422, 'Teacher cannot appeal before the final decision has been issued and sent to them');
+
+    $db->exec("UPDATE complaints SET status = 'resolved', final_penalty = '1-Year Suspension', updated_at = '2026-12-09' WHERE id = 'CMP-202'");
+    $teacherDecisions = $repo->listDisciplinaryDecisionsForTeacher($teacher);
+    assertSame(['CMP-202'], array_column($teacherDecisions, 'id'), 'Teacher sees decided disciplinary notice summary on Faculty Dashboard');
+    assertTrue(!array_key_exists('student_name', $teacherDecisions[0] ?? []), 'Disciplinary decision summary never exposes student identity');
+    $expectCode(fn () => $repo->transition('CMP-202', $teacher2, 'file_appeal', ['grounds' => 'Unrelated teacher probing another teacher\'s case.']), 404, 'Another teacher cannot appeal or probe someone else\'s disciplinary case');
+    $expectCode(fn () => $repo->transition('CMP-202', $president, 'file_appeal', ['grounds' => 'The teacher says two witnesses were never heard.']), 403, 'President cannot file an appeal on a teacher\'s behalf');
+    $expectCode(fn () => $repo->transition('CMP-202', $teacher, 'file_appeal', ['grounds' => 'short']), 422, 'A teacher\'s appeal needs their grounds written down');
+    $tAppeal = $repo->transition('CMP-202', $teacher, 'file_appeal', ['grounds' => 'The teacher says two witnesses were never heard.']);
+    assertSame('president_review', $tAppeal['status'] ?? null, 'Teacher appeals decided disciplinary case directly in the system');
+    assertTrue(!array_key_exists('student_name', $tAppeal) && !array_key_exists('message', $tAppeal), 'Appeal response never exposes student identity or statement to the teacher');
+    assertSame(null, $repo->findForUser('CMP-202', $teacher), 'The teacher still cannot open the confidential disciplinary case file');
 
     // ---- Step-aside: a complaint naming the department's own HoD goes to the VPAA ----
     $db->exec('CREATE TABLE student_warnings (id TEXT PRIMARY KEY, student_uuid TEXT, complaint_id TEXT UNIQUE, facts TEXT, proof_attachment_id TEXT, issued_by TEXT,
@@ -1020,7 +1042,7 @@ foreach (['endorse_grade', 'decline_complaint', 'mark_false_complaint', 'promulg
 }
 foreach (['assign_teacher', 'teacher_respond', 'request_revision', 'refer_to_dc', 'schedule_hearing',
           'submit_dc_recommendation', 'record_council_resolution', 'remand_dc', 'escalate_vpaa',
-          'convene_remark_panel', 'return_to_hod', 'file_appeal', 'withdraw'] as $step) {
+          'return_to_hod', 'file_appeal', 'withdraw'] as $step) {
     assertTrue(!$sm::isDecisionAction($step), "{$step} is a step, not a decision, so it sends no email");
 }
 assertTrue(!$sm::isDecisionAction('no_such_action'), 'An unknown action never counts as a decision');
@@ -1182,12 +1204,12 @@ $sample = [
     'council_decision' => 'increased', 'council_final_penalty' => '1-Year Suspension', 'final_penalty' => '1-Year Suspension', 'council_resolution_ref' => 'UC/23/2026',
     'remand_reason_code' => 'not_heard', 'academic_determination' => 'The mark stands.', 'is_gender_related' => true, 'message' => 'Private statement',
 ];
-$events = ['created', 'assign_teacher', 'teacher_respond', 'convene_remark_panel', 'endorse_grade', 'request_revision', 'escalate_vpaa', 'decline_complaint',
+$events = ['created', 'assign_teacher', 'teacher_respond', 'endorse_grade', 'request_revision', 'escalate_vpaa', 'decline_complaint',
     'mark_false_complaint', 'refer_to_dc', 'return_to_hod', 'schedule_hearing', 'submit_dc_recommendation', 'record_council_resolution', 'promulgate_decree',
     'remand_dc', 'vpaa_determination', 'withdraw', 'file_appeal', 'overdue'];
 $rendered = 0;
 foreach (['academic', 'disciplinary'] as $trk) {
-    foreach (['needs_confirmation', 'remark_panel', 'assigned'] as $st) {
+    foreach (['needs_confirmation', 'assigned'] as $st) {
         foreach ($events as $ev) {
             foreach (NotificationMessages::AUDIENCES as $aud) {
                 foreach ([['actor_role' => 'hod', 'teacher_was_sent' => true], ['actor_role' => 'president']] as $ctx) {
@@ -1227,6 +1249,10 @@ $declined = NotificationRenderer::render(NotificationMessages::build('decline_co
 assertTrue(str_contains($declined['email_html'], 'published key') && str_contains($declined['email_html'], 'appeal'), 'A decline gives the student the facts and how to appeal');
 $false = NotificationMessages::build('mark_false_complaint', 'student', $sample);
 assertTrue(str_contains($false['heading'], 'false') && $false['notice']['tone'] === 'warning', 'A false-complaint finding says so plainly');
+$councilPres = NotificationMessages::build('record_council_resolution', 'president', ['track' => 'disciplinary', 'status' => 'council_decided'] + $sample);
+assertTrue($councilPres !== null && str_contains((string) ($councilPres['action']['url'] ?? ''), 'complaint_details.html'), 'Council decision recorded by DC notifies the President');
+assertSame(null, NotificationMessages::build('record_council_resolution', 'dc', ['track' => 'disciplinary', 'status' => 'council_decided'] + $sample), 'DC is not notified of its own Council resolution submission');
+assertSame(null, NotificationMessages::build('submit_dc_recommendation', 'president', ['track' => 'disciplinary', 'status' => 'sanction_recommended'] + $sample), 'President is not notified before DC records the Council decision');
 
 // Who is told: the real dispatcher on an in-memory database.
 if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
@@ -1325,5 +1351,145 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     assertSame(0, (int) $ndb->query("SELECT COUNT(*) AS n FROM notification_outbox WHERE status NOT IN ('simulated', 'sent')")->fetch()['n'], 'Every notice went out');
 }
 putenv('MAIL_DRIVER');
+
+// ---------------------------------------------------------------------------
+// Related-case linking (Primary Case + Linked Companion Cases)
+// ---------------------------------------------------------------------------
+if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
+    $ldb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $ldb->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, role TEXT, department TEXT, is_active TEXT DEFAULT \'true\')');
+    $ldb->exec("INSERT INTO profiles VALUES
+        ('u-s1', 'Abebe Kebede', 'student', 'Information Technology', 'true'),
+        ('u-s2', 'Bontu Tadesse', 'student', 'Information Technology', 'true'),
+        ('u-t1', 'Mr. Eyuel', 'teacher', 'Information Technology', 'true'),
+        ('u-h1', 'Dr. Gemechu', 'hod', 'Information Technology', 'true'),
+        ('u-dc1', 'Dr. Daniel', 'dc', 'Law', 'true'),
+        ('u-p1', 'Prof. Bayisa', 'president', 'Office', 'true')");
+    $ldb->exec('CREATE TABLE complaints (
+        id TEXT PRIMARY KEY, student_uuid TEXT, student_name TEXT, student_id TEXT,
+        department TEXT, course TEXT, category TEXT, track TEXT,
+        is_identity_sealed INTEGER DEFAULT 0, is_gender_related INTEGER DEFAULT 0,
+        severity TEXT, urgency TEXT, title TEXT, message TEXT, status TEXT,
+        admin_remark TEXT, teacher_reply TEXT, teacher_attachment TEXT,
+        decline_reason TEXT, decline_reason_type TEXT, committee_decision TEXT,
+        dc_recommended_penalty TEXT, council_meeting_date TEXT, council_resolution_ref TEXT,
+        council_decision TEXT, council_final_penalty TEXT, council_reason TEXT,
+        council_minutes_attachment_id TEXT, presidential_decree TEXT, final_penalty TEXT,
+        academic_determination TEXT, attachment_name TEXT, submitted_date TEXT,
+        incident_date TEXT, sla_due_at TEXT, appeal_deadline_at TEXT,
+        assigned_teacher TEXT, assigned_teacher_uuid TEXT, handler_role TEXT DEFAULT \'hod\',
+        hearing_date TEXT, remand_reason_code TEXT, remand_reason_text TEXT,
+        remand_count INTEGER DEFAULT 0, parent_case_id TEXT, created_at TEXT DEFAULT CURRENT_TIMESTAMP
+    )');
+    $ldb->exec('CREATE TABLE complaint_timeline (id INTEGER PRIMARY KEY AUTOINCREMENT, complaint_id TEXT, actor_uuid TEXT, actor_role TEXT, title TEXT, description TEXT, prev_hash TEXT, entry_hash TEXT, created_at TEXT)');
+    $ldb->exec('CREATE TABLE complaint_attachments (id TEXT PRIMARY KEY, complaint_id TEXT, original_filename TEXT, mime_type TEXT, size_bytes INTEGER, uploader_role TEXT, created_at TEXT)');
+    $ldb->exec('CREATE TABLE student_warnings (id TEXT PRIMARY KEY, student_uuid TEXT, complaint_id TEXT, facts TEXT, proof_attachment_id TEXT, issued_by TEXT, issued_at TEXT, appeal_deadline_at TEXT, status TEXT, decided_by TEXT, confirmed_at TEXT, expires_at TEXT)');
+    $ldb->exec('CREATE TABLE student_conduct_cases (id TEXT PRIMARY KEY, student_uuid TEXT, status TEXT, created_at TEXT)');
+
+    $lRepo = new ComplaintRepository($ldb);
+    $stu1 = ['id' => 'u-s1', 'role' => 'student', 'name' => 'Abebe Kebede', 'institutional_id' => 'ugr/12345/16', 'department' => 'Information Technology'];
+    $stu2 = ['id' => 'u-s2', 'role' => 'student', 'name' => 'Bontu Tadesse', 'institutional_id' => 'ugr/18102/16', 'department' => 'Information Technology'];
+    $hod1 = ['id' => 'u-h1', 'role' => 'hod', 'name' => 'Dr. Gemechu', 'institutional_id' => null, 'department' => 'Information Technology'];
+    $tch1 = ['id' => 'u-t1', 'role' => 'teacher', 'name' => 'Mr. Eyuel', 'institutional_id' => null, 'department' => 'Information Technology'];
+    $dc1  = ['id' => 'u-dc1', 'role' => 'dc', 'name' => 'Dr. Daniel', 'institutional_id' => null, 'department' => 'Law'];
+    $pre1 = ['id' => 'u-p1', 'role' => 'president', 'name' => 'Prof. Bayisa', 'institutional_id' => null, 'department' => 'Office'];
+
+    $ldb->exec("INSERT INTO complaints (id, student_uuid, student_name, student_id, department, course, category, track, is_identity_sealed, severity, urgency, title, message, status, assigned_teacher, assigned_teacher_uuid, handler_role, submitted_date) VALUES
+        ('AMB-7A22-0001', 'u-s1', 'Abebe Kebede', 'ugr/12345/16', 'Information Technology', 'SAD', 'Assessment & Grading', 'academic', 0, 'normal', 'high', 'Q4 Key Error', 'Answer key for Q4 is wrong across all sections.', 'pending', 'Mr. Eyuel', 'u-t1', 'hod', '2026-12-09'),
+        ('AMB-7A22-0002', 'u-s2', 'Bontu Tadesse', 'ugr/18102/16', 'Information Technology', 'SAD', 'Assessment & Grading', 'academic', 1, 'normal', 'high', 'Q4 Key Wrong', 'Same Q4 answer key error affected my midterm paper.', 'pending', 'Mr. Eyuel', 'u-t1', 'hod', '2026-12-09'),
+        ('AMB-7A22-0003', 'u-s1', 'Abebe Kebede', 'ugr/12345/16', 'Information Technology', 'SAD', 'Assessment & Grading', 'academic', 0, 'normal', 'medium', 'Another Q4 note', 'Same student should not show as a different-student match.', 'pending', 'Mr. Eyuel', 'u-t1', 'hod', '2026-12-09'),
+        ('AMB-7D22-0004', 'u-s1', 'Abebe Kebede', 'ugr/12345/16', 'Information Technology', 'SAD', 'Severe Misconduct / Harassment', 'disciplinary', 1, 'serious', 'critical', 'Misconduct A', 'First student misconduct report.', 'dc_intake', 'Mr. Eyuel', 'u-t1', 'hod', '2026-12-09'),
+        ('AMB-7D22-0005', 'u-s2', 'Bontu Tadesse', 'ugr/18102/16', 'Information Technology', 'IP', 'Severe Misconduct / Harassment', 'disciplinary', 1, 'serious', 'critical', 'Misconduct B', 'Second student report against same teacher.', 'dc_intake', 'Mr. Eyuel', 'u-t1', 'hod', '2026-12-09')");
+
+    $primView = $lRepo->findForUser('AMB-7A22-0001', $hod1);
+    $relIds = array_column($primView['related_cases'] ?? [], 'id');
+    assertSame(['AMB-7A22-0002'], $relIds, 'HoD sees matching unlinked complaint from a different student (same course/teacher)');
+
+    // Disciplinary case hidden from HoD (404); student cannot probe other student's case (404) or link own cases (403).
+    $expect(fn () => $lRepo->linkToPrimaryCase('AMB-7D22-0004', 'AMB-7A22-0001', $hod1), 404, 'HoD cannot see or link disciplinary complaints');
+    $expect(fn () => $lRepo->linkToPrimaryCase('AMB-7A22-0002', 'AMB-7A22-0001', $stu1), 404, 'Student cannot probe or link another student\'s complaint');
+    $expect(fn () => $lRepo->linkToPrimaryCase('AMB-7A22-0003', 'AMB-7A22-0001', $stu1), 403, 'Students cannot link complaints');
+    $expect(fn () => $lRepo->linkToPrimaryCase('AMB-7A22-0002', 'AMB-7A22-0001', $pre1), 403, 'President cannot link complaints directly');
+    $linkedChild = $lRepo->linkToPrimaryCase('AMB-7A22-0002', 'AMB-7A22-0001', $hod1);
+    assertSame('AMB-7A22-0001', $linkedChild['parent_case_id'] ?? null, 'Companion case stores primary parent_case_id');
+
+    $primAfterLink = $lRepo->findForUser('AMB-7A22-0001', $hod1);
+    assertSame(['AMB-7A22-0002'], array_column($primAfterLink['linked_cases'] ?? [], 'id'), 'Primary case lists its linked companion cases for HoD');
+    assertSame([], $primAfterLink['related_cases'] ?? null, 'Already linked case leaves candidate suggestions');
+
+    // Chaining (linking under a case that already has a parent) is blocked.
+    $expect(fn () => $lRepo->linkToPrimaryCase('AMB-7A22-0003', 'AMB-7A22-0002', $hod1), 422, 'Cannot chain a case under a companion case');
+
+    // Privacy: student never sees linked_cases, related_cases, or parent_case_id.
+    $stuView = $lRepo->findForUser('AMB-7A22-0002', $stu2);
+    assertTrue(!array_key_exists('parent_case_id', $stuView) && !array_key_exists('linked_cases', $stuView), 'Student never sees cross-case linking metadata');
+
+    // Propagate assign_teacher and endorse_grade from Primary to Companion.
+    $lRepo->transition('AMB-7A22-0001', $hod1, 'assign_teacher', ['assigned_teacher' => 'Mr. Eyuel', 'blind_review' => true, 'apply_to_linked' => true]);
+    $prop = $lRepo->consumeLastPropagated();
+    assertSame(['AMB-7A22-0002'], array_column($prop, 'id'), 'assign_teacher propagates to linked companion case');
+    $childForTeacher = $lRepo->findForUser('AMB-7A22-0002', $tch1);
+    assertSame('assigned', $childForTeacher['status'] ?? null, 'Linked companion case moved to assigned');
+    assertSame('Verified Enrolled Student (Sealed)', $childForTeacher['student_name'] ?? null, 'Sealed identity remains protected for teacher on linked case');
+    assertTrue(!array_key_exists('parent_case_id', $childForTeacher), 'Teacher never sees parent_case_id');
+
+    $ldb->exec("UPDATE complaints SET status = 'needs_confirmation' WHERE id IN ('AMB-7A22-0001', 'AMB-7A22-0002')");
+    $lRepo->transition('AMB-7A22-0001', $hod1, 'endorse_grade', ['remark' => 'Key corrected for Q4.', 'apply_to_linked' => true]);
+    $childResolved = $lRepo->findById('AMB-7A22-0002');
+    assertSame('resolved', $childResolved['status'] ?? null, 'endorse_grade with apply_to_linked resolves linked companion case');
+
+    // False complaint NEVER propagates even if apply_to_linked is passed.
+    $ldb->exec("INSERT INTO complaints (id, student_uuid, student_name, student_id, department, course, category, track, is_identity_sealed, severity, urgency, title, message, status, assigned_teacher, assigned_teacher_uuid, handler_role, parent_case_id, submitted_date) VALUES
+        ('AMB-7F22-0006', 'u-s1', 'Abebe Kebede', 'ugr/12345/16', 'Information Technology', 'SAD', 'Assessment & Grading', 'academic', 0, 'normal', 'medium', 'False P', 'Claimed paper lost.', 'needs_confirmation', 'Mr. Eyuel', 'u-t1', 'hod', NULL, '2026-12-09'),
+        ('AMB-7F22-0007', 'u-s2', 'Bontu Tadesse', 'ugr/18102/16', 'Information Technology', 'SAD', 'Assessment & Grading', 'academic', 0, 'normal', 'medium', 'False C', 'Companion claim.', 'needs_confirmation', 'Mr. Eyuel', 'u-t1', 'hod', 'AMB-7F22-0006', '2026-12-09')");
+    $ldb->exec("INSERT INTO complaint_attachments VALUES ('att-proof-1', 'AMB-7F22-0006', 'original-paper.pdf', 'application/pdf', 1200, 'teacher', '2026-12-09')");
+    $lRepo->transition('AMB-7F22-0006', $hod1, 'mark_false_complaint', [
+        'facts' => 'Original exam script attached shows score was properly totalled.',
+        'proof_attachment_id' => 'att-proof-1',
+        'apply_to_linked' => true,
+    ]);
+    assertSame('needs_confirmation', ($lRepo->findById('AMB-7F22-0007'))['status'] ?? null, 'False-complaint warning never batch-propagates to linked cases');
+
+    // Disciplinary linking (across different courses for the same teacher) + full DC -> Council -> President propagation.
+    $dcPrim = $lRepo->findForUser('AMB-7D22-0004', $dc1);
+    assertSame(['AMB-7D22-0005'], array_column($dcPrim['related_cases'] ?? [], 'id'), 'DC sees matching disciplinary complaint against same teacher even in a different course');
+    $lRepo->linkToPrimaryCase('AMB-7D22-0005', 'AMB-7D22-0004', $dc1);
+    $lRepo->transition('AMB-7D22-0004', $dc1, 'schedule_hearing', ['hearing_date' => '2099-01-15', 'apply_to_linked' => true]);
+    $lRepo->transition('AMB-7D22-0004', $dc1, 'submit_dc_recommendation', ['action_recommended' => '1-Year Suspension', 'decision_text' => 'Substantiated', 'apply_to_linked' => true]);
+    $minutesId2 = '4a2b6c1e-8d4a-4f7b-9c2e-1a5d7e9b0c22';
+    $ldb->exec("INSERT INTO complaint_attachments VALUES ('{$minutesId2}', 'AMB-7D22-0004', 'UC-99-minutes.pdf', 'application/pdf', 1000, 'dc', '2026-12-09')");
+    $lRepo->transition('AMB-7D22-0004', $dc1, 'record_council_resolution', [
+        'council_meeting_date' => gmdate('Y-m-d'),
+        'council_resolution_ref' => 'UC/99/2026',
+        'council_decision' => 'kept',
+        'council_minutes_attachment_id' => $minutesId2,
+        'apply_to_linked' => true,
+    ]);
+    $lRepo->transition('AMB-7D22-0004', $pre1, 'promulgate_decree', ['decree_text' => 'Endorsed', 'apply_to_linked' => true]);
+    $discChild = $lRepo->findById('AMB-7D22-0005');
+    assertSame('resolved', $discChild['status'] ?? null, 'Disciplinary decree propagates to linked companion case');
+    assertSame('1-Year Suspension', $discChild['final_penalty'] ?? null, 'Linked disciplinary companion case receives Council penalty');
+
+    // Unlinking works cleanly.
+    $lRepo->unlinkFromPrimaryCase('AMB-7D22-0005', $dc1);
+    assertSame(null, ($lRepo->findById('AMB-7D22-0005'))['parent_case_id'] ?? null, 'Unlinking clears parent_case_id');
+
+    // Sealed academic identity-required decline: allowed on sealed academic, blocked on unsealed or disciplinary.
+    $ldb->exec("INSERT INTO complaints (id, student_uuid, student_name, student_id, department, course, category, track, is_identity_sealed, severity, urgency, title, message, status, assigned_teacher, assigned_teacher_uuid, handler_role, submitted_date) VALUES
+        ('AMB-7S22-0008', 'u-s2', 'Bontu Tadesse', 'ugr/18102/16', 'Information Technology', 'SAD', 'Assessment & Grading', 'academic', 1, 'normal', 'medium', 'My midterm addition error', 'My individual midterm paper marks add up to 23 instead of 18.', 'pending', 'Mr. Eyuel', 'u-t1', 'hod', '2026-12-09'),
+        ('AMB-7N22-0009', 'u-s1', 'Abebe Kebede', 'ugr/12345/16', 'Information Technology', 'SAD', 'Assessment & Grading', 'academic', 0, 'normal', 'medium', 'Open midterm addition error', 'My individual midterm paper marks add up to 23 instead of 18.', 'pending', 'Mr. Eyuel', 'u-t1', 'hod', '2026-12-09')");
+    $expect(fn () => $lRepo->transition('AMB-7N22-0009', $hod1, 'decline_complaint', [
+        'decline_reason_type' => 'identity_required',
+        'facts' => 'This complaint is not sealed so identity is already visible.',
+    ]), 422, 'identity_required decline rejected for unsealed academic complaint');
+    $idReq = $lRepo->transition('AMB-7S22-0008', $hod1, 'decline_complaint', [
+        'decline_reason_type' => 'identity_required',
+        'facts' => 'Individual score verification requires identifying the student record; please re-submit unsealed.',
+    ]);
+    assertSame('declined', $idReq['status'] ?? null, 'Sealed academic complaint declined as identity_required');
+    assertSame('identity_required', $idReq['decline_reason_type'] ?? null, 'Decline reason type stored as identity_required');
+    $idMsg = NotificationMessages::build('decline_complaint', 'student', $idReq, ['actor_role' => 'hod']);
+    assertTrue(str_contains((string) ($idMsg['heading'] ?? ''), 'identity') && str_contains((string) ($idMsg['lead'] ?? ''), 'without sealing'), 'Student notification explains they can re-submit without sealing');
+}
 
 echo "ALL_PHP_TESTS_PASSED\n";

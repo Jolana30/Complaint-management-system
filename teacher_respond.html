@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -73,7 +73,7 @@
         </div>
 
         <div id="adminRemarkCallout" style="display: none;" class="alert-box alert-info">
-          <span>🛡️</span>
+          <span style="display:inline-flex;align-items:center;color:var(--primary);flex-shrink:0;" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg></span>
           <div>
             <strong>Head of Department's note:</strong> <span id="valAdminRemark"></span>
           </div>
@@ -100,7 +100,6 @@
             <select id="actionType" name="actionType" required>
               <option value="needs_confirmation" selected>Propose Score Amendment (Submit to HoD for Registrar Endorsement)</option>
               <option value="needs_confirmation">Maintain Original Assessment (Rubric &amp; Answer Key Verified Correct)</option>
-              <option value="remark_panel">Request Neutral 3-Member Remark Panel (Impasse / Ambiguous Grading Rubric)</option>
               <option value="in_progress">Keep In Progress (Under Continued Paperwork Audit)</option>
             </select>
             <span class="form-hint">Note: Course instructors propose mark changes; official grade updates are signed by the Department Head to the Registrar.</span>
@@ -138,7 +137,7 @@
       document.getElementById('statusBadge').innerHTML = `<span class="status-badge status-${complaint.status}">${window.AmboCMS.getStatusLabel(complaint.status, 'teacher')}</span>`;
       const isSealed = complaint.isIdentitySealed || complaint.isAnonymous || complaint.severity === 'serious';
       document.getElementById('valStudent').innerHTML = isSealed
-        ? '<span class="badge-sealed">🔒 Sealed Identity</span> Verified Enrolled Student'
+        ? '<span class="badge-sealed">Sealed Identity</span> Verified Enrolled Student'
         : complaint.studentName;
       document.getElementById('valCourse').textContent = complaint.course;
       document.getElementById('valCategory').textContent = complaint.category;
@@ -167,8 +166,6 @@
         let timelineTitle = 'Teacher Progress Update';
         if (action === 'needs_confirmation') {
           timelineTitle = 'Proposed Resolution Submitted to HoD';
-        } else if (action === 'remark_panel') {
-          timelineTitle = 'Neutral Remark Panel Requested';
         }
 
         window.AmboCMS.updateComplaintStatus(complaint.id, {

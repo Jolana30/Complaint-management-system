@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -13,7 +13,7 @@
   <title>File a Complaint - Ambo University CMS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&family=Noto+Sans+Ethiopic:wght@400;600&family=Noto+Serif:wght@600&family=Noto+Serif+Ethiopic:wght@600&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/nav.css">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -44,14 +44,33 @@
   </nav>
 
   <main class="main-content">
-    <div class="container container-narrow form-column">
-      <div class="page-header" id="pageHeader">
+    <div class="container container-narrow">
+      <section class="submit-header-banner" id="pageHeader">
+        <div class="submit-kicker">
+          <span class="kicker-dot"></span>
+          <span>Student Portal</span>
+        </div>
         <h1 id="pageTitle">File a Complaint</h1>
-        <p id="pageDesc">Report marking errors, missing assessment scores, attendance discrepancies, or misconduct by a teacher. Every step is recorded in the case history.</p>
-      </div>
+        <p id="pageDesc">Marking errors, missing assessment marks, attendance problems, or misconduct by a teacher. Every step is recorded in the case history.</p>
 
-      <div class="card">
-        <form id="complaintForm" novalidate>
+        <div class="submit-stepper-row" aria-label="Submission stages">
+          <div class="step-chip active" id="stepChip1">
+            <span class="step-chip-num">1</span>
+            <span>Complaint Details</span>
+          </div>
+          <div class="step-chip" id="stepChip2">
+            <span class="step-chip-num">2</span>
+            <span>Documentary Evidence</span>
+          </div>
+          <div class="step-chip" id="stepChip3">
+            <span class="step-chip-num">3</span>
+            <span>Review &amp; Submit</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="card card-elevated">
+        <form id="complaintForm" class="submit-form" novalidate>
           <div class="error-summary" id="formErrorSummary" role="alert" tabindex="-1"></div>
 
           <div class="form-grid-2">
@@ -67,56 +86,80 @@
 
           <fieldset class="form-fieldset">
             <legend>Complaint Track <span class="required" aria-hidden="true">*</span></legend>
-            <div class="track-grid">
-              <label class="track-option" id="trackAcademicLabel" for="trackAcademic">
-                <input type="radio" name="complaintTrack" id="trackAcademic" value="academic" checked>
-                <span class="track-option-body">
-                  <span class="track-option-title">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                      <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-                    </svg>
-                    <span>Academic &amp; Assessment Track</span>
+            <div class="track-switch">
+              <label class="track-segment" id="trackAcademicLabel" for="trackAcademic">
+                <span class="track-card-top">
+                  <span class="track-card-heading">
+                    <span class="track-icon-badge" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+                      </svg>
+                    </span>
+                    <span class="track-segment-title">Academic &amp; Assessment</span>
                   </span>
-                  <span class="track-option-desc">Grades, exam marks, lab submissions, or attendance disputes. Reviewed by the Department Head and course teacher.</span>
+                  <input type="radio" name="complaintTrack" id="trackAcademic" value="academic" checked>
                 </span>
+                <span class="track-segment-sub">Grades, labs, or attendance (Department Head)</span>
               </label>
 
-              <label class="track-option track-option--misconduct" id="trackMisconductLabel" for="trackMisconduct">
-                <input type="radio" name="complaintTrack" id="trackMisconduct" value="disciplinary">
-                <span class="track-option-body">
-                  <span class="track-option-title">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                      <line x1="12" y1="8" x2="12" y2="12"></line>
-                      <line x1="12" y1="16" x2="12.01" y2="16"></line>
-                    </svg>
-                    <span>Ethics &amp; Misconduct Track</span>
+              <label class="track-segment track-segment--misconduct" id="trackMisconductLabel" for="trackMisconduct">
+                <span class="track-card-top">
+                  <span class="track-card-heading">
+                    <span class="track-icon-badge" aria-hidden="true">
+                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                      </svg>
+                    </span>
+                    <span class="track-segment-title">Ethics &amp; Misconduct</span>
                   </span>
-                  <span class="track-option-desc">Harassment, gender-based abuse, intimidation, extortion, or retaliatory grading. Goes straight to the Disciplinary Committee; the teacher is not notified.</span>
+                  <input type="radio" name="complaintTrack" id="trackMisconduct" value="disciplinary">
                 </span>
+                <span class="track-segment-sub">Harassment or threats (Disciplinary Committee)</span>
               </label>
             </div>
+
+            <details class="track-guide">
+              <summary class="track-guide-toggle">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="12" y1="16" x2="12" y2="12"></line>
+                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                </svg>
+                <span>Not sure which track applies? Learn more</span>
+                <svg class="track-guide-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </summary>
+              <div class="track-guide-panel">
+                <div class="track-guide-col">
+                  <h4>Academic &amp; Assessment</h4>
+                  <p>Choose this for exam or continuous assessment mark errors, missing grades, attendance calculation disputes, lab resources, or teaching delivery. Reviewed by your Department Head and Teacher (or the VPAA if your complaint names the Department Head).</p>
+                </div>
+                <div class="track-guide-col track-guide-col--misconduct">
+                  <h4>Ethics &amp; Misconduct</h4>
+                  <p>Choose this for harassment, intimidation, extortion, retaliatory grading threats, or gender-based misconduct. Sent straight to the Disciplinary Committee (with Gender Directorate oversight for gender-based cases); the teacher is not notified and evidence is required.</p>
+                </div>
+              </div>
+            </details>
+
+            <p id="seriousBypassNotice" class="track-inline-note" hidden>Sent straight to the Disciplinary Committee. The teacher is not notified, supporting evidence is required, and it cannot be withdrawn.</p>
           </fieldset>
 
-          <div class="sealed-plate" id="sealedPlate">
-            <div class="sealed-plate-header">
-              <label for="anonymousToggle" class="sealed-toggle-label">
-                <input type="checkbox" id="anonymousToggle" name="isIdentitySealed">
+          <label class="sealed-box" id="sealedPlate" for="anonymousToggle">
+            <span class="sealed-box-main">
+              <input type="checkbox" id="anonymousToggle" name="isIdentitySealed">
+              <span class="sealed-box-text">
                 <span>Seal my identity</span>
-              </label>
-              <span class="badge-sealed">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-                </svg>
-                <span>Sealed identity</span>
+                <span class="sealed-box-sub">Hide your name and ID from the teacher (if an individual mark needs your ID, the HoD may ask you to re-submit unsealed)</span>
               </span>
-            </div>
-            <div class="sealed-plate-note" id="anonymousNotice">
-              <strong>Sealed identity:</strong> you remain signed in, and the teacher concerned will not see your name or student ID. For academic complaints, the Department Head redacts your script for blind remarking. For disciplinary complaints, only the Disciplinary Committee and the President see your identity; for gender-related cases the Gender Directorate has read-only access.
-            </div>
-          </div>
+            </span>
+            <span class="badge-sealed">Identity Protected</span>
+          </label>
+
+          <hr class="form-section-divider">
 
           <div class="form-grid-2">
             <div class="form-group">
@@ -150,9 +193,13 @@
 
             <div class="form-group">
               <label for="teacherName">Teacher Concerned <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="teacherName" name="teacherName" list="teacherOptions" autocomplete="off" maxlength="120" required placeholder="Select from list or type teacher's name" aria-describedby="teacherHint">
-              <datalist id="teacherOptions"></datalist>
-              <span class="form-hint" id="teacherHint">Some courses have more than one teacher. Name the teacher this complaint concerns.</span>
+              <select id="teacherName" name="teacherName" required>
+                <option value="" disabled selected>Select teacher</option>
+              </select>
+              <div id="teacherOtherWrap" style="margin-top: 8px;" hidden>
+                <label for="teacherOtherInput" class="sr-only">Enter teacher's full name</label>
+                <input type="text" id="teacherOtherInput" maxlength="120" autocomplete="off" placeholder="Enter teacher's full name">
+              </div>
               <span class="field-error" id="teacherError"></span>
             </div>
 
@@ -174,57 +221,45 @@
               <label for="urgency">Urgency Level <span class="required" aria-hidden="true">*</span></label>
               <select id="urgency" name="urgency" required>
                 <option value="low">Low (General inquiry)</option>
-                <option value="medium" selected>Medium (Standard complaint)</option>
-                <option value="high">High (Impacting semester grading)</option>
+                <option value="medium" selected>Medium (Standard)</option>
+                <option value="high">High (Affects grading)</option>
                 <option value="critical">Critical (Immediate deadline)</option>
               </select>
             </div>
           </div>
 
-          <div id="seriousBypassNotice" class="dossier-directive-banner misconduct" hidden>
-            <div class="directive-icon">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              </svg>
-            </div>
-            <div class="directive-content">
-              <h4>Disciplinary Track</h4>
-              <p>This complaint goes <strong>straight to the Disciplinary Committee</strong>, not to the Department Head, and the teacher is not notified. Supporting evidence is required. A disciplinary complaint <strong>cannot be withdrawn</strong> once filed.</p>
-            </div>
-          </div>
-
           <fieldset class="form-fieldset">
             <legend>Complaint Category <span class="required" aria-hidden="true">*</span></legend>
-            <div class="category-grid">
-              <label class="choice-option">
+            <div class="category-list">
+              <label class="category-item">
                 <input type="radio" name="category" value="Assessment & Grading" checked>
                 <span>Assessment &amp; Grading</span>
               </label>
-              <label class="choice-option">
+              <label class="category-item">
                 <input type="radio" name="category" value="Attendance Policy">
                 <span>Attendance Policy</span>
               </label>
-              <label class="choice-option">
+              <label class="category-item">
                 <input type="radio" name="category" value="Communication">
                 <span>Communication &amp; Announcements</span>
               </label>
-              <label class="choice-option">
+              <label class="category-item">
                 <input type="radio" name="category" value="Teaching Quality">
                 <span>Teaching Quality &amp; Content</span>
               </label>
-              <label class="choice-option">
+              <label class="category-item">
                 <input type="radio" name="category" value="Lab Resources">
                 <span>Lab &amp; Practical Resources</span>
               </label>
-              <label class="choice-option">
+              <label class="category-item">
                 <input type="radio" name="category" value="Severe Misconduct / Harassment">
                 <span>Severe Misconduct / Ethics</span>
               </label>
-              <label class="choice-option">
+              <label class="category-item">
                 <input type="radio" name="category" value="Sexual Harassment / Gender-Based">
                 <span>Sexual Harassment / Gender-Based</span>
               </label>
-              <label class="choice-option">
+              <label class="category-item">
                 <input type="radio" name="category" value="Other">
                 <span>Other Academic Issue</span>
               </label>
@@ -236,23 +271,27 @@
               <label for="complaintMessage">Detailed Complaint Description <span class="required" aria-hidden="true">*</span></label>
               <span id="charCountLabel" class="char-counter" aria-live="polite">0 / 50 min characters</span>
             </div>
-            <textarea id="complaintMessage" name="message" rows="6" minlength="50" placeholder="Describe what happened, including relevant dates, assessment or question numbers, and any prior steps taken (minimum 50 characters)." required></textarea>
+            <textarea id="complaintMessage" name="message" rows="5" minlength="50" placeholder="Describe what happened, including dates and assessment details (minimum 50 characters)." required></textarea>
             <span class="field-error" id="messageError"></span>
           </div>
 
+          <hr class="form-section-divider">
+
           <div class="form-group">
             <label for="attachment" id="attachmentLabel">Supporting Document / Evidence (Optional)</label>
-            <div class="file-upload-zone" id="fileUploadZone">
-              <input type="file" id="attachment" name="attachment" class="file-upload-input" accept=".pdf,.png,.jpg,.jpeg,.docx,.mp3,.m4a" aria-describedby="attachmentHint attachmentError">
-              <span class="file-upload-icon" aria-hidden="true">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                  <polyline points="17 8 12 3 7 8"></polyline>
-                  <line x1="12" y1="3" x2="12" y2="15"></line>
-                </svg>
+            <div class="file-upload-bar" id="fileUploadZone">
+              <input type="file" id="attachment" name="attachment" class="file-upload-input" accept=".pdf,.png,.jpg,.jpeg,.docx,.mp3,.m4a" aria-describedby="attachmentError">
+              <span class="file-upload-left">
+                <span class="file-upload-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                </span>
+                <span class="file-upload-prompt">Choose file or drop here</span>
               </span>
-              <span class="file-upload-prompt">Choose a file or drag and drop</span>
-              <span class="file-upload-meta">PDF, JPG, PNG, DOCX, MP3, or M4A (max 5 MB)</span>
+              <span class="file-upload-meta">PDF, JPG, PNG, DOCX, MP3, M4A (max 5 MB)</span>
             </div>
             <div class="file-selected-bar" id="fileSelectedBar" hidden>
               <div class="file-selected-info">
@@ -265,32 +304,15 @@
               </div>
               <button type="button" class="file-remove-btn" id="fileRemoveBtn">Remove</button>
             </div>
-            <span class="form-hint" id="attachmentHint" hidden></span>
             <span class="field-error" id="attachmentError"></span>
           </div>
 
-          <div class="defamation-warning-box">
-            <div class="defamation-header">
-              <div class="defamation-icon">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path>
-                  <line x1="12" y1="9" x2="12" y2="13"></line>
-                  <line x1="12" y1="17" x2="12.01" y2="17"></line>
-                </svg>
-              </div>
-              <div>
-                <h4>Before You Submit</h4>
-                <p>Your complaint is linked to your student account and recorded in its case history. Only the people handling it can read it.</p>
-              </div>
-            </div>
-
-            <div class="defamation-checkbox-wrap">
-              <label class="defamation-check-label" for="defamationAckCheck">
-                <input type="checkbox" id="defamationAckCheck" name="defamationAck" required>
-                <span><strong>Declaration:</strong> I confirm this complaint is true and made in good faith. A complaint I know to be false can lead to a penalty according to Ambo University's rules and the Ethiopian Higher Education Proclamation. A complaint that is honestly made but not upheld carries no penalty.</span>
-              </label>
-              <span class="field-error" id="declarationError"></span>
-            </div>
+          <div class="declaration-box">
+            <label class="declaration-check-label" for="defamationAckCheck">
+              <input type="checkbox" id="defamationAckCheck" name="defamationAck" required>
+              <span><strong>Declaration:</strong> I confirm this complaint is true and made in good faith. A complaint knowingly made falsely can carry a penalty under Ambo University rules and the Ethiopian Higher Education Proclamation; an honest complaint that is not upheld carries no penalty.</span>
+            </label>
+            <span class="field-error" id="declarationError"></span>
           </div>
 
           <div class="form-actions-split">
@@ -400,8 +422,9 @@
       const idInput = document.getElementById('studentId');
       const deptInput = document.getElementById('department');
       const courseSelect = document.getElementById('courseName');
-      const teacherInput = document.getElementById('teacherName');
-      const teacherList = document.getElementById('teacherOptions');
+      const teacherSelect = document.getElementById('teacherName');
+      const teacherOtherWrap = document.getElementById('teacherOtherWrap');
+      const teacherOtherInput = document.getElementById('teacherOtherInput');
       const incidentDateInput = document.getElementById('incidentDate');
       const titleInput = document.getElementById('complaintTitle');
       const urgencySelect = document.getElementById('urgency');
@@ -416,7 +439,6 @@
 
       const attachmentInput = document.getElementById('attachment');
       const attachmentLabel = document.getElementById('attachmentLabel');
-      const attachmentHint = document.getElementById('attachmentHint');
       const fileUploadZone = document.getElementById('fileUploadZone');
       const fileSelectedBar = document.getElementById('fileSelectedBar');
       const fileSelectedName = document.getElementById('fileSelectedName');
@@ -427,6 +449,14 @@
       const submitBtn = document.getElementById('submitComplaintBtn');
       const submitBtnText = document.getElementById('submitBtnText');
       const successCard = document.getElementById('submissionSuccessCard');
+      const stepChip2 = document.getElementById('stepChip2');
+      const stepChip3 = document.getElementById('stepChip3');
+
+      function updateHeaderStepper() {
+        const hasFile = !!(attachmentInput && attachmentInput.files && attachmentInput.files[0]) || !!(existingAttachmentName && !clearedExistingAttachment);
+        if (stepChip2) stepChip2.classList.toggle('active', hasFile || isDisciplinarySelected());
+        if (stepChip3) stepChip3.classList.toggle('active', !!(defamationCheck && defamationCheck.checked));
+      }
 
       let existingAttachmentName = null;
       let clearedExistingAttachment = false;
@@ -496,7 +526,7 @@
         if (!file) return null;
         const ext = (file.name.split('.').pop() || '').toLowerCase();
         if (!ALLOWED_EXTENSIONS.includes(ext)) {
-          return `Unsupported file type (.${ext || 'unknown'}). Allowed formats: PDF, JPG, PNG, DOCX, MP3, M4A.`;
+          return `Unsupported file type (.${ext || 'unknown'}). Allowed: PDF, JPG, PNG, DOCX, MP3, M4A.`;
         }
         if (file.size > MAX_FILE_BYTES) {
           return `File is too large (${formatBytes(file.size)}). Maximum allowed size is 5 MB.`;
@@ -511,6 +541,7 @@
           fileSelectedSize.textContent = formatBytes(file.size);
           fileSelectedBar.hidden = false;
           fileUploadZone.hidden = true;
+          if (typeof updateHeaderStepper === 'function') updateHeaderStepper();
           return;
         }
         if (existingAttachmentName && !clearedExistingAttachment) {
@@ -518,12 +549,14 @@
           fileSelectedSize.textContent = 'Previously attached';
           fileSelectedBar.hidden = false;
           fileUploadZone.hidden = true;
+          if (typeof updateHeaderStepper === 'function') updateHeaderStepper();
           return;
         }
         fileSelectedName.textContent = '';
         fileSelectedSize.textContent = '';
         fileSelectedBar.hidden = true;
         fileUploadZone.hidden = false;
+        if (typeof updateHeaderStepper === 'function') updateHeaderStepper();
       }
 
       function updateTrackRequirements() {
@@ -534,19 +567,12 @@
           if (isDisciplinary) {
             attachmentLabel.innerHTML = 'Supporting Document / Evidence <span class="required" aria-hidden="true">*</span>';
             attachmentInput.required = !existingAttachmentName || clearedExistingAttachment;
-            if (attachmentHint) {
-              attachmentHint.textContent = 'Required for Disciplinary Track: attach supporting evidence such as an exam script, screenshot, document, or recording.';
-              attachmentHint.hidden = false;
-            }
           } else {
             attachmentLabel.textContent = 'Supporting Document / Evidence (Optional)';
             attachmentInput.required = false;
-            if (attachmentHint) {
-              attachmentHint.textContent = '';
-              attachmentHint.hidden = true;
-            }
           }
         }
+        if (typeof updateHeaderStepper === 'function') updateHeaderStepper();
       }
 
       function syncTrackFromRadio() {
@@ -567,7 +593,7 @@
         [
           ['departmentError', deptInput],
           ['courseError', courseSelect],
-          ['teacherError', teacherInput],
+          ['teacherError', teacherSelect],
           ['dateError', incidentDateInput],
           ['titleError', titleInput],
           ['messageError', messageTextarea],
@@ -578,6 +604,7 @@
           if (errEl) errEl.textContent = '';
           if (inputEl) inputEl.removeAttribute('aria-invalid');
         });
+        if (teacherOtherInput) teacherOtherInput.removeAttribute('aria-invalid');
         if (fileUploadZone) fileUploadZone.classList.remove('is-invalid');
       }
 
@@ -590,9 +617,16 @@
         }
       }
 
+      function syncTeacherOtherField() {
+        if (!teacherSelect || !teacherOtherWrap) return;
+        const isOther = teacherSelect.value === '__other__';
+        teacherOtherWrap.hidden = !isOther;
+        if (teacherOtherInput) teacherOtherInput.required = isOther;
+      }
+
       let teacherFetchSeq = 0;
-      async function refreshTeacherOptions() {
-        if (!teacherList || !courseSelect) return;
+      async function refreshTeacherOptions(preferredTeacher = '') {
+        if (!teacherSelect || !courseSelect) return;
         const seq = ++teacherFetchSeq;
         const department = deptInput ? deptInput.value : '';
         const course = courseSelect.value;
@@ -613,25 +647,41 @@
           .filter(a => a.active && ['teacher', 'hod'].includes(a.role) && (!department || a.department === department))
           .map(a => a.fullName);
         const fallbackNames = deptAccounts.length ? deptAccounts : window.AmboCMS.ALL_TEACHERS;
-        const names = forCourse.length ? forCourse : fallbackNames;
+        const names = [...new Set((forCourse.length ? forCourse : fallbackNames).filter(Boolean))];
 
-        teacherList.innerHTML = '';
+        const prevValue = preferredTeacher || (teacherSelect.dataset.userPicked === 'true' ? teacherSelect.value : '');
+        teacherSelect.innerHTML = '';
+        const placeholderOpt = document.createElement('option');
+        placeholderOpt.value = '';
+        placeholderOpt.disabled = true;
+        placeholderOpt.selected = true;
+        placeholderOpt.textContent = 'Select teacher';
+        teacherSelect.appendChild(placeholderOpt);
+
         names.forEach(name => {
           const opt = document.createElement('option');
           opt.value = name;
-          teacherList.appendChild(opt);
+          opt.textContent = name;
+          teacherSelect.appendChild(opt);
         });
 
-        if (teacherInput && !editId) {
-          const wasAuto = teacherInput.dataset.autofilled === 'true';
-          if (forCourse.length === 1 && (!teacherInput.value || wasAuto)) {
-            teacherInput.value = forCourse[0];
-            teacherInput.dataset.autofilled = 'true';
-          } else if (wasAuto && !forCourse.includes(teacherInput.value)) {
-            teacherInput.value = '';
-            delete teacherInput.dataset.autofilled;
-          }
+        const otherOpt = document.createElement('option');
+        otherOpt.value = '__other__';
+        otherOpt.textContent = 'Other (teacher not listed)';
+        teacherSelect.appendChild(otherOpt);
+
+        if (prevValue && prevValue !== '__other__') {
+          ensureSelectOption(teacherSelect, prevValue);
+          teacherSelect.value = prevValue;
+        } else if (prevValue === '__other__') {
+          teacherSelect.value = '__other__';
+        } else if (forCourse.length === 1 && !editId) {
+          teacherSelect.value = forCourse[0];
+          teacherSelect.dataset.autofilled = 'true';
+        } else {
+          teacherSelect.value = '';
         }
+        syncTeacherOtherField();
       }
 
       populateStudentIdentity();
@@ -645,19 +695,28 @@
         syncSealedPlate();
       }
 
+      if (defamationCheck) {
+        defamationCheck.addEventListener('change', updateHeaderStepper);
+      }
+
       if (messageTextarea) {
         messageTextarea.addEventListener('input', updateCharCount);
         updateCharCount();
       }
 
-      if (teacherInput) {
-        teacherInput.addEventListener('input', () => {
-          delete teacherInput.dataset.autofilled;
+      if (teacherSelect) {
+        teacherSelect.addEventListener('change', () => {
+          delete teacherSelect.dataset.autofilled;
+          teacherSelect.dataset.userPicked = teacherSelect.value ? 'true' : '';
+          syncTeacherOtherField();
+          if (teacherSelect.value === '__other__' && teacherOtherInput) {
+            teacherOtherInput.focus();
+          }
         });
       }
 
-      if (courseSelect) courseSelect.addEventListener('change', refreshTeacherOptions);
-      if (deptInput) deptInput.addEventListener('change', refreshTeacherOptions);
+      if (courseSelect) courseSelect.addEventListener('change', () => refreshTeacherOptions());
+      if (deptInput) deptInput.addEventListener('change', () => refreshTeacherOptions());
       refreshTeacherOptions();
 
       if (attachmentInput) {
@@ -738,8 +797,7 @@
           ensureSelectOption(courseSelect, editingComplaint.course);
           courseSelect.value = editingComplaint.course;
         }
-        refreshTeacherOptions();
-        if (teacherInput) teacherInput.value = editingComplaint.assignedTeacher || '';
+        refreshTeacherOptions(editingComplaint.assignedTeacher || '');
         if (titleInput) titleInput.value = editingComplaint.title || '';
         if (urgencySelect) urgencySelect.value = editingComplaint.urgency || 'medium';
         if (anonToggle) {
@@ -764,7 +822,6 @@
         existingAttachmentName = editingComplaint.attachmentName || null;
         renderFileSelection();
 
-        // Track is fixed once filed.
         if (trackAcadRadio) trackAcadRadio.disabled = true;
         if (trackMiscRadio) trackMiscRadio.disabled = true;
         updateTrackRequirements();
@@ -800,7 +857,11 @@
         const studentId = idInput.value.trim();
         const department = deptInput.value;
         const course = courseSelect.value;
-        const teacherName = teacherInput ? teacherInput.value.trim() : '';
+        const teacherName = teacherSelect
+          ? (teacherSelect.value === '__other__'
+              ? (teacherOtherInput ? teacherOtherInput.value.trim() : '')
+              : teacherSelect.value.trim())
+          : '';
         const incidentDate = incidentDateInput ? incidentDateInput.value : today;
         const title = titleInput.value.trim();
         const urgency = urgencySelect.value;
@@ -825,9 +886,10 @@
           firstInvalid = firstInvalid || courseSelect;
         }
         if (!teacherName) {
-          setFieldError('teacherError', teacherInput, 'Name the teacher this complaint concerns.');
+          const focusEl = (teacherSelect && teacherSelect.value === '__other__' && teacherOtherInput) ? teacherOtherInput : teacherSelect;
+          setFieldError('teacherError', focusEl, 'Select or enter the teacher this complaint concerns.');
           errors.push('teacher name');
-          firstInvalid = firstInvalid || teacherInput;
+          firstInvalid = firstInvalid || focusEl;
         }
         if (!incidentDate || incidentDate > today) {
           setFieldError('dateError', incidentDateInput, 'Enter a valid date on or before today.');
@@ -855,7 +917,7 @@
           !selectedFile &&
           (!existingAttachmentName || clearedExistingAttachment)
         ) {
-          setFieldError('attachmentError', attachmentInput, 'Supporting evidence is required for the Ethics & Misconduct Track.');
+          setFieldError('attachmentError', attachmentInput, 'Supporting evidence is required for the Ethics & Misconduct track.');
           errors.push('supporting evidence');
           firstInvalid = firstInvalid || attachmentInput;
         }
@@ -1017,10 +1079,15 @@
           syncTrackFromRadio();
           updateCharCount();
           renderFileSelection();
+          if (teacherSelect) {
+            delete teacherSelect.dataset.userPicked;
+            delete teacherSelect.dataset.autofilled;
+          }
+          if (teacherOtherInput) teacherOtherInput.value = '';
           refreshTeacherOptions();
 
           pageTitleEl.textContent = 'File a Complaint';
-          pageDescEl.textContent = 'Report marking errors, missing assessment scores, attendance discrepancies, or misconduct by a teacher. Every step is recorded in the case history.';
+          pageDescEl.textContent = 'Submit an academic dispute or report misconduct. Every action is recorded in the case history.';
           successCard.hidden = true;
           form.hidden = false;
           window.scrollTo({ top: 0, behavior: 'smooth' });

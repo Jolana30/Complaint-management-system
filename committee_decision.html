@@ -130,6 +130,13 @@
             </label>
           </div>
 
+          <div class="form-group" id="applyDcLinkedWrap" hidden>
+            <label class="checkbox-label" style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+              <input type="checkbox" id="checkApplyDcLinked" checked>
+              <span id="applyDcLinkedLabel">Also apply this recommendation to linked companion cases</span>
+            </label>
+          </div>
+
           <div class="form-actions">
             <a href="committee_dashboard.html" class="btn btn-secondary">Cancel</a>
             <button type="submit" class="btn btn-danger">Send to University Council</button>
@@ -166,6 +173,16 @@
       const today = new Date().toISOString().split('T')[0];
       document.getElementById('hearingDate').value = today;
 
+      const linkedChildren = window.AmboCMS.getLinkedChildren(complaint.id, window.AmboCMS.getCurrentUser());
+      if (linkedChildren.length > 0) {
+        const lWrap = document.getElementById('applyDcLinkedWrap');
+        const lLabel = document.getElementById('applyDcLinkedLabel');
+        if (lWrap && lLabel) {
+          lLabel.textContent = `Also apply this recommendation to ${linkedChildren.length} linked companion case(s)`;
+          lWrap.hidden = false;
+        }
+      }
+
       const form = document.getElementById('decisionForm');
       form.addEventListener('submit', (e) => {
         e.preventDefault();
@@ -175,11 +192,14 @@
         const actionRecommended = document.getElementById('actionRecommended').value;
         const decisionText = document.getElementById('decisionText').value.trim();
 
+        const applyLinkedEl = document.getElementById('checkApplyDcLinked');
+        const applyToLinked = !!(applyLinkedEl && !document.getElementById('applyDcLinkedWrap').hidden && applyLinkedEl.checked);
         const decisionData = {
           hearingDate,
           findingRuling,
           actionRecommended,
-          decisionText: `[${findingRuling}] ${decisionText}`
+          decisionText: `[${findingRuling}] ${decisionText}`,
+          applyToLinked
         };
 
         window.AmboCMS.submitDcRecommendation(complaint.id, decisionData);

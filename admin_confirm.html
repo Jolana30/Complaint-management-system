@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -82,6 +82,13 @@
             <textarea id="adminClosingRemark" name="adminClosingRemark" rows="4" placeholder="e.g. Checked the exam paper; the mark is corrected to 78."></textarea>
           </div>
 
+          <div class="form-group" id="applyConfirmLinkedWrap" hidden>
+            <label class="checkbox-label" style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+              <input type="checkbox" id="checkApplyConfirmLinked" checked>
+              <span id="applyConfirmLinkedLabel">Also apply this decision to linked companion cases</span>
+            </label>
+          </div>
+
           <div style="display: flex; justify-content: flex-end; gap: 12px; margin-top: 24px;">
             <a href="admin_all_complaints.html" class="btn btn-secondary">Cancel</a>
             <button type="button" class="btn btn-secondary" id="requestRevisionBtn">Ask Teacher to Revise</button>
@@ -115,32 +122,24 @@
       document.getElementById('valMessage').textContent = complaint.message;
       document.getElementById('valTeacherReply').textContent = complaint.teacherReply || 'No teacher response recorded.';
 
-      // A remark panel case has no teacher's fix to endorse: the HoD records the panel's result.
-      const fromPanel = complaint.status === 'remark_panel';
-      if (fromPanel) {
-        document.title = 'Record Panel Result - Ambo University Admin';
-        document.getElementById('confirmTitle').textContent = "Record the Panel's Result";
-        document.getElementById('confirmIntro').textContent = "Enter the mark the remark panel decided. The majority decision is binding: the case closes and the Registrar is told about any grade change.";
-        document.getElementById('replyHeading').textContent = "TEACHER'S ORIGINAL POSITION";
-        document.getElementById('remarkLabel').textContent = "The panel's result (the student will read it)";
-        document.getElementById('adminClosingRemark').placeholder = 'e.g. The panel re-marked the paper blind; the majority mark is 74 out of 100.';
-        document.getElementById('confirmSubmitBtn').textContent = 'Record Result & Close Case';
-        document.getElementById('requestRevisionBtn').hidden = true;
-        const badge = document.querySelector('.card-title .status-badge');
-        if (badge) { badge.className = 'status-badge status-remark_panel'; badge.textContent = 'Panel re-marking'; }
+      const linkedChildren = window.AmboCMS.getLinkedChildren(complaint.id, window.AmboCMS.getCurrentUser());
+      if (linkedChildren.length > 0) {
+        const lWrap = document.getElementById('applyConfirmLinkedWrap');
+        const lLabel = document.getElementById('applyConfirmLinkedLabel');
+        if (lWrap && lLabel) {
+          lLabel.textContent = `Also apply this decision and close ${linkedChildren.length} linked companion case(s)`;
+          lWrap.hidden = false;
+        }
       }
 
       const form = document.getElementById('confirmForm');
       form.addEventListener('submit', (e) => {
         e.preventDefault();
         const closingRemark = document.getElementById('adminClosingRemark').value.trim();
-        if (fromPanel && closingRemark.length < 10) {
-          window.AmboCMS.showToast("Enter the panel's result before closing the case.", 'warning');
-          document.getElementById('adminClosingRemark').focus();
-          return;
-        }
 
-        window.AmboCMS.endorseGradeToRegistrar(complaint.id, closingRemark);
+        const applyLinkedEl = document.getElementById('checkApplyConfirmLinked');
+        const applyToLinked = !!(applyLinkedEl && !document.getElementById('applyConfirmLinkedWrap').hidden && applyLinkedEl.checked);
+        window.AmboCMS.endorseGradeToRegistrar(complaint.id, closingRemark, applyToLinked);
 
         window.AmboCMS.showToast(`Complaint ${complaint.id} closed. The Registrar is told about any grade change.`, 'success');
         setTimeout(() => {

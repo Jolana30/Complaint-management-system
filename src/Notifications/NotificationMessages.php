@@ -34,7 +34,7 @@ final class NotificationMessages
     public const AUDIENCES = ['student', 'teacher', 'handler', 'dc', 'vpaa', 'president', 'gender'];
 
     private const ACADEMIC_ONLY = [
-        'assign_teacher', 'teacher_respond', 'convene_remark_panel', 'endorse_grade', 'request_revision',
+        'assign_teacher', 'teacher_respond', 'endorse_grade', 'request_revision',
         'escalate_vpaa', 'mark_false_complaint', 'return_to_hod', 'vpaa_determination', 'withdraw',
     ];
 
@@ -62,7 +62,6 @@ final class NotificationMessages
             'created' => $m->created($audience),
             'assign_teacher' => $m->assigned($audience),
             'teacher_respond' => $m->teacherResponded($audience),
-            'convene_remark_panel' => $m->remarkPanel($audience),
             'endorse_grade' => $m->endorsed($audience),
             'request_revision' => $m->revisionRequested($audience),
             'escalate_vpaa' => $m->sentToVpaa($audience),
@@ -181,7 +180,7 @@ final class NotificationMessages
                     ? ['Blind review: the student\'s name and ID are hidden on the exam script.']
                     : [],
                 'details' => $this->teacherDetails(),
-                'next' => $this->deadlineSentence('Read it and submit your response', '. You can propose a mark change, keep the original mark with your reasons, or ask for a neutral re-marking panel'),
+                'next' => $this->deadlineSentence('Read it and submit your response', '. You can propose a mark change or keep the original mark with your reasons'),
                 'action' => $this->button('Respond to the complaint', 'teacher_respond.html'),
                 'short' => "A complaint about {$this->course} needs your response.",
             ],
@@ -215,56 +214,8 @@ final class NotificationMessages
                 default => null,
             };
         }
-        if ($status === 'remark_panel') {
-            return match ($to) {
-                'student' => [
-                    'subject' => "Your work will be re-marked ({$this->ref})",
-                    'heading' => 'The teacher asked for a neutral re-marking',
-                    'lead' => 'The teacher asked for your work to be re-marked by a panel of three teachers who were not involved.',
-                    'details' => $this->studentDetails(),
-                    'next' => 'The Head of Department arranges the panel. You will be told the result.',
-                    'action' => $this->trackButton(),
-                    'short' => 'Your work will be re-marked by a neutral panel.',
-                ],
-                'handler' => [
-                    'subject' => "Re-marking panel requested: {$this->course} ({$this->ref})",
-                    'heading' => 'The teacher asked for a re-marking panel',
-                    'lead' => "The teacher concerned asked for a neutral 3-member panel to re-mark the work in the complaint about {$this->course}.",
-                    'details' => $this->staffDetails(),
-                    'next' => $this->deadlineSentence('Convene the panel'),
-                    'action' => $this->button('Open the case file', 'complaint_details.html'),
-                    'short' => "A re-marking panel is requested on {$this->course}.",
-                ],
-                default => null,
-            };
-        }
         // A progress note ("still checking") changes nothing anyone has to do.
         return null;
-    }
-
-    private function remarkPanel(string $to): ?array
-    {
-        return match ($to) {
-            'student' => [
-                'subject' => "Your work will be re-marked ({$this->ref})",
-                'heading' => 'A neutral panel will re-mark your work',
-                'lead' => 'The Head of Department has set up a panel of three teachers who were not involved to re-mark your work.',
-                'details' => $this->studentDetails(),
-                'next' => 'You will be told the result.',
-                'action' => $this->trackButton(),
-                'short' => 'A neutral panel will re-mark your work.',
-            ],
-            'teacher' => [
-                'subject' => "A neutral panel will re-mark the work ({$this->ref})",
-                'heading' => 'A re-marking panel has been convened',
-                'lead' => "The Head of Department set up a neutral 3-member panel to re-mark the work in the complaint about {$this->course}.",
-                'details' => $this->teacherDetails(),
-                'next' => 'No action is needed from you unless the panel contacts you.',
-                'action' => $this->button('Open the case', 'complaint_details.html'),
-                'short' => "A neutral panel will re-mark the work for {$this->course}.",
-            ],
-            default => null,
-        };
     }
 
     private function endorsed(string $to): ?array
@@ -362,6 +313,10 @@ final class NotificationMessages
                 'out_of_scope' => [
                     'Your complaint is outside what this system handles',
                     "{$by} reviewed your complaint and found it is not something this system handles. The facts below explain why.",
+                ],
+                'identity_required' => [
+                    'Your complaint needs your identity to be resolved',
+                    "{$by} reviewed your sealed academic complaint but could not verify or resolve this individual issue without knowing which student record to check. This is not a warning: you may submit a new complaint without sealing your identity.",
                 ],
                 default => [
                     'Your complaint was not upheld',
@@ -541,14 +496,6 @@ final class NotificationMessages
                 'action' => $this->trackButton(),
                 'short' => 'There is an update on your case.',
             ]),
-            'president' => $this->discreet([
-                'heading' => 'A recommendation is ready for the University Council',
-                'lead' => 'The Disciplinary Committee has finished its hearing and recommended a penalty.',
-                'details' => $this->staffDetails(withCourse: false) + array_filter(['Penalty recommended' => trim((string) ($this->c['dc_recommended_penalty'] ?? ''))]),
-                'next' => 'After the University Council meets, record its decision and upload the signed minutes.',
-                'action' => $this->button('Record the Council\'s decision', 'council_resolution.html'),
-                'short' => 'A case is ready for the University Council.',
-            ]),
             default => null,
         };
     }
@@ -568,16 +515,16 @@ final class NotificationMessages
                 'action' => $this->trackButton(),
                 'short' => 'There is an update on your case.',
             ]),
-            'dc' => $this->discreet([
+            'president' => $this->discreet([
                 'heading' => 'The University Council has decided',
-                'lead' => "The University Council {$verb} the penalty the Committee recommended.",
+                'lead' => "The Disciplinary Committee recorded the University Council's decision ({$verb} the recommended penalty) and forwarded the case for your final decision.",
                 'details' => $this->staffDetails(withCourse: false) + array_filter([
                     'Council resolution' => trim((string) ($this->c['council_resolution_ref'] ?? '')),
                     'Penalty decided' => trim((string) ($this->c['council_final_penalty'] ?? '')),
                 ]),
-                'next' => 'The President now issues the final decision. No action is needed from the Committee.',
-                'action' => $this->button('Open the case file', 'committee_complaint_details.html'),
-                'short' => 'The University Council has decided a case.',
+                'next' => 'Review the signed Council minutes and endorse the final decree, or send the case back for a new hearing.',
+                'action' => $this->button('Open the case file', 'complaint_details.html'),
+                'short' => 'A University Council decision is ready for the President.',
             ]),
             default => null,
         };
@@ -626,14 +573,14 @@ final class NotificationMessages
                 'Decision' => $penalty,
                 'University Council resolution' => $ref,
             ]),
-            'body' => ['The Office of the President will send you the formal decree letter.'],
-            'next' => 'To appeal, go in person to the Office of the President within 7 days of this notice. That office records your appeal.',
+            'body' => ['The formal decree has been recorded on your Faculty Dashboard.'],
+            'next' => 'If you disagree, you can appeal to the President within 7 days of this notice from your Faculty Dashboard.',
             'action' => null,
             'authority' => true,
             'discreet' => true,
             'no_sign_in' => true,
             // Lock screens show these, so they name no penalty.
-            'short' => 'An official decision concerning you has been issued. Check your email or contact the Office of the President.',
+            'short' => 'An official decision concerning you has been issued. Open your Faculty Dashboard or check your email.',
         ];
     }
 
@@ -668,18 +615,18 @@ final class NotificationMessages
 
     private function appealed(string $to): ?array
     {
-        $byTeacher = (string) ($this->ctx['actor_role'] ?? '') === 'president';
+        $byTeacher = (string) ($this->ctx['actor_role'] ?? '') === 'teacher';
         if ($this->disciplinary) {
             return match ($to) {
                 'teacher' => $byTeacher ? [
-                    'subject' => "Ambo University: your appeal on case {$this->ref} is recorded",
-                    'heading' => 'Your appeal has been recorded',
-                    'lead' => "The Office of the President has recorded your appeal on case {$this->ref}.",
+                    'subject' => "Ambo University: your appeal on case {$this->ref} has been received",
+                    'heading' => 'Your appeal has been received',
+                    'lead' => "Your 7-day appeal on case {$this->ref} has been sent to the President.",
                     'next' => 'You will be told the President\'s decision.',
                     'action' => null,
                     'discreet' => true,
                     'no_sign_in' => true,
-                    'short' => 'Your appeal has been recorded by the Office of the President.',
+                    'short' => 'Your appeal has been sent to the President.',
                 ] : null,
                 'student' => $this->discreet([
                     'heading' => $byTeacher ? 'The decision has been appealed' : 'We received your appeal',
@@ -690,9 +637,11 @@ final class NotificationMessages
                     'action' => $this->trackButton(),
                     'short' => 'There is an update on your case.',
                 ]),
-                'president' => $byTeacher ? null : $this->discreet([
+                'president' => $this->discreet([
                     'heading' => 'A new appeal needs your decision',
-                    'lead' => 'The decision on a disciplinary case has been appealed to the President.',
+                    'lead' => $byTeacher
+                        ? 'The teacher concerned has appealed the final disciplinary decision to the President.'
+                        : 'The decision on a disciplinary case has been appealed to the President.',
                     'notice' => ($g = $this->appealGrounds()) !== '' ? ['title' => 'Grounds for appeal', 'text' => $g] : null,
                     'details' => $this->staffDetails(withCourse: false),
                     'next' => 'Review the appeal and record your decision.',

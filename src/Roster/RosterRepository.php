@@ -14,7 +14,7 @@ use PDO;
 /**
  * Which teacher teaches which course section, per department and semester.
  * There is no Registrar login: each HoD keeps their own department's list
- * (usually by importing the Registrar's spreadsheet), and the sysadmin can help.
+ * (usually by importing the Registrar's spreadsheet).
  * Teachers are always identified by account ID / staff ID, never by name.
  */
 final class RosterRepository
@@ -24,22 +24,20 @@ final class RosterRepository
     }
 
     /**
-     * HoD: their own department only. Sysadmin: any department.
+     * HoD only, scoped to their own department.
      *
      * @param array<string, mixed> $actor
      */
     public static function assertCanManage(array $actor, string $department): void
     {
         $role = AuthMiddleware::normalizeRole((string) ($actor['role'] ?? ''));
-        if ($role === 'sysadmin') {
+        if ($role !== 'hod') {
+            throw new DomainException('Only a Head of Department can manage the course list.', 403);
+        }
+        if (trim($department) !== '' && strcasecmp(trim((string) ($actor['department'] ?? '')), trim($department)) === 0) {
             return;
         }
-        if ($role === 'hod' && trim($department) !== '' && strcasecmp(trim((string) ($actor['department'] ?? '')), trim($department)) === 0) {
-            return;
-        }
-        throw new DomainException($role === 'hod'
-            ? 'You can only manage your own department\'s course list.'
-            : 'Only a Head of Department or system administrator can manage the course list.', 403);
+        throw new DomainException('You can only manage your own department\'s course list.', 403);
     }
 
     /**

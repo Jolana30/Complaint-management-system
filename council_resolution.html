@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#0B427A">
+  <meta name="theme-color" content="#1e3a8a">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Ambo CMS">
@@ -13,7 +13,7 @@
   <title>Record University Council Decision - Ambo University CMS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Serif:wght@600&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/nav.css">
   <link rel="stylesheet" href="assets/css/style.css">
 </head>
@@ -46,9 +46,9 @@
   <main class="main-content">
     <div class="container container-narrow">
       <div class="page-header committee-header">
-        <span class="header-badge">Office of the President</span>
+        <span class="header-badge">Disciplinary Committee</span>
         <h1>Record University Council Decision</h1>
-        <p>Copy the Council's resolution on the Disciplinary Committee's recommended penalty from the signed minutes. The President endorses the Council's final penalty in the next step.</p>
+        <p>Copy the University Council's resolution on the Committee's recommended penalty from the signed minutes, upload the signed minutes, and send it to the President for the final decree.</p>
       </div>
 
       <div class="card">
@@ -145,9 +145,16 @@
             <span class="field-error" id="certifyError"></span>
           </div>
 
+          <div class="form-group" id="applyCouncilLinkedWrap" hidden>
+            <label class="checkbox-label" for="checkApplyCouncilLinked">
+              <input type="checkbox" id="checkApplyCouncilLinked" checked>
+              <span id="applyCouncilLinkedLabel">Also apply this Council decision to linked companion cases</span>
+            </label>
+          </div>
+
           <div class="form-actions-split">
-            <a href="committee_dashboard.html?view=executive" class="btn btn-secondary" id="cancelLink">Cancel</a>
-            <button type="submit" class="btn btn-primary">Save Council Decision</button>
+            <a href="committee_dashboard.html" class="btn btn-secondary" id="cancelLink">Cancel</a>
+            <button type="submit" class="btn btn-primary">Save Council Decision &amp; Send to President</button>
           </div>
         </form>
       </div>
@@ -168,9 +175,9 @@
       const complaintId = new URLSearchParams(window.location.search).get('id') || '';
       const complaint = AMBO.getComplaintById(complaintId);
 
-      if (!user || user.role !== 'president' || !complaint || !AMBO.canView(user, complaint)) {
-        alert('Only the Office of the President can record a University Council decision.');
-        window.location.href = 'committee_dashboard.html?view=executive';
+      if (!user || user.role !== 'dc' || !complaint || !AMBO.canView(user, complaint)) {
+        alert('Only the Disciplinary Committee can record a University Council decision.');
+        window.location.href = 'committee_dashboard.html';
         return;
       }
       if (complaint.status !== 'sanction_recommended') {
@@ -180,6 +187,15 @@
       }
 
       const backHref = `complaint_details.html?id=${encodeURIComponent(complaint.id)}`;
+      const linkedChildren = AMBO.getLinkedChildren(complaint.id, user);
+      if (linkedChildren.length > 0) {
+        const lWrap = document.getElementById('applyCouncilLinkedWrap');
+        const lLabel = document.getElementById('applyCouncilLinkedLabel');
+        if (lWrap && lLabel) {
+          lLabel.textContent = `Also record this Council decision on ${linkedChildren.length} linked companion case(s)`;
+          lWrap.hidden = false;
+        }
+      }
       document.getElementById('cancelLink').href = backHref;
       document.getElementById('caseCode').textContent = complaint.id;
       document.getElementById('valDepartment').textContent = complaint.department || '-';
@@ -271,13 +287,16 @@
         }
 
         try {
+          const applyLinkedEl = document.getElementById('checkApplyCouncilLinked');
+          const applyToLinked = !!(applyLinkedEl && !document.getElementById('applyCouncilLinkedWrap').hidden && applyLinkedEl.checked);
           AMBO.recordCouncilResolution(complaint.id, {
             meetingDate: form.meetingDate.value,
             resolutionRef: form.resolutionRef.value,
             decision: d,
             finalPenalty: form.finalPenalty.value,
             reason: form.councilReason.value,
-            minutesFileName: file.name
+            minutesFileName: file.name,
+            applyToLinked
           });
         } catch (err) {
           const summary = document.getElementById('errorSummary');
@@ -285,7 +304,7 @@
           summary.focus();
           return;
         }
-        AMBO.showToast('University Council decision recorded. The case is ready for the President to endorse.', 'success');
+        AMBO.showToast('University Council decision recorded and sent to the President.', 'success');
         setTimeout(() => { window.location.href = backHref; }, 500);
       });
     });
