@@ -666,7 +666,7 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $expect(fn () => $rm->changeRole($sysA, 'u-stu', 'teacher', 'Not allowed'), 422, 'A student account cannot be changed to a staff role');
     $expect(fn () => $rm->changeRole($sysA, 'u-t-4', 'student', 'Not allowed'), 422, 'A staff account cannot be changed to a student role');
 
-    $createdPres = $rm->createAccount($sysA, ['full_name' => 'Prof. X', 'institutional_id' => 'P/1', 'email' => '', 'role' => 'president', 'department' => 'Office'],
+    $createdPres = $rm->createAccount($sysA, ['full_name' => 'Prof. X', 'institutional_id' => 'EXEC/0009/01', 'email' => '', 'role' => 'president', 'department' => 'Office'],
         new class implements AmboCMS\Auth\AuthDirectory {
             public function createUser(string $e, string $pw, array $m = []): string { return 'auth-pres-1'; }
             public function setPassword(string $u, string $pw): void {}
@@ -691,6 +691,11 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $noEmail = $rm->createAccount($sysA, ['full_name' => 'Student With No Mailbox', 'institutional_id' => 'ugr/55555/16', 'role' => 'student', 'department' => 'Information Technology'], $fakeInvite);
     assertSame('student', $noEmail['role'] ?? null, 'An account can be created with no email at all, because a code is what starts it');
     $expect(fn () => $rm->createAccount($sysA, ['full_name' => 'Dup', 'institutional_id' => 'fac/7000/12', 'email' => 'd@ambou.edu.et', 'role' => 'teacher', 'department' => 'IT'], $fakeInvite), 422, 'Staff IDs are unique (case-insensitive)');
+    $expect(fn () => $rm->createAccount($sysA, ['full_name' => 'Bad ID', 'institutional_id' => 'ehdjbdjhdbjdbjd', 'role' => 'teacher', 'department' => 'IT'], $fakeInvite), 422, 'Random text ID is rejected');
+    $expect(fn () => $rm->createAccount($sysA, ['full_name' => 'Stu As Staff', 'institutional_id' => 'ugr/99999/16', 'role' => 'teacher', 'department' => 'IT'], $fakeInvite), 422, 'Student ID format is rejected for staff role');
+    $expect(fn () => $rm->createAccount($sysA, ['full_name' => 'Staff As Stu', 'institutional_id' => 'FAC/9999/12', 'role' => 'student', 'department' => 'IT'], $fakeInvite), 422, 'Staff ID format is rejected for student role');
+    assertSame('ugr/55555/16', AmboCMS\Admin\RoleManager::validateInstitutionalId('UGR/55555/16', 'student'), 'Student ID prefix normalized to lowercase');
+    assertSame('FAC/7001/12', AmboCMS\Admin\RoleManager::validateInstitutionalId('fac/7001/12', 'teacher'), 'Staff ID prefix normalized to uppercase');
 
     $expect(fn () => $rm->setActive($sysA, 'u-sys-a', false, 'leaving'), 403, 'Nobody deactivates their own account');
     $rm->setActive($sysA, 'u-sys-b', false, 'Left the university');

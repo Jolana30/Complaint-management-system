@@ -76,13 +76,14 @@ final class RoleManager
         if ($staffId === '' || mb_strlen($staffId) > 40) {
             throw new DomainException('Enter the staff or student ID.', 422);
         }
+        if (!in_array($role, AuthMiddleware::VALID_ROLES, true)) {
+            throw new DomainException('Choose a valid role.', 422);
+        }
+        $staffId = self::validateInstitutionalId($staffId, $role);
         // Email is optional: students here rarely read their university mailbox, so the
         // person is started with an activation code sent to their Telegram or given in person.
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
             throw new DomainException('That email address does not look right. You can also leave it blank.', 422);
-        }
-        if (!in_array($role, AuthMiddleware::VALID_ROLES, true)) {
-            throw new DomainException('Choose a valid role.', 422);
         }
         if ($department === '') {
             throw new DomainException('Enter the department.', 422);
@@ -289,6 +290,26 @@ final class RoleManager
             $this->pdo->rollBack();
             throw $e;
         }
+    }
+
+    /**
+     * Enforce Ambo University institutional ID format by role.
+     * - Students: ugr/12345/16 or pgr/12345/16
+     * - Staff:    FAC/4891/08, HOD/1022/02, DIR/5512/03, UDC/7710/05, VPAA/0002/03, EXEC/0001/01, ICT/0007/10
+     */
+    public static function validateInstitutionalId(string $rawId, string $role): string
+    {
+        $id = trim($rawId);
+        if ($role === 'student') {
+            if (preg_match('/^(ugr|pgr)\/(\d{4,6})\/(\d{2})$/i', $id, $m) !== 1) {
+                throw new DomainException('Student ID must match e.g. ugr/12345/16 (or pgr/12345/16).', 422);
+            }
+            return strtolower($m[1]) . '/' . $m[2] . '/' . $m[3];
+        }
+        if (preg_match('/^(ugr|pgr)\//i', $id) === 1 || preg_match('/^([A-Za-z]{2,5})\/(\d{3,5})\/(\d{2})$/', $id, $m) !== 1) {
+            throw new DomainException('Staff ID must match e.g. FAC/4891/08 (2–5 letters / 3–5 digits / 2-digit year).', 422);
+        }
+        return strtoupper($m[1]) . '/' . $m[2] . '/' . $m[3];
     }
 
     /** profiles.id is ours; the login's id is recorded separately (migration 011). */

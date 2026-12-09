@@ -96,7 +96,8 @@
             </div>
             <div class="form-group">
               <label for="newStaffId">Staff or student ID <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="newStaffId" maxlength="40" autocomplete="off" spellcheck="false" placeholder="e.g. FAC/7101/14">
+              <input type="text" id="newStaffId" maxlength="40" autocomplete="off" spellcheck="false" placeholder="e.g. FAC/4891/08" aria-describedby="newStaffIdHint">
+              <span class="form-hint" id="newStaffIdHint">Staff ID format: FAC/4891/08 (2–5 letters / 3–5 digits / 2-digit year).</span>
             </div>
           </div>
           <div class="form-row">
@@ -552,14 +553,29 @@
                 copyBtn.type = 'button';
                 copyBtn.className = 'icon-action-btn';
                 copyBtn.innerHTML = ICON_COPY;
-                copyBtn.setAttribute('aria-label', 'Copy ID and temporary password');
-                copyBtn.title = 'Copy ID & password';
-                copyBtn.onclick = async () => {
+                copyBtn.setAttribute('aria-label', 'Copy temporary password');
+                copyBtn.title = 'Copy temporary password';
+                copyBtn.onclick = async (e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  const val = String(a.tempPassword || '');
                   try {
-                    await navigator.clipboard.writeText(`ID: ${a.staffId} | Password: ${a.tempPassword}`);
-                    A.showToast('ID and temporary password copied.', 'success', 1800);
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                      await navigator.clipboard.writeText(val);
+                    } else {
+                      const ta = document.createElement('textarea');
+                      ta.value = val;
+                      ta.setAttribute('readonly', '');
+                      ta.style.position = 'fixed';
+                      ta.style.opacity = '0';
+                      document.body.appendChild(ta);
+                      ta.select();
+                      document.execCommand('copy');
+                      ta.remove();
+                    }
+                    A.showToast('Temporary password copied.', 'success', 1800);
                   } catch (_) {
-                    A.showToast(`Password: ${a.tempPassword}`, 'info', 3000);
+                    A.showToast(`Password: ${val}`, 'info', 3000);
                   }
                 };
                 pwdBox.appendChild(copyBtn);
@@ -728,9 +744,18 @@
         e.preventDefault();
         el('newError').textContent = '';
         el('newResult').hidden = true;
+        let normalizedId = '';
+        try {
+          normalizedId = A.validateInstitutionalId(el('newStaffId').value, newRoleCtrl.value);
+          el('newStaffId').value = normalizedId;
+        } catch (err) {
+          fail('newError', err);
+          el('newStaffId').focus();
+          return;
+        }
         const payload = {
           fullName: el('newName').value,
-          staffId: el('newStaffId').value,
+          staffId: normalizedId,
           email: el('newEmail').value,
           role: newRoleCtrl.value,
           department: newDeptCtrl.value,
@@ -821,9 +846,22 @@
         president: ['Office of the President & Academic Affairs'],
         sysadmin: ['ICT Directorate'],
       };
+      const ROLE_ID_EXAMPLES = {
+        student: { ph: 'e.g. ugr/12345/16', hint: 'Student ID format: ugr/12345/16 (or pgr/12345/16).' },
+        teacher: { ph: 'e.g. FAC/4891/08', hint: 'Staff ID format: FAC/4891/08 (2–5 letters / 3–5 digits / 2-digit year).' },
+        hod: { ph: 'e.g. HOD/1022/02', hint: 'Staff ID format: HOD/1022/02 (2–5 letters / 3–5 digits / 2-digit year).' },
+        gender: { ph: 'e.g. DIR/5512/03', hint: 'Staff ID format: DIR/5512/03 (2–5 letters / 3–5 digits / 2-digit year).' },
+        dc: { ph: 'e.g. UDC/7710/05', hint: 'Staff ID format: UDC/7710/05 (2–5 letters / 3–5 digits / 2-digit year).' },
+        vpaa: { ph: 'e.g. VPAA/0002/03', hint: 'Staff ID format: VPAA/0002/03 (2–5 letters / 3–5 digits / 2-digit year).' },
+        president: { ph: 'e.g. EXEC/0001/01', hint: 'Staff ID format: EXEC/0001/01 (2–5 letters / 3–5 digits / 2-digit year).' },
+        sysadmin: { ph: 'e.g. ICT/0007/10', hint: 'Staff ID format: ICT/0007/10 (2–5 letters / 3–5 digits / 2-digit year).' },
+      };
       function updateDeptForRole() {
         const opts = (ROLE_DEPARTMENTS[newRoleCtrl.value] || ACADEMIC_DEPARTMENTS).map(d => ({ value: d, label: d }));
         newDeptCtrl.setOptions(opts, opts[0] ? opts[0].value : '');
+        const idMeta = ROLE_ID_EXAMPLES[newRoleCtrl.value] || ROLE_ID_EXAMPLES.teacher;
+        el('newStaffId').placeholder = idMeta.ph;
+        el('newStaffIdHint').textContent = idMeta.hint;
       }
       updateDeptForRole();
       newRoleCtrl.addChangeListener(updateDeptForRole);

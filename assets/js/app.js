@@ -552,17 +552,32 @@
     if (others.length < 1) throw new Error('This is the last active system administrator. Appoint another one first.');
   }
 
+  function validateInstitutionalId(rawId, role) {
+    const id = String(rawId || '').trim();
+    if (!id) throw new Error('Enter the staff or student ID.');
+    if (role === 'student') {
+      const m = id.match(/^(ugr|pgr)\/(\d{4,6})\/(\d{2})$/i);
+      if (!m) throw new Error('Student ID must match e.g. ugr/12345/16 (or pgr/12345/16).');
+      return `${m[1].toLowerCase()}/${m[2]}/${m[3]}`;
+    }
+    const m = id.match(/^([A-Za-z]{2,5})\/(\d{3,5})\/(\d{2})$/);
+    if (/^(ugr|pgr)\//i.test(id) || !m) {
+      throw new Error('Staff ID must match e.g. FAC/4891/08 (2–5 letters / 3–5 digits / 2-digit year).');
+    }
+    return `${m[1].toUpperCase()}/${m[2]}/${m[3]}`;
+  }
+
   function adminCreateAccount(data) {
     requireSysadmin();
     const fullName = String(data.fullName || '').trim();
-    const staffId = String(data.staffId || '').trim();
+    const rawStaffId = String(data.staffId || '').trim();
     const email = String(data.email || '').trim();
     const role = normalizeRole(String(data.role || ''));
     const department = String(data.department || '').trim();
     if (!fullName) throw new Error("Enter the person's full name.");
-    if (!staffId) throw new Error('Enter the staff or student ID.');
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address, or leave it blank.');
     if (!ASSIGNABLE_ROLES.includes(role)) throw new Error('Choose a valid role.');
+    const staffId = validateInstitutionalId(rawStaffId, role);
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address, or leave it blank.');
     if (!department) throw new Error('Enter the department.');
     if (findAccountByStaffId(staffId)) throw new Error('An account with this ID already exists.');
     const account = { id: newId('acc'), fullName, staffId, role, department, email, active: true };
@@ -2997,6 +3012,7 @@
     getTeachersForCourse,
     getAccounts,
     adminCreateAccount,
+    validateInstitutionalId,
     adminChangeRole,
     adminDecideRequest,
     adminSetActive,
