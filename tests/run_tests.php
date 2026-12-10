@@ -1000,10 +1000,33 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $expect(fn () => $activation->activate('FAC/4891/08', $target['code'], 'Strong@1'), 401, 'After five wrong guesses even the right code is dead');
 
     $adb2->exec("DELETE FROM auth_attempts");
-    for ($i = 0; $i < 8; $i++) {
-        try { $activation->login('ugr/12345/16', 'wrong-password-' . $i); } catch (DomainException $e) { /* expected */ }
-    }
-    $expect(fn () => $activation->login('ugr/12345/16', 'Strong@1'), 429, 'Repeated failures pause the account, even for the right password');
+    // 3 wrong login attempts per account -> 5-minute pause, with explicit remaining-attempt warnings,
+    // and client IP records never double-count against the account's 3 attempts.
+    $tryWrong = static function (string $id, string $ip) use ($activation): array {
+        try {
+            $activation->login($id, 'wrong-password', $ip);
+            return [200, ''];
+        } catch (DomainException $e) {
+            return [$e->getCode(), $e->getMessage()];
+        }
+    };
+    [$c1, $m1] = $tryWrong('ugr/12345/16', '10.0.0.5');
+    assertSame(401, $c1, '1st wrong login returns 401');
+    assertTrue(str_contains($m1, '2 attempts left') && str_contains($m1, '5-minute'), '1st wrong login warns 2 attempts left');
+    [$c2, $m2] = $tryWrong('ugr/12345/16', '10.0.0.5');
+    assertSame(401, $c2, '2nd wrong login returns 401 even with client IP (no double-counting)');
+    assertTrue(str_contains($m2, '1 attempt left') && str_contains($m2, '5-minute'), '2nd wrong login warns 1 attempt left');
+    // Successful login before the 3rd strike resets the failure streak.
+    $okReset = $activation->login('ugr/12345/16', 'Strong@1', '10.0.0.5');
+    assertTrue(!empty($okReset['session']['access_token']), 'Right password on 3rd try succeeds');
+    [$cAfterOk, $mAfterOk] = $tryWrong('ugr/12345/16', '10.0.0.5');
+    assertSame(401, $cAfterOk, 'After successful login, wrong try starts fresh at 2 left');
+    assertTrue(str_contains($mAfterOk, '2 attempts left'), 'Counter reset after successful login');
+    $tryWrong('ugr/12345/16', '10.0.0.5'); // 2nd wrong -> 1 left
+    [$c3, $m3] = $tryWrong('ugr/12345/16', '10.0.0.5'); // 3rd wrong -> 5-min lock
+    assertSame(429, $c3, '3rd wrong login locks the account immediately');
+    assertTrue(str_contains($m3, '5 minutes'), 'Lockout message states 5-minute wait');
+    $expect(fn () => $activation->login('ugr/12345/16', 'Strong@1', '10.0.0.5'), 429, 'Repeated failures pause the account, even for the right password');
 
     // The login address is derived, stable, and does not collide on punctuation alone
     assertSame(

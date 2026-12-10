@@ -31,9 +31,16 @@ final class AccountActivation
     /** Wrong guesses allowed against one code before it is dead. */
     private const MAX_CODE_ATTEMPTS = 5;
 
-    /** Failed attempts allowed per identifier before a pause. */
-    private const MAX_ATTEMPTS_PER_WINDOW = 8;
-    private const ATTEMPT_WINDOW_MINUTES = 15;
+    /** Failed sign-in attempts allowed per account before a 5-minute pause. */
+    private const MAX_LOGIN_ATTEMPTS = 3;
+    private const LOGIN_WINDOW_MINUTES = 5;
+
+    /** Failed activation attempts allowed per account before a pause. */
+    private const MAX_ACTIVATE_ATTEMPTS = 6;
+    private const ACTIVATE_WINDOW_MINUTES = 15;
+
+    /** Shared network (IP) ceiling so one campus Wi-Fi IP isn't locked by 3 student typos. */
+    private const MAX_IP_ATTEMPTS_PER_WINDOW = 15;
 
     private const MIN_PASSWORD_LENGTH = 8;
 
@@ -246,15 +253,13 @@ final class AccountActivation
         $wrongPair = 'That ID and password do not match.';
 
         if ($profile === null || !$this->isActive($profile)) {
-            $this->recordAttempt($identifier, 'login', false, $clientIp);
-            throw new DomainException($wrongPair, 401);
+            $this->failLoginAttempt($identifier, $clientIp, $wrongPair);
         }
 
         $authEmail = (string) ($profile['auth_email'] ?? '');
         $session = $authEmail === '' ? null : $this->auth->signIn($authEmail, $password);
         if ($session === null) {
-            $this->recordAttempt($identifier, 'login', false, $clientIp);
-            throw new DomainException($wrongPair, 401);
+            $this->failLoginAttempt($identifier, $clientIp, $wrongPair);
         }
 
         $this->recordAttempt($identifier, 'login', true, $clientIp);
@@ -474,23 +479,69 @@ final class AccountActivation
         }
     }
 
-    private function assertNotThrottled(string $identifier, string $kind, string $clientIp): void
+    private function failLoginAttempt(string $identifier, string $clientIp, string $wrongPair): never
     {
-        $since = self::stamp(time() - (self::ATTEMPT_WINDOW_MINUTES * 60));
-        $stmt = $this->pdo->prepare(
-            'SELECT COUNT(*) AS n FROM auth_attempts
-             WHERE kind = :kind AND NOT succeeded AND attempted_at > :since
-               AND identifier IN (:id, :ip)'
-        );
-        $stmt->execute(['kind' => $kind, 'since' => $since, 'id' => $identifier, 'ip' => $clientIp !== '' ? 'ip:' . $clientIp : $identifier]);
-        $row = $stmt->fetch();
+        $this->recordAttempt($identifier, 'login', false, $clientIp);
+        $failed = $this->countRecentFailures($identifier, 'login', self::LOGIN_WINDOW_MINUTES, resetOnSuccess: true);
+        $remaining = self::MAX_LOGIN_ATTEMPTS - $failed;
 
-        if ((int) ($row['n'] ?? 0) >= self::MAX_ATTEMPTS_PER_WINDOW) {
+        if ($remaining <= 0) {
             throw new DomainException(
-                'Too many attempts. Wait ' . self::ATTEMPT_WINDOW_MINUTES . ' minutes and try again.',
+                'Too many wrong attempts (3 of 3). Wait ' . self::LOGIN_WINDOW_MINUTES . ' minutes and try again.',
                 429
             );
         }
+
+        $word = $remaining === 1 ? 'attempt' : 'attempts';
+        throw new DomainException(
+            "{$wrongPair} Warning: {$remaining} {$word} left before a " . self::LOGIN_WINDOW_MINUTES . '-minute wait.',
+            401
+        );
+    }
+
+    private function assertNotThrottled(string $identifier, string $kind, string $clientIp): void
+    {
+        $windowMinutes = $kind === 'login' ? self::LOGIN_WINDOW_MINUTES : self::ACTIVATE_WINDOW_MINUTES;
+        $maxAccount = $kind === 'login' ? self::MAX_LOGIN_ATTEMPTS : self::MAX_ACTIVATE_ATTEMPTS;
+
+        $idFailures = $this->countRecentFailures($identifier, $kind, $windowMinutes, resetOnSuccess: $kind === 'login');
+        if ($idFailures >= $maxAccount) {
+            throw new DomainException(
+                "Too many attempts. Wait {$windowMinutes} minutes and try again.",
+                429
+            );
+        }
+
+        if ($clientIp !== '') {
+            $ipFailures = $this->countRecentFailures('ip:' . $clientIp, $kind, $windowMinutes, resetOnSuccess: false);
+            if ($ipFailures >= self::MAX_IP_ATTEMPTS_PER_WINDOW) {
+                throw new DomainException(
+                    "Too many attempts from this network. Wait {$windowMinutes} minutes and try again.",
+                    429
+                );
+            }
+        }
+    }
+
+    private function countRecentFailures(string $identifier, string $kind, int $windowMinutes, bool $resetOnSuccess): int
+    {
+        $since = self::stamp(time() - ($windowMinutes * 60));
+        $lastOkId = 0;
+        if ($resetOnSuccess) {
+            $okStmt = $this->pdo->prepare(
+                'SELECT COALESCE(MAX(id), 0) AS last_ok_id FROM auth_attempts
+                 WHERE kind = :kind AND succeeded AND identifier = :id AND attempted_at > :since'
+            );
+            $okStmt->execute(['kind' => $kind, 'id' => $identifier, 'since' => $since]);
+            $lastOkId = (int) ($okStmt->fetch()['last_ok_id'] ?? 0);
+        }
+
+        $stmt = $this->pdo->prepare(
+            'SELECT COUNT(*) AS n FROM auth_attempts
+             WHERE kind = :kind AND NOT succeeded AND attempted_at > :since AND identifier = :id AND id > :last_ok_id'
+        );
+        $stmt->execute(['kind' => $kind, 'since' => $since, 'id' => $identifier, 'last_ok_id' => $lastOkId]);
+        return (int) ($stmt->fetch()['n'] ?? 0);
     }
 
     private function recordAttempt(string $identifier, string $kind, bool $succeeded, string $clientIp): void
