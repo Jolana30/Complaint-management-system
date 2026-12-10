@@ -156,6 +156,7 @@
   <script>    document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const complaintId = urlParams.get('id') || 'CMP-105';
+      await window.AmboCMS.syncComplaint(complaintId);
       const complaint = window.AmboCMS.getComplaintById(complaintId);
 
       if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint)) {
@@ -188,7 +189,7 @@
       }
 
       const form = document.getElementById('decisionForm');
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
         const hearingDate = document.getElementById('hearingDate').value;
@@ -206,7 +207,12 @@
           applyToLinked
         };
 
-        window.AmboCMS.submitDcRecommendation(complaint.id, decisionData);
+        try {
+          await window.AmboCMS.submitDcRecommendation(complaint.id, decisionData);
+        } catch (err) {
+          window.AmboCMS.showToast(err.message, 'danger');
+          return;
+        }
         window.AmboCMS.showToast(`Recommendation for ${complaint.id} sent to the University Council.`, 'success');
 
         setTimeout(() => {

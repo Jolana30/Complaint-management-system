@@ -762,7 +762,7 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
-  <script>    document.addEventListener('DOMContentLoaded', () => {
+  <script>    document.addEventListener('DOMContentLoaded', async () => {
       const cms = window.AmboCMS;
       const user = cms.getCurrentUser();
       if (!user) {
@@ -773,7 +773,7 @@
       const name = user.name || 'Abebe Kebede';
       document.getElementById('studentDisplayName').textContent = name;
       document.getElementById('studentAvatarInitial').childNodes[0].nodeValue = name.charAt(0).toUpperCase() + ' ';
-      document.getElementById('studentIdCode').textContent = user.studentId || '—';
+      document.getElementById('studentIdCode').textContent = user.studentId || user.institutional_id || '—';
       if (user.department) {
         document.getElementById('studentDeptChip').innerHTML = `
           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>
@@ -781,6 +781,7 @@
         `;
       }
 
+      await cms.syncComplaints();
       // Only this student's own complaints (matched on student ID, never on name).
       const myComplaints = cms.getComplaintsForUser(user);
 

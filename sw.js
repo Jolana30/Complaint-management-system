@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ambo-cms-shell-v44';
+const CACHE_NAME = 'ambo-cms-shell-v45';
 
 const APP_ASSETS = [
   './',
@@ -64,10 +64,11 @@ self.addEventListener('fetch', (event) => {
   const reqUrl = new URL(event.request.url);
   if (reqUrl.pathname.startsWith('/api/')) return;
 
-  const isHtml = event.request.mode === 'navigate' || 
-    (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html'));
+  const isFreshFirst = event.request.mode === 'navigate'
+    || (event.request.headers.get('accept') && event.request.headers.get('accept').includes('text/html'))
+    || /\.(?:js|css)$/i.test(reqUrl.pathname);
 
-  if (isHtml) {
+  if (isFreshFirst) {
     event.respondWith(
       fetch(event.request)
         .then((networkResponse) => {
@@ -79,7 +80,9 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() => {
           return caches.match(event.request).then((cached) => {
-            return cached || caches.match('./index.html');
+            if (cached) return cached;
+            if (event.request.mode === 'navigate') return caches.match('./index.html');
+            return undefined;
           });
         })
     );

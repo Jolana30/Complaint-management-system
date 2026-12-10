@@ -187,6 +187,7 @@
   <script>    document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const complaintId = urlParams.get('id') || 'CMP-101';
+      await window.AmboCMS.syncComplaint(complaintId);
       const complaint = window.AmboCMS.getComplaintById(complaintId);
 
       if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint) || complaint.status !== 'pending') {
@@ -261,15 +262,15 @@
 
       const declineForm = document.getElementById('declineForm');
       if (declineForm) {
-        declineForm.addEventListener('submit', (e) => {
+        declineForm.addEventListener('submit', async (e) => {
           e.preventDefault();
           const reasonType = document.getElementById('declineReasonType').value;
           const detailReason = document.getElementById('declineDetailReason').value.trim();
 
           try {
-            window.AmboCMS.declineComplaint(complaint.id, detailReason, reasonType);
+            await window.AmboCMS.declineComplaint(complaint.id, detailReason, reasonType);
           } catch (err) {
-            window.AmboCMS.showToast(err.message, 'error');
+            window.AmboCMS.showToast(err.message, 'danger');
             return;
           }
           window.AmboCMS.showToast(
@@ -342,7 +343,12 @@
         const applyLinkedEl = document.getElementById('checkApplyAssignLinked');
         const applyToLinked = !!(applyLinkedEl && !document.getElementById('applyAssignLinkedWrap').hidden && applyLinkedEl.checked);
 
-        window.AmboCMS.assignTeacher(complaint.id, teacher, isBlind, remark, applyToLinked);
+        try {
+          await window.AmboCMS.assignTeacher(complaint.id, teacher, isBlind, remark, applyToLinked);
+        } catch (err) {
+          window.AmboCMS.showToast(err.message, 'danger');
+          return;
+        }
 
         const corrected = teacher !== (complaint.assignedTeacher || '');
         window.AmboCMS.showToast(`${complaint.id} sent to ${teacher}${corrected ? ' (name corrected)' : ''}${isBlind ? ' with Blind Review' : ''}.`, 'success');

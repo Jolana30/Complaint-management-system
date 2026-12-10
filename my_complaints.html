@@ -304,13 +304,15 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
-  <script>    document.addEventListener('DOMContentLoaded', () => {
+  <script>    document.addEventListener('DOMContentLoaded', async () => {
       let activeFilter = 'all';
       let searchQuery = '';
 
       const searchInput = document.getElementById('searchInput');
       const clearSearchBtn = document.getElementById('clearSearchBtn');
       const pillsContainer = document.getElementById('statusFilterPills');
+
+      await window.AmboCMS.syncComplaints();
 
       function render() {
         const allComplaints = window.AmboCMS.getComplaintsForUser(window.AmboCMS.getCurrentUser());

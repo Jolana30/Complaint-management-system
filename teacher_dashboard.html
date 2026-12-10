@@ -264,6 +264,7 @@
         document.getElementById('decisionNotices').hidden = false;
       }
 
+      await window.AmboCMS.syncComplaints();
       // Only academic cases that name this teacher and that the HoD has already sent on.
       // Disciplinary cases never appear here, even ones about this teacher.
       const assigned = window.AmboCMS.getComplaintsForUser(user);

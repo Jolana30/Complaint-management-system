@@ -116,7 +116,7 @@
 
   <script src="assets/js/app.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const user = window.AmboCMS.getCurrentUser();
       if (!user) {
         window.location.href = 'login.html';
@@ -145,6 +145,7 @@
         document.getElementById('docketTitle').textContent = 'Cases for the President\'s Office';
       }
 
+      await window.AmboCMS.syncComplaints();
       const all = window.AmboCMS.getComplaintsForUser(window.AmboCMS.getCurrentUser());
       // Complaints that name a department's Head: the VPAA handles them in the Head's place.
       const vpaaTriage = c => isVpaa && (c.handlerRole || 'hod') === 'vpaa' && c.track !== 'disciplinary'

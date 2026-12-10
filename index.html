@@ -1692,9 +1692,10 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
-  <script>    document.addEventListener('DOMContentLoaded', () => {
+  <script>    document.addEventListener('DOMContentLoaded', async () => {
       const cms = window.AmboCMS;
       const user = cms.getCurrentUser();
+      if (user) await cms.syncComplaints();
       // Each role only ever gets the cases it may see (same rule as the server).
       const allComplaints = user ? cms.getComplaintsForUser(user) : [];
 

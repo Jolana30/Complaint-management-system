@@ -173,6 +173,7 @@
       const AMBO = window.AmboCMS;
       const user = AMBO.getCurrentUser();
       const complaintId = new URLSearchParams(window.location.search).get('id') || '';
+      if (complaintId) await AMBO.syncComplaint(complaintId);
       const complaint = AMBO.getComplaintById(complaintId);
 
       if (!user || user.role !== 'dc' || !complaint || !AMBO.canView(user, complaint)) {
@@ -259,7 +260,7 @@
         document.getElementById('decisionError').textContent = '';
       }));
 
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
         clearErrors();
         const d = decision();
@@ -293,13 +294,14 @@
         try {
           const applyLinkedEl = document.getElementById('checkApplyCouncilLinked');
           const applyToLinked = !!(applyLinkedEl && !document.getElementById('applyCouncilLinkedWrap').hidden && applyLinkedEl.checked);
-          AMBO.recordCouncilResolution(complaint.id, {
+          await AMBO.recordCouncilResolution(complaint.id, {
             meetingDate: form.meetingDate.value,
             resolutionRef: form.resolutionRef.value,
             decision: d,
             finalPenalty: form.finalPenalty.value,
             reason: form.councilReason.value,
             minutesFileName: file.name,
+            minutesFile: file,
             applyToLinked
           });
         } catch (err) {

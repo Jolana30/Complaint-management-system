@@ -124,6 +124,7 @@
   <script>    document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const complaintId = urlParams.get('id') || 'CMP-102';
+      await window.AmboCMS.syncComplaint(complaintId);
       const complaint = window.AmboCMS.getComplaintById(complaintId);
       const user = window.AmboCMS.getCurrentUser();
 
@@ -158,30 +159,28 @@
       }
 
       const form = document.getElementById('respondForm');
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const responseText = document.getElementById('teacherResponse').value.trim();
         const action = document.getElementById('actionType').value;
         const teacherName = (user && user.name) ? user.name : 'Mr. Eyuel';
 
         const fileInput = document.getElementById('teacherAttachment');
-        const teacherAttachmentName = (fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0].name : (complaint.teacherAttachment || null);
+        const attachmentFile = (fileInput && fileInput.files && fileInput.files[0]) ? fileInput.files[0] : null;
+        const teacherAttachmentName = attachmentFile ? attachmentFile.name : (complaint.teacherAttachment || null);
 
-        let timelineTitle = 'Teacher Progress Update';
-        if (action === 'needs_confirmation') {
-          timelineTitle = 'Proposed Resolution Submitted to HoD';
+        try {
+          await window.AmboCMS.submitTeacherResponse(complaint.id, {
+            responseText,
+            teacherStatus: action,
+            attachmentFile,
+            attachmentName: teacherAttachmentName,
+            teacherName
+          });
+        } catch (err) {
+          window.AmboCMS.showToast(err.message, 'danger');
+          return;
         }
-
-        window.AmboCMS.updateComplaintStatus(complaint.id, {
-          status: action,
-          teacherReply: responseText,
-          teacherAttachment: teacherAttachmentName,
-          assignedTeacher: teacherName,
-          timelineEvent: {
-            title: timelineTitle,
-            text: `Teacher ${teacherName} submitted response: "${responseText.substring(0, 80)}${responseText.length > 80 ? '...' : ''}"`
-          }
-        });
 
         window.AmboCMS.showToast('Response successfully submitted!', 'success');
         setTimeout(() => {

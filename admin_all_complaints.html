@@ -112,11 +112,13 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
-  <script>    document.addEventListener('DOMContentLoaded', () => {
+  <script>    document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       let activeFilter = urlParams.get('status') || 'all';
       let selectedDept = 'all';
       let searchQuery = '';
+
+      await window.AmboCMS.syncComplaints();
 
       const pillsContainer = document.getElementById('adminFilterPills');
       if (activeFilter !== 'all') {

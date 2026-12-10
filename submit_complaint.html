@@ -398,7 +398,7 @@
 
   <script src="assets/js/app.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const editId = urlParams.get('edit');
       const user = window.AmboCMS.getCurrentUser();
@@ -408,6 +408,7 @@
         window.location.href = 'login.html';
         return;
       }
+      await window.AmboCMS.syncComplaints();
 
       const MAX_FILE_BYTES = 5 * 1024 * 1024;
       const ALLOWED_EXTENSIONS = ['pdf', 'png', 'jpg', 'jpeg', 'docx', 'mp3', 'm4a'];
@@ -973,7 +974,7 @@
               attachmentName
             };
 
-            window.AmboCMS.editComplaint(editingComplaint.id, updates);
+            await window.AmboCMS.editComplaint(editingComplaint.id, updates);
             window.AmboCMS.showToast(`Complaint ${editingComplaint.id} updated.`, 'success');
             setTimeout(() => {
               window.location.href = `complaint_details.html?id=${encodeURIComponent(editingComplaint.id)}`;

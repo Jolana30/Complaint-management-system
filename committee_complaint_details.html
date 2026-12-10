@@ -154,9 +154,10 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
-  <script>    document.addEventListener('DOMContentLoaded', () => {
+  <script>    document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const complaintId = urlParams.get('id') || 'CMP-105';
+      await window.AmboCMS.syncComplaint(complaintId);
       const complaint = window.AmboCMS.getComplaintById(complaintId);
       const user = window.AmboCMS.getCurrentUser();
 

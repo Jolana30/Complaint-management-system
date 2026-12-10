@@ -51,7 +51,8 @@ try {
 
     $stmt = $pdo->prepare(
         'INSERT INTO complaint_attachments (complaint_id, uploader_uuid, uploader_role, storage_path, original_filename, mime_type, size_bytes)
-         VALUES (:cid, :uid, :role, :path, :fname, :mime, :sz)'
+         VALUES (:cid, :uid, :role, :path, :fname, :mime, :sz)
+         RETURNING id'
     );
     $stmt->execute([
         'cid' => $complaintId,
@@ -62,9 +63,11 @@ try {
         'mime' => $mimeType,
         'sz' => $sizeBytes,
     ]);
+    $insertedRow = $stmt->fetch();
 
     JsonResponse::send([
         'ok' => true,
+        'attachment_id' => is_array($insertedRow) ? (string) ($insertedRow['id'] ?? '') : null,
         'signed_upload_url' => $signed['signed_url'],
         'storage_path' => $signed['storage_path'],
     ]);

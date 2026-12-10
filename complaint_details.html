@@ -326,9 +326,10 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
-  <script>    document.addEventListener('DOMContentLoaded', () => {
+  <script>    document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const complaintId = urlParams.get('id') || 'CMP-101';
+      await window.AmboCMS.syncComplaint(complaintId);
       const complaint = window.AmboCMS.getComplaintById(complaintId);
       const user = window.AmboCMS.getCurrentUser();
 
@@ -545,7 +546,7 @@
         const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
         let html = '';
         if (complaint.parentCaseId) {
-          const parentObj = window.AmboCMS.getComplaintById(complaint.parentCaseId);
+          const parentObj = complaint.parentCaseSummary || window.AmboCMS.getComplaintById(complaint.parentCaseId);
           html += `
             <div class="dossier-directive-banner info" style="margin-bottom: 12px;">
               <div class="directive-content" style="width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;">
@@ -607,28 +608,28 @@
         linkedSection.innerHTML = html;
         const unlinkSelfBtn = document.getElementById('unlinkSelfBtn');
         if (unlinkSelfBtn) {
-          unlinkSelfBtn.onclick = () => {
+          unlinkSelfBtn.onclick = async () => {
             try {
-              window.AmboCMS.unlinkFromPrimaryCase(complaint.id);
+              await window.AmboCMS.unlinkFromPrimaryCase(complaint.id);
               window.AmboCMS.showToast('Unlinked from primary case.', 'info');
               setTimeout(() => location.reload(), 350);
             } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
           };
         }
         linkedSection.querySelectorAll('.unlink-child-btn').forEach(btn => {
-          btn.onclick = () => {
+          btn.onclick = async () => {
             try {
-              window.AmboCMS.unlinkFromPrimaryCase(btn.getAttribute('data-child-id'));
+              await window.AmboCMS.unlinkFromPrimaryCase(btn.getAttribute('data-child-id'));
               window.AmboCMS.showToast('Companion case unlinked.', 'info');
               setTimeout(() => location.reload(), 350);
             } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
           };
         });
         linkedSection.querySelectorAll('.link-child-btn').forEach(btn => {
-          btn.onclick = () => {
+          btn.onclick = async () => {
             try {
               const cid = btn.getAttribute('data-child-id');
-              window.AmboCMS.linkToPrimaryCase(cid, complaint.id);
+              await window.AmboCMS.linkToPrimaryCase(cid, complaint.id);
               window.AmboCMS.showToast(`${cid} linked under ${complaint.id}.`, 'success');
               setTimeout(() => location.reload(), 350);
             } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
@@ -739,7 +740,7 @@
         declineBtn.onclick = () => setOpen(panel.hidden);
         panel.querySelector('#declineCancelBtn').onclick = () => setOpen(false);
 
-        panel.querySelector('#declineForm').onsubmit = (e) => {
+        panel.querySelector('#declineForm').onsubmit = async (e) => {
           e.preventDefault();
           const kind = panel.querySelector('input[name="declineKind"]:checked').value;
           const facts = factsEl.value.trim();
@@ -753,11 +754,11 @@
           factsEl.removeAttribute('aria-invalid');
           try {
             if (kind === 'false_complaint') {
-              window.AmboCMS.markFalseComplaint(complaint.id, facts);
+              await window.AmboCMS.markFalseComplaint(complaint.id, facts);
               window.AmboCMS.showToast('Declined as a false accusation. The student has been warned and may appeal within 7 days.', 'warning');
             } else {
               const applyLinked = !!(applyLinkedChk && !applyLinkedWrap.hidden && applyLinkedChk.checked);
-              window.AmboCMS.declineComplaint(complaint.id, facts, kind, applyLinked);
+              await window.AmboCMS.declineComplaint(complaint.id, facts, kind, applyLinked);
               window.AmboCMS.showToast(
                 kind === 'identity_required'
                   ? 'Declined because student identity is required to resolve this issue. The student was invited to re-submit unsealed.'
@@ -843,9 +844,11 @@
               required: true
             });
             if (reason) {
-              window.AmboCMS.escalateToAcademicAffairs(complaint.id, reason);
-              window.AmboCMS.showToast('Escalated to Vice President for Academic Affairs (VPAA)!', 'success');
-              setTimeout(() => location.reload(), 400);
+              try {
+                await window.AmboCMS.escalateToAcademicAffairs(complaint.id, reason);
+                window.AmboCMS.showToast('Escalated to Vice President for Academic Affairs (VPAA)!', 'success');
+                setTimeout(() => location.reload(), 400);
+              } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
             }
           };
           if (!vpaaHandles) actionsEl.appendChild(escalateVpaaBtn);
@@ -903,9 +906,11 @@
               tone: 'danger'
             });
             if (result && result.value) {
-              window.AmboCMS.scheduleHearing(complaint.id, result.value, !!result.checked);
-              window.AmboCMS.showToast('Hearing scheduled.', 'success');
-              setTimeout(() => location.reload(), 400);
+              try {
+                await window.AmboCMS.scheduleHearing(complaint.id, result.value, !!result.checked);
+                window.AmboCMS.showToast('Hearing scheduled.', 'success');
+                setTimeout(() => location.reload(), 400);
+              } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
             }
           };
           actionsEl.appendChild(hearingBtn);
@@ -925,9 +930,11 @@
                 required: true
               });
               if (reason) {
-                window.AmboCMS.returnToHod(complaint.id, reason);
-                window.AmboCMS.showToast('Returned to the Department Head.', 'info');
-                setTimeout(() => location.reload(), 400);
+                try {
+                  await window.AmboCMS.returnToHod(complaint.id, reason);
+                  window.AmboCMS.showToast('Returned to the Department Head.', 'info');
+                  setTimeout(() => location.reload(), 400);
+                } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
               }
             };
             actionsEl.appendChild(returnBtn);
@@ -954,7 +961,7 @@
             });
             if (!when) return;
             try {
-              window.AmboCMS.scheduleHearing(complaint.id, when);
+              await window.AmboCMS.scheduleHearing(complaint.id, when);
               window.AmboCMS.showToast('New hearing date set. It is now the deadline for this case.', 'success');
               setTimeout(() => location.reload(), 400);
             } catch (e) { window.AmboCMS.showToast(e.message, 'danger'); }
@@ -1083,14 +1090,14 @@
             remandBtn.setAttribute('aria-expanded', String(!form.hidden));
             if (!form.hidden) (form.querySelector('input') || area).focus();
           };
-          form.addEventListener('submit', (e) => {
+          form.addEventListener('submit', async (e) => {
             e.preventDefault();
             const code = chosen();
             const text = area.value.trim();
             if (!code) { error.textContent = 'Choose why the case is sent back.'; return; }
             if (code === 'other' && text.length < 20) { error.textContent = 'Write the reason in at least 20 characters.'; area.focus(); return; }
             try {
-              window.AmboCMS.remandToDC(complaint.id, { code, text, applyToLinked: !!(remandLinkedChk && remandLinkedChk.checked) });
+              await window.AmboCMS.remandToDC(complaint.id, { code, text, applyToLinked: !!(remandLinkedChk && remandLinkedChk.checked) });
               window.AmboCMS.showToast('Sent back to the Disciplinary Committee. It has 48 hours to set the new hearing date.', 'warning');
               setTimeout(() => location.reload(), 400);
             } catch (err) { error.textContent = err.message; }
@@ -1124,7 +1131,7 @@
             });
             if (!confirmed) return;
             try {
-              window.AmboCMS.promulgatePresidentialDecree(complaint.id, { applyToLinked: linkedChildren.length > 0 });
+              await window.AmboCMS.promulgatePresidentialDecree(complaint.id, { applyToLinked: linkedChildren.length > 0 });
               window.AmboCMS.showToast('Decree issued. The teacher concerned has been notified of the decision.', 'success');
               setTimeout(() => location.reload(), 400);
             } catch (err) {
@@ -1156,26 +1163,20 @@
               required: true
             });
             if (determination) {
-              if (isMisconductAppeal) {
-                // The appeal ruling is the new final penalty; the teacher is told it.
-                window.AmboCMS.promulgatePresidentialDecree(complaint.id, {
-                  appealPenalty: determination,
-                  decreeText: 'Appellate ruling'
-                });
-                window.AmboCMS.showToast('Appeal decision recorded.', 'success');
-              } else {
-                window.AmboCMS.updateComplaintStatus(complaint.id, {
-                  status: 'resolved',
-                  academicDetermination: determination,
-                  adminRemark: `VPAA Determination: ${determination}`,
-                  timelineEvent: {
-                    title: 'Final decision by the VPAA',
-                    text: `The Vice President for Academic Affairs decided: "${determination}".`
-                  }
-                });
-                window.AmboCMS.showToast('Final decision recorded.', 'success');
-              }
-              setTimeout(() => location.reload(), 400);
+              try {
+                if (isMisconductAppeal) {
+                  // The appeal ruling is the new final penalty; the teacher is told it.
+                  await window.AmboCMS.promulgatePresidentialDecree(complaint.id, {
+                    appealPenalty: determination,
+                    decreeText: 'Appellate ruling'
+                  });
+                  window.AmboCMS.showToast('Appeal decision recorded.', 'success');
+                } else {
+                  await window.AmboCMS.submitVpaaDetermination(complaint.id, determination);
+                  window.AmboCMS.showToast('Final decision recorded.', 'success');
+                }
+                setTimeout(() => location.reload(), 400);
+              } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
             }
           };
           actionsEl.appendChild(vpaaBtn);
@@ -1218,7 +1219,7 @@
             });
             if (!result) return;
             try {
-              window.AmboCMS.withdrawComplaint(complaint.id, result.value || '');
+              await window.AmboCMS.withdrawComplaint(complaint.id, result.value || '');
               window.AmboCMS.showToast(`${complaint.id} withdrawn.`, 'info');
               setTimeout(() => location.reload(), 400);
             } catch (err) {
@@ -1255,13 +1256,15 @@
               required: true
             });
             if (grounds) {
-              window.AmboCMS.file7DayAppeal(complaint.id, {
-                track: complaint.track,
-                grounds,
-                appellantRole: 'Complainant Student'
-              });
-              window.AmboCMS.showToast(`7-Day Appeal successfully submitted to ${targetAuthority}!`, 'success');
-              setTimeout(() => location.reload(), 400);
+              try {
+                await window.AmboCMS.file7DayAppeal(complaint.id, {
+                  track: complaint.track,
+                  grounds,
+                  appellantRole: 'Complainant Student'
+                });
+                window.AmboCMS.showToast(`7-Day Appeal successfully submitted to ${targetAuthority}!`, 'success');
+                setTimeout(() => location.reload(), 400);
+              } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
             }
           };
           actionsEl.appendChild(appealBtn);

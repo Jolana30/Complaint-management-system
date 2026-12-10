@@ -110,6 +110,7 @@
     document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const complaintId = urlParams.get('id') || 'CMP-103';
+      await window.AmboCMS.syncComplaint(complaintId);
       const complaint = window.AmboCMS.getComplaintById(complaintId);
 
       if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint)) {
@@ -137,13 +138,18 @@
       }
 
       const form = document.getElementById('confirmForm');
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const closingRemark = document.getElementById('adminClosingRemark').value.trim();
 
         const applyLinkedEl = document.getElementById('checkApplyConfirmLinked');
         const applyToLinked = !!(applyLinkedEl && !document.getElementById('applyConfirmLinkedWrap').hidden && applyLinkedEl.checked);
-        window.AmboCMS.endorseGradeToRegistrar(complaint.id, closingRemark, applyToLinked);
+        try {
+          await window.AmboCMS.endorseGradeToRegistrar(complaint.id, closingRemark, applyToLinked);
+        } catch (err) {
+          window.AmboCMS.showToast(err.message, 'danger');
+          return;
+        }
 
         window.AmboCMS.showToast(`Complaint ${complaint.id} closed. The Registrar is told about any grade change.`, 'success');
         setTimeout(() => {
@@ -161,14 +167,12 @@
           required: true
         });
         if (revisionNote) {
-          window.AmboCMS.updateComplaintStatus(complaint.id, {
-            status: 'in_progress',
-            adminRemark: `Revision requested: ${revisionNote}`,
-            timelineEvent: {
-              title: 'Revision Requested by Admin',
-              text: `Admin requested teacher revisions: "${revisionNote}"`
-            }
-          });
+          try {
+            await window.AmboCMS.requestRevision(complaint.id, revisionNote);
+          } catch (err) {
+            window.AmboCMS.showToast(err.message, 'danger');
+            return;
+          }
 
           window.AmboCMS.showToast('Case returned to Teacher for revision.', 'warning');
           setTimeout(() => {

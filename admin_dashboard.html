@@ -124,13 +124,14 @@
 
   <script src="assets/js/app.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const user = window.AmboCMS.getCurrentUser();
       if (!user) {
         window.location.href = 'login.html';
         return;
       }
 
+      await window.AmboCMS.syncComplaints();
       // The Gender Directorate uses this page read-only. The HoD never gets a gender or Disciplinary Committee view:
       // disciplinary cases go straight to Disciplinary Committee and are not the HoD's business.
       const isGenderView = user.role === 'gender';

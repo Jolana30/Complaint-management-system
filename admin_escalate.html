@@ -142,6 +142,7 @@
   <script>    document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const complaintId = urlParams.get('id') || 'CMP-101';
+      await window.AmboCMS.syncComplaint(complaintId);
       const complaint = window.AmboCMS.getComplaintById(complaintId);
 
       if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint)) {
@@ -176,17 +177,22 @@
       });
 
       const form = document.getElementById('escalateForm');
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const reason = document.getElementById('escalationReason').value.trim();
         const authority = document.getElementById('escalationAuthority').value;
 
-        if (authority === 'academic_affairs') {
-          window.AmboCMS.escalateToAcademicAffairs(complaint.id, reason);
-          window.AmboCMS.showToast(`Complaint ${complaint.id} escalated to Academic Affairs (VPAA)!`, 'success');
-        } else {
-          window.AmboCMS.jointReferralToDCandCouncil(complaint.id, reason, document.getElementById('genderRelated').checked);
-          window.AmboCMS.showToast(`Complaint ${complaint.id} referred to Disciplinary Committee. The course teacher no longer has access.`, 'success');
+        try {
+          if (authority === 'academic_affairs') {
+            await window.AmboCMS.escalateToAcademicAffairs(complaint.id, reason);
+            window.AmboCMS.showToast(`Complaint ${complaint.id} escalated to Academic Affairs (VPAA)!`, 'success');
+          } else {
+            await window.AmboCMS.jointReferralToDCandCouncil(complaint.id, reason, document.getElementById('genderRelated').checked);
+            window.AmboCMS.showToast(`Complaint ${complaint.id} referred to Disciplinary Committee. The course teacher no longer has access.`, 'success');
+          }
+        } catch (err) {
+          window.AmboCMS.showToast(err.message, 'danger');
+          return;
         }
 
         setTimeout(() => {

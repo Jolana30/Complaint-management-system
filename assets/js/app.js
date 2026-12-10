@@ -6,6 +6,7 @@
     USER: 'ambo_cms_user',
     COMPLAINTS: 'ambo_cms_complaints',
     DATA_VERSION: 'ambo_cms_data_version',
+    DATA_SOURCE: 'ambo_cms_data_source',
     TEACHER_NOTICES: 'ambo_cms_teacher_notices',
     SESSION: 'ambo_cms_session',
   };
@@ -320,6 +321,17 @@
   ];
 
   function getComplaints() {
+    if (isSignedIn()) {
+      if (localStorage.getItem(STORAGE_KEYS.DATA_SOURCE) !== 'api') {
+        return [];
+      }
+      try {
+        const rawApi = localStorage.getItem(STORAGE_KEYS.COMPLAINTS);
+        return rawApi ? JSON.parse(rawApi) : [];
+      } catch (e) {
+        return [];
+      }
+    }
     if (localStorage.getItem(STORAGE_KEYS.DATA_VERSION) !== DATA_VERSION) {
       localStorage.removeItem(STORAGE_KEYS.COMPLAINTS);
       localStorage.removeItem('ambo_cms_roster'); // demo course list is re-seeded with the new shape
@@ -339,6 +351,147 @@
 
   function saveComplaints(complaints) {
     localStorage.setItem(STORAGE_KEYS.COMPLAINTS, JSON.stringify(complaints));
+  }
+
+  function normalizeTimelineEntry(t) {
+    if (!t || typeof t !== 'object') return { time: '', title: '', text: '' };
+    const rawTime = String(t.time || t.created_at || '');
+    return {
+      time: rawTime.replace('T', ' ').substring(0, 16),
+      title: String(t.title || ''),
+      text: String(t.text || t.description || ''),
+      actorRole: t.actorRole || t.actor_role || '',
+    };
+  }
+
+  function normalizeServerComplaint(row) {
+    if (!row || typeof row !== 'object') return null;
+    if (row.studentName !== undefined && row.student_name === undefined) return row;
+    const isSealed = !!(row.is_identity_sealed || row.isIdentitySealed);
+    const hasCouncil = !!(row.council_resolution_ref || row.council_decision || row.council_final_penalty);
+    const council = hasCouncil ? {
+      meetingDate: row.council_meeting_date || '',
+      resolutionRef: row.council_resolution_ref || '',
+      decision: row.council_decision || 'kept',
+      dcPenalty: row.dc_recommended_penalty || '',
+      finalPenalty: row.council_final_penalty || '',
+      reason: row.council_reason || null,
+      minutesAttachmentId: row.council_minutes_attachment_id || null,
+    } : (row.council || null);
+
+    return {
+      id: String(row.id || ''),
+      studentUuid: row.student_uuid || null,
+      studentName: row.student_name || 'Student',
+      studentId: row.student_id || '',
+      department: row.department || 'Information Technology',
+      course: row.course || 'General',
+      category: row.category || 'Assessment & Grading',
+      track: row.track || (row.severity === 'serious' ? 'disciplinary' : 'academic'),
+      isGenderRelated: !!(row.is_gender_related && row.is_gender_related !== 'f' && row.is_gender_related !== 'false'),
+      isIdentitySealed: isSealed,
+      isAnonymous: isSealed,
+      severity: row.severity || 'normal',
+      urgency: row.urgency || 'medium',
+      title: row.title || '',
+      message: row.message || '',
+      status: row.status || 'pending',
+      assignedTeacher: row.assigned_teacher || null,
+      assignedTeacherUuid: row.assigned_teacher_uuid || null,
+      handlerRole: row.handler_role || 'hod',
+      adminRemark: row.admin_remark || null,
+      teacherReply: row.teacher_reply || null,
+      teacherAttachment: row.teacher_attachment || null,
+      declineReason: row.decline_reason || null,
+      declineReasonType: row.decline_reason_type || null,
+      committeeDecision: row.committee_decision || null,
+      dcRecommendedPenalty: row.dc_recommended_penalty || null,
+      presidentialDecree: row.presidential_decree || null,
+      finalPenalty: row.final_penalty || null,
+      academicDetermination: row.academic_determination || null,
+      submittedDate: row.submitted_date || '',
+      incidentDate: row.incident_date || row.submitted_date || '',
+      attachmentName: row.attachment_name || null,
+      slaDueAt: row.sla_due_at || null,
+      appealDeadlineAt: row.appeal_deadline_at || null,
+      hearingDate: row.hearing_date || null,
+      remandCount: Number(row.remand_count || 0),
+      remandReason: row.remand_reason_code ? { code: row.remand_reason_code, text: row.remand_reason_text || null } : null,
+      parentCaseId: row.parent_case_id || null,
+      council,
+      timeline: Array.isArray(row.timeline) ? row.timeline.map(normalizeTimelineEntry) : [],
+      attachments: Array.isArray(row.attachments) ? row.attachments : [],
+      linkedCases: Array.isArray(row.linked_cases) ? row.linked_cases.map(normalizeServerComplaint) : null,
+      relatedCases: Array.isArray(row.related_cases) ? row.related_cases.map(normalizeServerComplaint) : null,
+      parentCaseSummary: row.parent_case_summary ? normalizeServerComplaint(row.parent_case_summary) : null,
+    };
+  }
+
+  function upsertLocalComplaint(mapped) {
+    if (!mapped || !mapped.id) return null;
+    const list = getComplaints();
+    const idx = list.findIndex(c => c.id === mapped.id);
+    if (idx >= 0) {
+      const prev = list[idx];
+      list[idx] = {
+        ...prev,
+        ...mapped,
+        timeline: mapped.timeline && mapped.timeline.length ? mapped.timeline : (prev.timeline || []),
+      };
+    } else {
+      list.unshift(mapped);
+    }
+    if (isSignedIn()) {
+      localStorage.setItem(STORAGE_KEYS.DATA_SOURCE, 'api');
+    }
+    saveComplaints(list);
+    return mapped;
+  }
+
+  let syncComplaintsPromise = null;
+  async function syncComplaints(force = false) {
+    if (!isSignedIn()) return getComplaints();
+    if (syncComplaintsPromise && !force) return syncComplaintsPromise;
+    syncComplaintsPromise = (async () => {
+      const res = await apiRequest('api/complaints/index.php', { method: 'GET' });
+      if (res.ok && Array.isArray(res.complaints)) {
+        const mapped = res.complaints.map(normalizeServerComplaint).filter(Boolean);
+        localStorage.setItem(STORAGE_KEYS.DATA_SOURCE, 'api');
+        saveComplaints(mapped);
+        return mapped;
+      }
+      return getComplaints();
+    })().finally(() => { syncComplaintsPromise = null; });
+    return syncComplaintsPromise;
+  }
+
+  async function syncComplaint(id) {
+    const ref = normalizeReference(id);
+    if (!isSignedIn()) return getComplaintById(ref);
+    const res = await apiRequest(`api/complaints/index.php?id=${encodeURIComponent(ref)}`, { method: 'GET' });
+    if (res.ok && res.complaint) {
+      const mapped = normalizeServerComplaint(res.complaint);
+      upsertLocalComplaint(mapped);
+      return mapped;
+    }
+    return null;
+  }
+
+  async function runServerTransition(id, action, payload = {}) {
+    if (!isSignedIn()) return null;
+    const res = await apiRequest('api/complaints/transition.php', {
+      method: 'POST',
+      body: JSON.stringify({ id, action, ...payload })
+    });
+    if (!res.ok) {
+      throw new Error(res.error || 'Could not complete workflow action.');
+    }
+    if (res.complaint) {
+      const mapped = normalizeServerComplaint(res.complaint);
+      upsertLocalComplaint(mapped);
+      return mapped;
+    }
+    return null;
   }
 
   // Case references are random, e.g. AMB-7K3Q-X9PD, and are all a person needs to track a
@@ -428,8 +581,11 @@
   function canView(user, c) {
     if (!user || !c) return false;
     switch (user.role) {
-      case 'student':
-        return !!user.studentId && c.studentId === user.studentId;
+      case 'student': {
+        const sid = String(user.studentId || user.institutional_id || '').trim().toLowerCase();
+        return (!!sid && String(c.studentId || '').trim().toLowerCase() === sid)
+          || (!!user.id && !!c.studentUuid && String(c.studentUuid) === String(user.id));
+      }
       case 'teacher':
         return !isDisciplinary(c) && TEACHER_STATUSES.includes(c.status) && c.assignedTeacher === user.name;
       case 'hod':
@@ -977,7 +1133,7 @@
   // --- ACTOR SPECIFIC WORKFLOW ACTIONS ---
 
   // 1. Department Head: confirm (or correct) the teacher the student named and send the case on
-  function assignTeacher(id, teacherName, isBlindReview, remark, applyToLinked) {
+  async function assignTeacher(id, teacherName, isBlindReview, remark, applyToLinked) {
     const existing = getComplaintById(id);
     if (!existing || isDisciplinary(existing)) {
       throw new Error('Disciplinary cases are never sent to a teacher.');
@@ -985,6 +1141,14 @@
     teacherName = (teacherName || existing.assignedTeacher || '').trim();
     if (!teacherName) {
       throw new Error('Name the teacher concerned before sending the case on.');
+    }
+    if (isSignedIn()) {
+      return runServerTransition(id, 'assign_teacher', {
+        assigned_teacher: teacherName,
+        blind_review: !!isBlindReview,
+        admin_remark: remark || 'Assigned to course teacher for academic review.',
+        apply_to_linked: !!applyToLinked,
+      });
     }
     const corrected = teacherName !== (existing.assignedTeacher || '');
     const blindNotice = isBlindReview ? ' [Blind Review Protocol Active: Student details redacted]' : '';
@@ -1014,7 +1178,13 @@
   // 2. Department Head: Endorse the teacher's resolution.
   // Not every fix is a grade (attendance, records), so the wording stays neutral; the
   // Registrar is told only when a grade changes. Name kept for existing callers.
-  function endorseGradeToRegistrar(id, remark, applyToLinked) {
+  async function endorseGradeToRegistrar(id, remark, applyToLinked) {
+    if (isSignedIn()) {
+      return runServerTransition(id, 'endorse_grade', {
+        remark: remark || 'Department Head endorsed the resolution.',
+        apply_to_linked: !!applyToLinked,
+      });
+    }
     const updated = updateComplaintStatus(id, {
       status: 'resolved',
       adminRemark: `Resolution endorsed: ${remark || 'Department Head endorsed the resolution.'}`,
@@ -1038,8 +1208,74 @@
     return updated;
   }
 
+  // 2b. Teacher submits response (needs_confirmation or in_progress)
+  async function submitTeacherResponse(id, { responseText, teacherStatus, attachmentFile, attachmentName, teacherName } = {}) {
+    if (isSignedIn()) {
+      let uploadedName = attachmentName || null;
+      if (attachmentFile) {
+        const up = await uploadAttachment(id, attachmentFile);
+        if (!up.ok) throw new Error(up.error || 'Could not upload attachment.');
+        uploadedName = attachmentFile.name;
+      }
+      return runServerTransition(id, 'teacher_respond', {
+        teacher_reply: responseText,
+        teacher_status: teacherStatus || 'needs_confirmation',
+        teacher_attachment: uploadedName,
+      });
+    }
+    const timelineTitle = teacherStatus === 'needs_confirmation'
+      ? 'Proposed Resolution Submitted to HoD'
+      : 'Teacher Progress Update';
+    return updateComplaintStatus(id, {
+      status: teacherStatus || 'needs_confirmation',
+      teacherReply: responseText,
+      teacherAttachment: attachmentName || null,
+      assignedTeacher: teacherName,
+      timelineEvent: {
+        title: timelineTitle,
+        text: `Teacher ${teacherName} submitted response: "${responseText.substring(0, 80)}${responseText.length > 80 ? '...' : ''}"`
+      }
+    });
+  }
+
+  // 2c. HoD asks teacher to revise
+  async function requestRevision(id, note) {
+    if (isSignedIn()) {
+      return runServerTransition(id, 'request_revision', { reason: note });
+    }
+    return updateComplaintStatus(id, {
+      status: 'in_progress',
+      adminRemark: `Revision requested: ${note}`,
+      timelineEvent: {
+        title: 'Revision Requested by Admin',
+        text: `Admin requested teacher revisions: "${note}"`
+      }
+    });
+  }
+
+  // 2d. VPAA final determination on academic appeal
+  async function submitVpaaDetermination(id, determination, warningDecision = null) {
+    if (isSignedIn()) {
+      const payload = { determination };
+      if (warningDecision) payload.warning_decision = warningDecision;
+      return runServerTransition(id, 'vpaa_determination', payload);
+    }
+    return updateComplaintStatus(id, {
+      status: 'resolved',
+      academicDetermination: determination,
+      adminRemark: `VPAA Determination: ${determination}`,
+      timelineEvent: {
+        title: 'Final decision by the VPAA',
+        text: `The Vice President for Academic Affairs decided: "${determination}".`
+      }
+    });
+  }
+
   // 4. Department Head or Teacher: Escalate Academic Impasse to Academic Affairs (VPAA)
-  function escalateToAcademicAffairs(id, reason) {
+  async function escalateToAcademicAffairs(id, reason) {
+    if (isSignedIn()) {
+      return runServerTransition(id, 'escalate_vpaa', { reason });
+    }
     return updateComplaintStatus(id, {
       status: 'academic_appeal',
       adminRemark: `Escalated to Academic Affairs (VPAA): "${reason}"`,
@@ -1063,7 +1299,13 @@
   }
 
   // 6. Gender Directorate / HoD: Joint Referral to Disciplinary Committee & University Council
-  function jointReferralToDCandCouncil(id, dossierSummary, isGenderRelated) {
+  async function jointReferralToDCandCouncil(id, dossierSummary, isGenderRelated) {
+    if (isSignedIn()) {
+      return runServerTransition(id, 'refer_to_dc', {
+        reason: dossierSummary,
+        is_gender_related: !!isGenderRelated,
+      });
+    }
     // HoD refers a case to Disciplinary Committee. The Council only sees it after Disciplinary Committee sends its recommendation.
     const item = getComplaintById(id);
     if (item) {
@@ -1086,10 +1328,16 @@
 
   // 6b. Disciplinary Committee: schedule a hearing (new disciplinary case, or a complaint the HoD flagged as possibly false)
   // The hearing date becomes the case's deadline (after a send-back the Committee has 48 hours to set it).
-  function scheduleHearing(id, hearingDate, applyToLinked) {
+  async function scheduleHearing(id, hearingDate, applyToLinked) {
     const when = String(hearingDate || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(when) || isNaN(Date.parse(when))) throw new Error('Write the hearing date as YYYY-MM-DD.');
     if (when < new Date().toISOString().split('T')[0]) throw new Error('The hearing date cannot be in the past.');
+    if (isSignedIn()) {
+      return runServerTransition(id, 'schedule_hearing', {
+        hearing_date: when,
+        apply_to_linked: !!applyToLinked,
+      });
+    }
     const again = (getComplaintById(id) || {}).status === 'dc_hearing';
     const updated = updateComplaintStatus(id, {
       status: 'dc_hearing',
@@ -1109,7 +1357,10 @@
   }
 
   // 6c. Disciplinary Committee: this is really an academic matter, send it to the HoD
-  function returnToHod(id, reason) {
+  async function returnToHod(id, reason) {
+    if (isSignedIn()) {
+      return runServerTransition(id, 'return_to_hod', { reason });
+    }
     return updateComplaintStatus(id, {
       status: 'pending',
       track: 'academic',
@@ -1123,8 +1374,17 @@
   }
 
   // 7. Disciplinary Committee: Formulate Statutory Sanction Recommendation
-  function submitDcRecommendation(id, hearingData) {
+  async function submitDcRecommendation(id, hearingData) {
     const hearingDate = hearingData.hearingDate || new Date().toISOString().split('T')[0];
+    if (isSignedIn()) {
+      return runServerTransition(id, 'submit_dc_recommendation', {
+        hearing_date: hearingDate,
+        finding_ruling: hearingData.findingRuling || 'Substantiated',
+        action_recommended: hearingData.actionRecommended,
+        decision_text: hearingData.decisionText || hearingData.findings || '',
+        apply_to_linked: !!(hearingData && hearingData.applyToLinked),
+      });
+    }
     const updated = updateComplaintStatus(id, {
       status: 'sanction_recommended',
       committeeDecision: hearingData.decisionText || hearingData.findings,
@@ -1170,12 +1430,31 @@
     return { meetingDate: date, resolutionRef: ref, decision: data.decision, dcPenalty, finalPenalty, reason: reason || null, minutesFileName: data.minutesFileName.trim() };
   }
 
-  function recordCouncilResolution(id, data) {
+  async function recordCouncilResolution(id, data) {
     const complaint = getComplaintById(id);
     if (!complaint || complaint.status !== 'sanction_recommended') {
       throw new Error('A Council resolution can only be recorded after Disciplinary Committee has recommended a penalty.');
     }
     const c = validateCouncilResolution(complaint, data);
+    if (isSignedIn()) {
+      let minutesAttachmentId = data.minutesAttachmentId || null;
+      if (!minutesAttachmentId && data.minutesFile) {
+        const up = await uploadAttachment(id, data.minutesFile);
+        if (!up.ok || !up.attachmentId) {
+          throw new Error(up.error || 'Could not upload signed Council minutes.');
+        }
+        minutesAttachmentId = up.attachmentId;
+      }
+      return runServerTransition(id, 'record_council_resolution', {
+        council_meeting_date: c.meetingDate,
+        council_resolution_ref: c.resolutionRef,
+        council_decision: c.decision,
+        council_final_penalty: c.finalPenalty,
+        council_reason: c.reason,
+        council_minutes_attachment_id: minutesAttachmentId,
+        apply_to_linked: !!(data && data.applyToLinked),
+      });
+    }
     const title = c.decision === 'increased' ? 'University Council Increased the Penalty'
       : c.decision === 'decreased' ? 'University Council Decreased the Penalty'
       : 'University Council Kept the Disciplinary Committee Penalty';
@@ -1289,15 +1568,22 @@
 
   // 8. University President: Promulgate Final Executive Sanction Decree
   // The President endorses the Council's final penalty. After an appeal the President may set a new one.
-  function promulgatePresidentialDecree(id, decreeData) {
+  async function promulgatePresidentialDecree(id, decreeData) {
     const complaint = getComplaintById(id);
     if (!complaint) return null;
     let finalPenalty = complaint.council ? complaint.council.finalPenalty : '';
-    if (complaint.status === 'president_review' && decreeData.appealPenalty) finalPenalty = decreeData.appealPenalty.trim();
+    if (complaint.status === 'president_review' && decreeData && decreeData.appealPenalty) finalPenalty = decreeData.appealPenalty.trim();
     if (!['council_decided', 'president_review'].includes(complaint.status) || !finalPenalty) {
       throw new Error("Record the University Council's decision before the decree.");
     }
-    const note = (decreeData.decreeText || '').trim();
+    if (isSignedIn()) {
+      return runServerTransition(id, 'promulgate_decree', {
+        appeal_penalty: (decreeData && decreeData.appealPenalty) ? decreeData.appealPenalty.trim() : undefined,
+        decree_text: (decreeData && decreeData.decreeText) ? decreeData.decreeText.trim() : '',
+        apply_to_linked: !!(decreeData && decreeData.applyToLinked),
+      });
+    }
+    const note = ((decreeData && decreeData.decreeText) || '').trim();
     const ref = complaint.council ? complaint.council.resolutionRef : '';
     const updated = updateComplaintStatus(id, {
       status: 'resolved',
@@ -1330,11 +1616,18 @@
   };
 
   // reason = { code, text }: a reason from the list, or 'other' with the President's own words.
-  function remandToDC(id, reason) {
+  async function remandToDC(id, reason) {
     const code = reason && reason.code;
     const note = String((reason && reason.text) || '').trim();
     if (!REMAND_REASONS[code]) throw new Error('Choose why the case is sent back.');
     if (code === 'other' && note.length < 20) throw new Error('Write the reason in at least 20 characters.');
+    if (isSignedIn()) {
+      return runServerTransition(id, 'remand_dc', {
+        reason_code: code,
+        reason_text: note,
+        apply_to_linked: !!(reason && reason.applyToLinked),
+      });
+    }
     const remandReason = code === 'other' ? note : REMAND_REASONS[code] + (note ? `. ${note}` : '');
     const c = getComplaintById(id);
     // The President receives the case only once the University Council has decided.
@@ -1360,7 +1653,20 @@
   }
 
   // 10. Student or Faculty: File 7-Day Statutory Right of Appeal
-  function file7DayAppeal(id, appealData) {
+  async function file7DayAppeal(id, appealData) {
+    if (isSignedIn()) {
+      const res = await apiRequest('api/complaints/appeal.php', {
+        method: 'POST',
+        body: JSON.stringify({ id, grounds: appealData.grounds })
+      });
+      if (!res.ok) throw new Error(res.error || 'Could not file appeal.');
+      if (res.complaint) {
+        const mapped = normalizeServerComplaint(res.complaint);
+        upsertLocalComplaint(mapped);
+        return mapped;
+      }
+      return null;
+    }
     const isAcademic = appealData.track === 'academic';
     const targetBody = isAcademic ? 'Vice President for Academic Affairs (VPAA)' : 'University President (Appellate Review)';
     const nextStatus = isAcademic ? 'academic_appeal' : 'president_review';
@@ -1400,7 +1706,7 @@
   }
 
   // "Not upheld" / "Needs identity": fails or cannot be verified anonymously, made in good faith. No warning. Facts are required.
-  function declineComplaint(id, facts, type, applyToLinked) {
+  async function declineComplaint(id, facts, type, applyToLinked) {
     const c = getComplaintById(id);
     const declineType = type || 'not_upheld';
     if (declineType === 'identity_required') {
@@ -1409,6 +1715,13 @@
       }
     }
     facts = requireFacts(facts);
+    if (isSignedIn()) {
+      return runServerTransition(id, 'decline_complaint', {
+        facts,
+        decline_reason_type: declineType,
+        apply_to_linked: !!applyToLinked,
+      });
+    }
     const updated = updateComplaintStatus(id, {
       status: 'declined',
       declineReason: facts,
@@ -1435,6 +1748,10 @@
   function getLinkedChildren(primaryId, user) {
     const u = user || getCurrentUser();
     if (!u || !STAFF_LINK_ROLES.includes(u.role)) return [];
+    const base = getComplaintById(primaryId);
+    if (isSignedIn() && base && Array.isArray(base.linkedCases)) {
+      return base.linkedCases;
+    }
     return getComplaints().filter(c => c.parentCaseId === primaryId && canView(u, c));
   }
 
@@ -1443,6 +1760,9 @@
     if (!u || !STAFF_LINK_ROLES.includes(u.role)) return [];
     const base = getComplaintById(complaintId);
     if (!base || !canView(u, base) || base.parentCaseId) return [];
+    if (isSignedIn() && Array.isArray(base.relatedCases)) {
+      return base.relatedCases;
+    }
     const disc = isDisciplinary(base);
     const dept = String(base.department || '').trim().toLowerCase();
     const course = String(base.course || '').trim().toLowerCase();
@@ -1476,10 +1796,19 @@
     }
   }
 
-  function linkToPrimaryCase(childId, primaryId) {
+  async function linkToPrimaryCase(childId, primaryId) {
     const u = getCurrentUser();
     if (!childId || !primaryId || childId === primaryId) {
       throw new Error('Choose a different complaint as the primary case.');
+    }
+    if (isSignedIn()) {
+      const res = await apiRequest('api/complaints/link.php', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'link', child_id: childId, primary_id: primaryId })
+      });
+      if (!res.ok) throw new Error(res.error || 'Could not link complaint.');
+      await syncComplaint(primaryId);
+      return getComplaintById(childId);
     }
     const child = getComplaintById(childId);
     const primary = getComplaintById(primaryId);
@@ -1518,17 +1847,20 @@
         text: `Companion case ${child.id} was linked under this primary case by ${u.name || u.role}.`
       }
     });
-    if (isSignedIn()) {
-      apiRequest('api/complaints/link.php', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'link', child_id: child.id, primary_id: primary.id })
-      }).catch(() => {});
-    }
     return getComplaintById(child.id);
   }
 
-  function unlinkFromPrimaryCase(childId) {
+  async function unlinkFromPrimaryCase(childId) {
     const u = getCurrentUser();
+    if (isSignedIn()) {
+      const res = await apiRequest('api/complaints/link.php', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'unlink', child_id: childId })
+      });
+      if (!res.ok) throw new Error(res.error || 'Could not unlink complaint.');
+      await syncComplaint(childId);
+      return getComplaintById(childId);
+    }
     const child = getComplaintById(childId);
     if (!child || !canView(u, child)) throw new Error('Complaint not found.');
     assertCanManageDemoLinking(child, u);
@@ -1548,12 +1880,6 @@
           text: `Companion case ${child.id} was unlinked from this primary case by ${u.name || u.role}.`
         }
       });
-    }
-    if (isSignedIn()) {
-      apiRequest('api/complaints/link.php', {
-        method: 'POST',
-        body: JSON.stringify({ action: 'unlink', child_id: child.id })
-      }).catch(() => {});
     }
     return getComplaintById(child.id);
   }
@@ -1577,11 +1903,22 @@
 
   // "False complaint": the student knew it was untrue. Needs facts and proof from staff; gives a warning
   // that counts only after the 7-day appeal to the VPAA, and stops counting after one academic year.
-  function markFalseComplaint(id, facts) {
+  async function markFalseComplaint(id, facts, proofAttachmentId = null) {
     const c = getComplaintById(id);
     if (!c || isDisciplinary(c)) throw new Error('A disciplinary complaint is decided by the Disciplinary Committee.');
     facts = requireFacts(facts);
-    if (!c.teacherAttachment) throw new Error('Attach the proof first (for example the original exam paper). Ask the teacher to add it to their response.');
+    if (!c.teacherAttachment && !proofAttachmentId) throw new Error('Attach the proof first (for example the original exam paper). Ask the teacher to add it to their response.');
+    if (isSignedIn()) {
+      let proofId = proofAttachmentId;
+      if (!proofId && Array.isArray(c.attachments)) {
+        const staffAtt = c.attachments.find(a => a.uploader_role !== 'student');
+        if (staffAtt && staffAtt.id) proofId = staffAtt.id;
+      }
+      return runServerTransition(id, 'mark_false_complaint', {
+        facts,
+        proof_attachment_id: proofId || '',
+      });
+    }
     const issued = new Date();
     return updateComplaintStatus(id, {
       status: 'declined',
@@ -1597,7 +1934,7 @@
   }
 
   // Student: withdraw an academic complaint before it closes. Never on the disciplinary track.
-  function withdrawComplaint(id, reason) {
+  async function withdrawComplaint(id, reason) {
     const c = getComplaintById(id);
     const user = getCurrentUser();
     if (!canWithdraw(user, c)) {
@@ -1606,6 +1943,9 @@
         : 'This complaint can no longer be withdrawn.');
     }
     const why = (reason || '').trim();
+    if (isSignedIn()) {
+      return runServerTransition(id, 'withdraw', { reason: why });
+    }
     return updateComplaintStatus(id, {
       status: 'withdrawn',
       adminRemark: `Withdrawn by the student${why ? `: "${why}"` : '.'}`,
@@ -1616,7 +1956,32 @@
     });
   }
 
-  function editComplaint(id, updates) {
+  async function editComplaint(id, updates) {
+    if (isSignedIn()) {
+      const res = await apiRequest('api/complaints/update.php', {
+        method: 'POST',
+        body: JSON.stringify({
+          id,
+          department: updates.department,
+          course: updates.course,
+          category: updates.category,
+          urgency: updates.urgency,
+          title: updates.title,
+          message: updates.message,
+          incident_date: updates.incidentDate,
+          attachment_name: updates.attachmentName,
+          teacher_name: updates.teacherName,
+          is_identity_sealed: updates.isIdentitySealed,
+        })
+      });
+      if (!res.ok) throw new Error(res.error || 'Could not update complaint.');
+      if (res.complaint) {
+        const mapped = normalizeServerComplaint(res.complaint);
+        upsertLocalComplaint(mapped);
+        return mapped;
+      }
+      return null;
+    }
     const list = getComplaints();
     const idx = list.findIndex(c => c.id === id);
     if (idx === -1) return null;
@@ -1699,13 +2064,23 @@
     return LEGACY_ROLES[role] || role;
   }
 
+  function normalizeUserShape(user) {
+    if (!user || typeof user !== 'object') return null;
+    const role = normalizeRole(user.role);
+    const out = { ...user, role };
+    if (!out.studentId && role === 'student' && out.institutional_id) {
+      out.studentId = out.institutional_id;
+    }
+    return out;
+  }
+
   function getCurrentUser() {
     const raw = localStorage.getItem(STORAGE_KEYS.USER);
     if (!raw) return null;
     try {
-      const user = JSON.parse(raw);
-      if (user && LEGACY_ROLES[user.role]) {
-        user.role = normalizeRole(user.role);
+      const parsed = JSON.parse(raw);
+      const user = normalizeUserShape(parsed);
+      if (user && (user.role !== parsed.role || user.studentId !== parsed.studentId)) {
         localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
       }
       return user;
@@ -1718,7 +2093,7 @@
     if (!user) {
       localStorage.removeItem(STORAGE_KEYS.USER);
     } else {
-      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(user));
+      localStorage.setItem(STORAGE_KEYS.USER, JSON.stringify(normalizeUserShape(user)));
     }
   }
 
@@ -1742,13 +2117,21 @@
     }
   }
 
+  function clearCachedComplaints() {
+    localStorage.removeItem(STORAGE_KEYS.COMPLAINTS);
+    localStorage.removeItem(STORAGE_KEYS.DATA_SOURCE);
+    localStorage.removeItem(STORAGE_KEYS.TEACHER_NOTICES);
+  }
+
   function setSession(session, user) {
     if (!session) {
       localStorage.removeItem(STORAGE_KEYS.SESSION);
+      clearCachedComplaints();
       return;
     }
+    clearCachedComplaints();
     localStorage.setItem(STORAGE_KEYS.SESSION, JSON.stringify(session));
-    if (user) setCurrentUser({ ...user, role: normalizeRole(user.role) });
+    if (user) setCurrentUser(normalizeUserShape(user));
   }
 
   function isSignedIn() {
@@ -2645,8 +3028,7 @@
           </button>
         `;
 
-        userBadgeContainer.innerHTML = `
-          ${profilePillHtml}
+        const demoSwitchHtml = isSignedIn() ? '' : `
           <select id="quickDemoSwitch" class="nav-user-select" title="Demo only: switch role">
             <option value="student" ${user.role === 'student' ? 'selected' : ''}>Abebe (Student)</option>
             <option value="teacher" ${user.role === 'teacher' ? 'selected' : ''}>Mr. Eyuel (Teacher)</option>
@@ -2657,6 +3039,11 @@
             <option value="president" ${user.role === 'president' ? 'selected' : ''}>Prof. Bayisa (President)</option>
             <option value="sysadmin" ${user.role === 'sysadmin' ? 'selected' : ''}>Ato Kebede (System Administrator)</option>
           </select>
+        `;
+
+        userBadgeContainer.innerHTML = `
+          ${profilePillHtml}
+          ${demoSwitchHtml}
           <button class="nav-logout-btn" id="logoutBtn" title="Sign out">Sign Out</button>
         `;
         const logoutBtn = document.getElementById('logoutBtn');
@@ -3074,7 +3461,7 @@
       if (!putResp.ok) {
         return { ok: false, error: `File upload failed (${putResp.status}).` };
       }
-      return { ok: true, storagePath: signed.storage_path };
+      return { ok: true, storagePath: signed.storage_path, attachmentId: signed.attachment_id || null };
     } catch (err) {
       return { ok: false, error: err && err.message ? err.message : 'File upload failed.' };
     }
@@ -3108,11 +3495,12 @@
         const up = await uploadAttachment(serverRecord.id, data.attachmentFile);
         if (!up.ok) uploadError = up.error;
       }
-      const synced = addComplaint({
-        ...data,
-        id: serverRecord.id
-      });
+      const mapped = normalizeServerComplaint(serverRecord);
+      const synced = upsertLocalComplaint(mapped);
       return { ok: true, source: 'api', complaint: synced, uploadError };
+    }
+    if (isSignedIn()) {
+      throw new Error(apiRes.error || 'Could not submit your complaint. Please try again.');
     }
     const created = addComplaint(data);
     return { ok: true, source: 'local', complaint: created };
@@ -3173,11 +3561,16 @@
 
   window.AmboCMS = {
     getComplaints,
+    syncComplaints,
+    syncComplaint,
     getComplaintById,
     addComplaint,
     updateComplaintStatus,
     assignTeacher,
     endorseGradeToRegistrar,
+    submitTeacherResponse,
+    requestRevision,
+    submitVpaaDetermination,
     escalateToAcademicAffairs,
     issueAntiRetaliationOrder,
     jointReferralToDCandCouncil,
@@ -3294,8 +3687,8 @@
   };
   const HOME_PAGES = {
     student: 'student_dashboard.html', teacher: 'teacher_dashboard.html', hod: 'admin_dashboard.html',
-    gender: 'admin_dashboard.html', dc: 'committee_dashboard.html', president: 'committee_dashboard.html',
-    sysadmin: 'sysadmin_dashboard.html',
+    gender: 'admin_dashboard.html', dc: 'committee_dashboard.html', vpaa: 'committee_dashboard.html?view=executive',
+    president: 'committee_dashboard.html?view=executive', sysadmin: 'sysadmin_dashboard.html',
   };
   function guardPage() {
     const page = window.location.pathname.split('/').pop() || 'index.html';
