@@ -989,6 +989,86 @@
     adminLog('Course entry removed', `${entry.department}, ${entry.semester}`, `${entry.courseCode} section ${entry.section}: ${t.teacherName} (${entry.teacherStaffId})`);
   }
 
+  function mapServerRosterEntry(r) {
+    return {
+      id: String(r.id || ''),
+      courseCode: String(r.course_code || ''),
+      courseName: String(r.course_name || ''),
+      section: String(r.section || 'A'),
+      source: String(r.source || ''),
+      teacherUuid: String(r.teacher_uuid || ''),
+      teacherName: String(r.teacher_name || '(unknown)'),
+      teacherStaffId: String(r.teacher_staff_id || ''),
+      teacherActive: !(r.teacher_active === false || r.teacher_active === 0 || r.teacher_active === '0' || r.teacher_active === 'f' || r.teacher_active === 'false'),
+    };
+  }
+
+  async function fetchRosterOnServer(department, semester = '') {
+    const qs = new URLSearchParams({ department: String(department || '') });
+    if (semester) qs.set('semester', String(semester));
+    const res = await apiRequest(`api/roster/index.php?${qs.toString()}`, { method: 'GET' });
+    if (!res.ok) {
+      throw new Error(res.error || 'Could not load course list.');
+    }
+    return {
+      department: res.department || department,
+      semester: res.semester || semester,
+      entries: Array.isArray(res.entries) ? res.entries.map(mapServerRosterEntry) : [],
+    };
+  }
+
+  async function previewRosterCsvOnServer(department, semester, csv) {
+    const res = await apiRequest('api/roster/import.php', {
+      method: 'POST',
+      body: JSON.stringify({ department, semester, csv, mode: 'preview' }),
+    });
+    if (!res.ok || !res.preview) {
+      throw new Error(res.error || 'Could not check spreadsheet.');
+    }
+    return res.preview;
+  }
+
+  async function commitRosterCsvOnServer(department, semester, csv) {
+    const res = await apiRequest('api/roster/import.php', {
+      method: 'POST',
+      body: JSON.stringify({ department, semester, csv, mode: 'commit' }),
+    });
+    if (!res.ok) {
+      throw new Error(res.error || 'Could not import course list.');
+    }
+    return { imported: Number(res.imported || 0), replaced: Number(res.replaced || 0) };
+  }
+
+  async function addRosterEntryOnServer(department, semester, data) {
+    const res = await apiRequest('api/roster/entry.php', {
+      method: 'POST',
+      body: JSON.stringify({
+        action: 'add',
+        department,
+        semester,
+        course_code: data.courseCode,
+        course_name: data.courseName,
+        section: data.section,
+        teacher_staff_id: data.teacherStaffId,
+      }),
+    });
+    if (!res.ok) {
+      throw new Error(res.error || 'Could not add course entry.');
+    }
+    return res.entry;
+  }
+
+  async function removeRosterEntryOnServer(entryId) {
+    const res = await apiRequest('api/roster/entry.php', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'remove', id: entryId }),
+    });
+    if (!res.ok) {
+      throw new Error(res.error || 'Could not remove course entry.');
+    }
+    return true;
+  }
+
   function canWithdraw(user, c) {
     return !!user && user.role === 'student' && canView(user, c) && c.track === 'academic' && !FINAL_STATUSES.includes(c.status) && c.status !== 'flagged_investigation';
   }
@@ -3617,6 +3697,11 @@
     commitRosterCsv,
     addRosterEntry,
     removeRosterEntry,
+    fetchRosterOnServer,
+    previewRosterCsvOnServer,
+    commitRosterCsvOnServer,
+    addRosterEntryOnServer,
+    removeRosterEntryOnServer,
     ROLE_NAMES,
     ASSIGNABLE_ROLES,
     SENSITIVE_ROLES,

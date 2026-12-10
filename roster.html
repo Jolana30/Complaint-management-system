@@ -156,6 +156,7 @@
       }
       const el = id => document.getElementById(id);
       const text = (tag, value, cls) => { const n = document.createElement(tag); n.textContent = value; if (cls) n.className = cls; return n; };
+      const signedIn = A.isSignedIn();
       const current = A.getCurrentSemester();
       let pendingCsv = null;
 
@@ -169,12 +170,32 @@
 
       const scope = () => ({ dept: el('department').value, sem: el('semester').value.trim() });
 
-      function renderList() {
+      async function renderList(useServerDefaultSemester = false) {
         el('listError').textContent = '';
         const body = el('rosterBody');
+        body.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-muted);">Loading course list…</td></tr>';
+        el('rosterEmpty').hidden = true;
+        el('rosterTable').hidden = false;
+        let rows = [];
+        try {
+          if (signedIn) {
+            const semParam = useServerDefaultSemester ? '' : scope().sem;
+            const res = await A.fetchRosterOnServer(scope().dept, semParam);
+            if (res.semester) {
+              el('semester').value = res.semester;
+              el('semesterHint').textContent = `The current semester is ${res.semester}.`;
+            }
+            rows = res.entries;
+          } else {
+            rows = A.getRoster(scope().dept, scope().sem);
+          }
+        } catch (e) {
+          body.textContent = '';
+          el('rosterTable').hidden = true;
+          el('listError').textContent = e.message;
+          return;
+        }
         body.textContent = '';
-        let rows;
-        try { rows = A.getRoster(scope().dept, scope().sem); } catch (e) { el('listError').textContent = e.message; return; }
         el('rosterEmpty').hidden = rows.length > 0;
         el('rosterTable').hidden = rows.length === 0;
         if (!rows.length) return;
@@ -205,7 +226,15 @@
               tone: 'danger'
             });
             if (!confirmed) return;
-            try { A.removeRosterEntry(r.id); A.showToast('Entry removed.', 'success'); renderList(); } catch (e) { A.showToast(e.message, 'danger'); }
+            try {
+              if (signedIn) {
+                await A.removeRosterEntryOnServer(r.id);
+              } else {
+                A.removeRosterEntry(r.id);
+              }
+              A.showToast('Entry removed.', 'success');
+              await renderList();
+            } catch (e) { A.showToast(e.message, 'danger'); }
           };
           act.appendChild(rm);
           tr.appendChild(act);
@@ -227,7 +256,11 @@
         if (!/\.csv$/i.test(file.name)) { el('importError').textContent = 'Save the spreadsheet as CSV first (File → Save As → CSV UTF-8).'; el('importError').focus(); return; }
         const csv = await file.text();
         let pv;
-        try { pv = A.previewRosterCsv(scope().dept, scope().sem, csv); } catch (err) { el('importError').textContent = err.message; el('importError').focus(); return; }
+        try {
+          pv = signedIn
+            ? await A.previewRosterCsvOnServer(scope().dept, scope().sem, csv)
+            : A.previewRosterCsv(scope().dept, scope().sem, csv);
+        } catch (err) { el('importError').textContent = err.message; el('importError').focus(); return; }
 
         const sum = el('previewSummary');
         sum.textContent = '';
@@ -252,35 +285,56 @@
       });
 
       el('cancelImport').addEventListener('click', hidePreview);
-      el('confirmImport').addEventListener('click', () => {
+      el('confirmImport').addEventListener('click', async () => {
         if (!pendingCsv) return;
+        const btn = el('confirmImport');
+        btn.disabled = true;
         try {
-          const res = A.commitRosterCsv(scope().dept, scope().sem, pendingCsv);
+          const res = signedIn
+            ? await A.commitRosterCsvOnServer(scope().dept, scope().sem, pendingCsv)
+            : A.commitRosterCsv(scope().dept, scope().sem, pendingCsv);
           A.showToast(`Imported ${res.imported} entries.`, 'success');
           el('importForm').reset();
           hidePreview();
-          renderList();
-        } catch (err) { el('importError').textContent = err.message; el('importError').focus(); }
+          await renderList();
+        } catch (err) {
+          el('importError').textContent = err.message;
+          el('importError').focus();
+        } finally {
+          btn.disabled = false;
+        }
       });
 
-      el('addForm').addEventListener('submit', (e) => {
+      el('addForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         el('addError').textContent = '';
+        const btn = e.target.querySelector('button[type="submit"]');
+        if (btn) btn.disabled = true;
         try {
-          A.addRosterEntry(scope().dept, scope().sem, {
+          const entryData = {
             courseCode: el('addCode').value, section: el('addSection').value,
             courseName: el('addName').value, teacherStaffId: el('addStaffId').value
-          });
+          };
+          if (signedIn) {
+            await A.addRosterEntryOnServer(scope().dept, scope().sem, entryData);
+          } else {
+            A.addRosterEntry(scope().dept, scope().sem, entryData);
+          }
           el('addForm').reset();
           A.showToast('Entry added.', 'success');
-          renderList();
-        } catch (err) { el('addError').textContent = err.message; el('addError').focus(); }
+          await renderList();
+        } catch (err) {
+          el('addError').textContent = err.message;
+          el('addError').focus();
+        } finally {
+          if (btn) btn.disabled = false;
+        }
       });
 
       const template = 'Course code,Course name,Section,Staff ID,Teacher name\r\nITEC3081,System Analysis & Design,A,FAC/4891/08,Mr. Eyuel\r\n';
       el('templateLink').href = 'data:text/csv;charset=utf-8,' + encodeURIComponent('﻿' + template);
 
-      renderList();
+      await renderList(true);
     });
   </script>
 </body>
