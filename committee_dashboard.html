@@ -139,6 +139,9 @@
         document.getElementById('committeeHeaderTitle').textContent = 'Academic Affairs';
         document.getElementById('committeeHeaderSubtitle').textContent = 'Decide academic appeals, and handle complaints that name a Head of Department.';
         document.getElementById('docketTitle').textContent = 'Cases for the VPAA';
+        document.getElementById('statTotalEscLabel').textContent = 'Academic Affairs Cases';
+        document.getElementById('statAwaitingLabel').textContent = 'In VPAA Handling / Triage';
+        document.getElementById('statDecisionsLabel').textContent = 'Appeals & Deadlocks to Decide';
       } else if (isExecutive) {
         document.getElementById('committeeHeaderTitle').textContent = 'Office of the President';
         document.getElementById('committeeHeaderSubtitle').textContent = "Receive the University Council's decisions, issue decrees or send cases back, and decide disciplinary appeals.";
@@ -165,9 +168,15 @@
         (c.committeeDecision && c.committeeDecision.length > 0)
       );
 
-      const awaitingHearing = escalatedCases.filter(c => c.status === 'dc_intake' || c.status === 'flagged_investigation' || c.status === 'joint_docket' || c.status === 'dc_hearing' || c.status === 'escalated' || c.status === 'committee_review');
-      const recommended = escalatedCases.filter(c => c.status === 'sanction_recommended' || c.status === 'council_decided' || c.status === 'president_review');
-      const concluded = escalatedCases.filter(c => c.status === 'resolved' && (c.committeeDecision || c.presidentialDecree));
+      const awaitingHearing = isVpaa
+        ? escalatedCases.filter(c => vpaaTriage(c))
+        : escalatedCases.filter(c => c.status === 'dc_intake' || c.status === 'flagged_investigation' || c.status === 'joint_docket' || c.status === 'dc_hearing' || c.status === 'escalated' || c.status === 'committee_review');
+      const recommended = isVpaa
+        ? escalatedCases.filter(c => c.status === 'academic_appeal' || c.status === 'escalated' || c.status === 'committee_review')
+        : escalatedCases.filter(c => c.status === 'sanction_recommended' || c.status === 'council_decided' || c.status === 'president_review');
+      const concluded = isVpaa
+        ? escalatedCases.filter(c => c.status === 'resolved')
+        : escalatedCases.filter(c => c.status === 'resolved' && (c.committeeDecision || c.presidentialDecree));
 
       document.getElementById('statTotalEscalated').textContent = escalatedCases.length;
       document.getElementById('statAwaitingHearing').textContent = awaitingHearing.length;
