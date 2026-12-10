@@ -136,20 +136,20 @@
         <span id="backLinkLabel">Back to Complaints History</span>
       </a>
 
-      <div class="page-header" style="padding: 24px 28px; text-align: left; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
-        <div style="flex: 1 1 340px;">
-          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 8px;">
+      <div class="page-header detail-page-header" style="padding: 24px 28px; text-align: left; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px;">
+        <div style="flex: 1 1 220px; min-width: 0; max-width: 100%;">
+          <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 8px;">
             <span class="header-badge" id="complaintIdBadge" style="font-family: monospace; font-size: 0.82rem; margin-bottom: 0; letter-spacing: 0.04em; text-transform: none;">—</span>
             <span style="font-size: 0.82rem; color: rgba(255, 255, 255, 0.85); font-weight: 500;" id="headerCategory">Assessment &amp; Grading</span>
           </div>
-          <h1 id="complaintTitle" style="font-size: 1.65rem; margin: 0; line-height: 1.25; color: #ffffff; letter-spacing: -0.02em;">Complaint Title</h1>
+          <h1 id="complaintTitle" style="font-size: 1.65rem; margin: 0; line-height: 1.25; color: #ffffff; letter-spacing: -0.02em; overflow-wrap: anywhere;">Complaint Title</h1>
         </div>
         <div id="statusBadgeContainer">
           
         </div>
       </div>
 
-      <div class="card" style="padding: 30px 32px;">
+      <div class="card detail-dossier-card">
 
         <div class="dossier-spec-grid">
           
@@ -202,11 +202,11 @@
         <div class="dossier-statement-block">
           <div class="dossier-statement-title">Student Complaint Statement</div>
           <p class="dossier-statement-text" id="valMessage">-</p>
-          <div id="studentAttachmentSection" style="display: none; margin-top: 14px; align-items: center; gap: 8px; background: var(--surface-alt); border: 1px solid var(--border-color); padding: 8px 14px; border-radius: 8px; font-size: 0.86rem;">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary);">
+          <div id="studentAttachmentSection" style="display: none; margin-top: 14px; align-items: center; flex-wrap: wrap; max-width: 100%; gap: 8px; background: var(--surface-alt); border: 1px solid var(--border-color); padding: 8px 14px; border-radius: 8px; font-size: 0.86rem;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color: var(--primary); flex-shrink: 0;">
               <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
             </svg>
-            <span><strong>Complainant Evidence File:</strong> <span id="valAttachmentName" style="color: var(--text-main); font-weight: 600;">-</span></span>
+            <span style="min-width: 0; overflow-wrap: anywhere;"><strong>Complainant Evidence File:</strong> <span id="valAttachmentName" style="color: var(--text-main); font-weight: 600;">-</span></span>
           </div>
         </div>
 
@@ -254,11 +254,11 @@
                 <span style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted);" id="valTeacherReplyName">-</span>
               </div>
               <p id="valTeacherReplyText">-</p>
-              <div id="teacherAttachmentSection" style="display: none; margin-top: 10px; align-items: center; gap: 8px; background: var(--success-tint); border: 1px solid var(--success); padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; color: var(--success);">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <div id="teacherAttachmentSection" style="display: none; margin-top: 10px; align-items: center; flex-wrap: wrap; max-width: 100%; gap: 8px; background: var(--success-tint); border: 1px solid var(--success); padding: 8px 14px; border-radius: 8px; font-size: 0.85rem; color: var(--success);">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0;">
                   <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
                 </svg>
-                <span><strong>Instructor Evidence & Script File:</strong> <span id="valTeacherAttachment" style="font-weight: 600;">-</span></span>
+                <span style="min-width: 0; overflow-wrap: anywhere;"><strong>Instructor Evidence & Script File:</strong> <span id="valTeacherAttachment" style="font-weight: 600;">-</span></span>
               </div>
             </div>
           </div>
@@ -499,8 +499,9 @@
           const minAtt = attachmentsList.find(a => a.id === complaint.council.minutesAttachmentId)
             || { id: complaint.council.minutesAttachmentId, original_filename: 'Council Minutes (PDF)' };
           const minRow = document.createElement('div');
-          minRow.style.cssText = 'display: inline-flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--surface-alt); font-size: 0.85rem;';
+          minRow.style.cssText = 'display: inline-flex; align-items: center; flex-wrap: wrap; max-width: 100%; gap: 10px; margin-top: 8px; padding: 6px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--surface-alt); font-size: 0.85rem;';
           const minLabel = document.createElement('span');
+          minLabel.style.cssText = 'min-width: 0; overflow-wrap: anywhere;';
           minLabel.textContent = `Signed Council Minutes: ${minAtt.original_filename || 'minutes.pdf'}`;
           minRow.appendChild(minLabel);
           appendDownloadButton(minRow, minAtt, 'Download PDF');

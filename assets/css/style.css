@@ -1407,6 +1407,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  min-width: 0;
   background: transparent !important;
   border: none !important;
   box-shadow: none !important;
@@ -1498,6 +1499,7 @@ textarea {
   border: 1px solid var(--border-color);
   border-radius: var(--radius-md);
   padding: 12px 16px;
+  min-width: 0;
   transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 
@@ -1538,6 +1540,7 @@ textarea {
   color: var(--text-main);
   line-height: 1.55;
   margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .container-wide {
@@ -3506,6 +3509,22 @@ p.form-hint:has(+ .penalty-readout) {
   .detail-actions-group .btn {
     flex: 1 1 auto;
   }
+  .detail-page-header {
+    padding: 20px 18px !important;
+  }
+  .detail-dossier-card {
+    padding: 20px 16px !important;
+  }
+}
+
+.detail-dossier-card {
+  padding: 30px 32px;
+}
+
+.directive-content {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: anywhere;
 }
 
 /* ---- Sleek Institutional Dialogs (Replaces native alert/confirm/prompt) ---- */
