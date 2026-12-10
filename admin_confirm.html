@@ -107,13 +107,17 @@
 
   <script src="assets/js/app.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const complaintId = urlParams.get('id') || 'CMP-103';
       const complaint = window.AmboCMS.getComplaintById(complaintId);
 
       if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint)) {
-        alert('Complaint record not found');
+        await window.AmboCMS.alertDialog({
+          title: 'Case not available',
+          message: 'Complaint record not found.',
+          tone: 'danger'
+        });
         window.location.href = 'admin_all_complaints.html';
         return;
       }
@@ -147,15 +151,22 @@
         }, 500);
       });
 
-      document.getElementById('requestRevisionBtn').addEventListener('click', () => {
-        const revisionNote = prompt('Enter instructions for the teacher to revise their resolution:');
-        if (revisionNote && revisionNote.trim()) {
+      document.getElementById('requestRevisionBtn').addEventListener('click', async () => {
+        const revisionNote = await window.AmboCMS.promptDialog({
+          title: 'Request teacher revision',
+          label: 'Instructions for the teacher',
+          placeholder: 'Describe what needs clarification or correction...',
+          inputType: 'textarea',
+          confirmLabel: 'Send back to teacher',
+          required: true
+        });
+        if (revisionNote) {
           window.AmboCMS.updateComplaintStatus(complaint.id, {
             status: 'in_progress',
-            adminRemark: `Revision requested: ${revisionNote.trim()}`,
+            adminRemark: `Revision requested: ${revisionNote}`,
             timelineEvent: {
               title: 'Revision Requested by Admin',
-              text: `Admin requested teacher revisions: "${revisionNote.trim()}"`
+              text: `Admin requested teacher revisions: "${revisionNote}"`
             }
           });
 

@@ -153,13 +153,17 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
-  <script>    document.addEventListener('DOMContentLoaded', () => {
+  <script>    document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const complaintId = urlParams.get('id') || 'CMP-105';
       const complaint = window.AmboCMS.getComplaintById(complaintId);
 
       if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint)) {
-        alert('Case file not found on committee docket.');
+        await window.AmboCMS.alertDialog({
+          title: 'Case not available',
+          message: 'Case file not found on committee docket.',
+          tone: 'danger'
+        });
         window.location.href = 'committee_dashboard.html';
         return;
       }

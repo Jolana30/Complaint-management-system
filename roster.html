@@ -142,11 +142,15 @@
 
   <script src="assets/js/app.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const A = window.AmboCMS;
       const me = A.getCurrentUser();
       if (!me || me.role !== 'hod') {
-        alert('Only a Head of Department can open the course list.');
+        await A.alertDialog({
+          title: 'Access restricted',
+          message: 'Only a Head of Department can open the course list.',
+          tone: 'danger'
+        });
         window.location.href = 'login.html';
         return;
       }
@@ -193,8 +197,14 @@
           const rm = text('button', 'Remove', 'btn btn-secondary btn-compact');
           rm.type = 'button';
           rm.setAttribute('aria-label', `Remove ${r.teacherName} from ${r.courseCode} section ${r.section}`);
-          rm.onclick = () => {
-            if (!confirm(`Remove ${r.teacherName} from ${r.courseCode} section ${r.section}? Existing complaints are not affected.`)) return;
+          rm.onclick = async () => {
+            const confirmed = await A.confirmDialog({
+              title: 'Remove course assignment',
+              message: `Remove ${r.teacherName} from ${r.courseCode} section ${r.section}? Existing complaints are not affected.`,
+              confirmLabel: 'Remove',
+              tone: 'danger'
+            });
+            if (!confirmed) return;
             try { A.removeRosterEntry(r.id); A.showToast('Entry removed.', 'success'); renderList(); } catch (e) { A.showToast(e.message, 'danger'); }
           };
           act.appendChild(rm);

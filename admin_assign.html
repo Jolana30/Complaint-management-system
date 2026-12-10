@@ -184,13 +184,17 @@
   </footer>
 
   <script src="assets/js/app.js"></script>
-  <script>    document.addEventListener('DOMContentLoaded', () => {
+  <script>    document.addEventListener('DOMContentLoaded', async () => {
       const urlParams = new URLSearchParams(window.location.search);
       const complaintId = urlParams.get('id') || 'CMP-101';
       const complaint = window.AmboCMS.getComplaintById(complaintId);
 
       if (!complaint || !window.AmboCMS.canView(window.AmboCMS.getCurrentUser(), complaint) || complaint.status !== 'pending') {
-        alert('Complaint record not found or no longer pending.');
+        await window.AmboCMS.alertDialog({
+          title: 'Case not available',
+          message: 'Complaint record not found or no longer pending.',
+          tone: 'danger'
+        });
         window.location.href = 'admin_all_complaints.html';
         return;
       }
@@ -309,7 +313,7 @@
       }
 
       const form = document.getElementById('assignForm');
-      form.addEventListener('submit', (e) => {
+      form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
         const c1 = document.getElementById('checkEnrolled').checked;
@@ -317,13 +321,20 @@
         const c3 = document.getElementById('checkScope').checked;
 
         if (!c1 || !c2 || !c3) {
-          alert('Please verify all administrative screening checkpoints before assigning to faculty.');
+          await window.AmboCMS.alertDialog({
+            title: 'Screening required',
+            message: 'Please verify all administrative screening checkpoints before assigning to faculty.'
+          });
           return;
         }
 
         const teacher = document.getElementById('teacherSelect').value.trim();
         if (!teacher) {
-          alert('Enter the teacher concerned.');
+          await window.AmboCMS.alertDialog({
+            title: 'Teacher required',
+            message: 'Enter the teacher concerned before sending the case on.'
+          });
+          document.getElementById('teacherSelect').focus();
           return;
         }
         const remark = document.getElementById('adminRemark').value.trim();

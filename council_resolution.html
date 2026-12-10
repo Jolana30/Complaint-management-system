@@ -169,14 +169,18 @@
 
   <script src="assets/js/app.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const AMBO = window.AmboCMS;
       const user = AMBO.getCurrentUser();
       const complaintId = new URLSearchParams(window.location.search).get('id') || '';
       const complaint = AMBO.getComplaintById(complaintId);
 
       if (!user || user.role !== 'dc' || !complaint || !AMBO.canView(user, complaint)) {
-        alert('Only the Disciplinary Committee can record a University Council decision.');
+        await AMBO.alertDialog({
+          title: 'Access restricted',
+          message: 'Only the Disciplinary Committee can record a University Council decision.',
+          tone: 'danger'
+        });
         window.location.href = 'committee_dashboard.html';
         return;
       }

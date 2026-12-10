@@ -1891,6 +1891,191 @@
     }[ch]));
   }
 
+  function openDialog({
+    title = 'Notice',
+    message = '',
+    hasInput = false,
+    inputType = 'text',
+    label = '',
+    placeholder = '',
+    defaultValue = '',
+    required = false,
+    checkboxLabel = '',
+    checkboxDefault = false,
+    confirmLabel = 'Confirm',
+    cancelLabel = 'Cancel',
+    showCancel = true,
+    tone = 'primary',
+  } = {}) {
+    return new Promise((resolve) => {
+      const prevFocus = document.activeElement;
+      const uid = 'cmsDlg_' + Math.random().toString(36).slice(2, 8);
+      const backdrop = document.createElement('div');
+      backdrop.className = 'cms-dialog-backdrop';
+      backdrop.setAttribute('role', 'presentation');
+
+      const btnClass = tone === 'danger' ? 'btn btn-danger' : 'btn btn-primary';
+      const closeSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+      let inputHtml = '';
+      if (hasInput) {
+        const labelHtml = label
+          ? `<label for="${uid}_input">${escapeHtml(label)}${required ? ' <span class="required" aria-hidden="true">*</span>' : ''}</label>`
+          : '';
+        const fieldHtml = inputType === 'textarea'
+          ? `<textarea id="${uid}_input" placeholder="${escapeHtml(placeholder)}">${escapeHtml(defaultValue)}</textarea>`
+          : `<input id="${uid}_input" type="${escapeHtml(inputType)}" value="${escapeHtml(defaultValue)}" placeholder="${escapeHtml(placeholder)}">`;
+        inputHtml = `<div class="cms-dialog-field">${labelHtml}${fieldHtml}</div>`;
+      }
+
+      const checkHtml = checkboxLabel
+        ? `<label class="cms-dialog-check"><input type="checkbox" id="${uid}_check" ${checkboxDefault ? 'checked' : ''}><span>${escapeHtml(checkboxLabel)}</span></label>`
+        : '';
+
+      backdrop.innerHTML = `
+        <div class="cms-dialog" role="dialog" aria-modal="true" aria-labelledby="${uid}_title"${message ? ` aria-describedby="${uid}_desc"` : ''}>
+          <div class="cms-dialog-header">
+            <h2 class="cms-dialog-title" id="${uid}_title">${escapeHtml(title)}</h2>
+            ${showCancel ? `<button type="button" class="cms-dialog-close" data-dlg-cancel aria-label="Close dialog">${closeSvg}</button>` : ''}
+          </div>
+          ${message ? `<p class="cms-dialog-message" id="${uid}_desc">${escapeHtml(message)}</p>` : ''}
+          <p class="cms-dialog-error" id="${uid}_err" role="alert" hidden></p>
+          <form id="${uid}_form" novalidate>
+            ${inputHtml}
+            ${checkHtml}
+            <div class="cms-dialog-actions">
+              ${showCancel ? `<button type="button" class="btn btn-secondary" data-dlg-cancel>${escapeHtml(cancelLabel)}</button>` : ''}
+              <button type="submit" class="${btnClass}" id="${uid}_ok">${escapeHtml(confirmLabel)}</button>
+            </div>
+          </form>
+        </div>
+      `;
+
+      document.body.appendChild(backdrop);
+
+      const form = document.getElementById(`${uid}_form`);
+      const inputEl = document.getElementById(`${uid}_input`);
+      const checkEl = document.getElementById(`${uid}_check`);
+      const errEl = document.getElementById(`${uid}_err`);
+      const okBtn = document.getElementById(`${uid}_ok`);
+
+      let closed = false;
+      function finish(result) {
+        if (closed) return;
+        closed = true;
+        document.removeEventListener('keydown', onKeyDown, true);
+        backdrop.remove();
+        if (prevFocus && typeof prevFocus.focus === 'function') {
+          try { prevFocus.focus(); } catch (_) {}
+        }
+        resolve(result);
+      }
+
+      function onKeyDown(e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          finish(null);
+        }
+      }
+      document.addEventListener('keydown', onKeyDown, true);
+
+      backdrop.addEventListener('click', (e) => {
+        if (e.target === backdrop) finish(null);
+      });
+      backdrop.querySelectorAll('[data-dlg-cancel]').forEach((btn) => {
+        btn.addEventListener('click', () => finish(null));
+      });
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (hasInput) {
+          const val = String(inputEl.value || '').trim();
+          if (required && !val) {
+            errEl.textContent = 'Please enter a value before continuing.';
+            errEl.hidden = false;
+            inputEl.focus();
+            return;
+          }
+          finish({ value: val, checked: !!(checkEl && checkEl.checked) });
+          return;
+        }
+        finish({ value: '', checked: !!(checkEl && checkEl.checked) });
+      });
+
+      setTimeout(() => {
+        if (inputEl) {
+          inputEl.focus();
+          if (typeof inputEl.select === 'function' && inputType !== 'date') inputEl.select();
+        } else if (okBtn) {
+          okBtn.focus();
+        }
+      }, 20);
+    });
+  }
+
+  async function alertDialog(opts) {
+    const cfg = typeof opts === 'string' ? { message: opts } : (opts || {});
+    await openDialog({
+      title: cfg.title || 'Notice',
+      message: cfg.message || '',
+      confirmLabel: cfg.okLabel || 'OK',
+      showCancel: false,
+      tone: cfg.tone || 'primary',
+    });
+  }
+
+  async function confirmDialog(opts) {
+    const cfg = typeof opts === 'string' ? { message: opts } : (opts || {});
+    const res = await openDialog({
+      title: cfg.title || 'Confirm action',
+      message: cfg.message || '',
+      confirmLabel: cfg.confirmLabel || 'Confirm',
+      cancelLabel: cfg.cancelLabel || 'Cancel',
+      showCancel: true,
+      tone: cfg.tone || 'primary',
+    });
+    return res !== null;
+  }
+
+  async function promptDialog(opts) {
+    const cfg = opts || {};
+    const res = await openDialog({
+      hasInput: true,
+      title: cfg.title || 'Enter details',
+      message: cfg.message || '',
+      label: cfg.label || '',
+      placeholder: cfg.placeholder || '',
+      defaultValue: cfg.defaultValue ?? '',
+      inputType: cfg.inputType || 'text',
+      required: cfg.required !== false,
+      confirmLabel: cfg.confirmLabel || 'Submit',
+      cancelLabel: cfg.cancelLabel || 'Cancel',
+      showCancel: true,
+      tone: cfg.tone || 'primary',
+    });
+    return res ? res.value : null;
+  }
+
+  async function formDialog(opts) {
+    const cfg = opts || {};
+    return openDialog({
+      hasInput: cfg.hasInput !== false,
+      title: cfg.title || 'Enter details',
+      message: cfg.message || '',
+      label: cfg.label || '',
+      placeholder: cfg.placeholder || '',
+      defaultValue: cfg.defaultValue ?? '',
+      inputType: cfg.inputType || 'text',
+      required: !!cfg.required,
+      checkboxLabel: cfg.checkboxLabel || '',
+      checkboxDefault: !!cfg.checkboxDefault,
+      confirmLabel: cfg.confirmLabel || 'Confirm',
+      cancelLabel: cfg.cancelLabel || 'Cancel',
+      showCancel: true,
+      tone: cfg.tone || 'primary',
+    });
+  }
+
   function showForcePasswordChangeModal({ currentPassword = '', onSuccess } = {}) {
     if (document.getElementById('forcePwdModalOverlay')) return;
 
@@ -3065,6 +3250,10 @@
     issueTemporaryPassword,
     validatePasswordPolicy,
     showForcePasswordChangeModal,
+    alertDialog,
+    confirmDialog,
+    promptDialog,
+    formDialog,
     isSignedIn,
     getSession,
     homePageFor,

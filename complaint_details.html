@@ -833,10 +833,17 @@
             </svg>
             <span>Send to Academic Affairs (VPAA)</span>
           `;
-          escalateVpaaBtn.onclick = () => {
-            const reason = prompt('Explain the unresolved academic deadlock for Academic Affairs (VPAA) review:');
-            if (reason && reason.trim()) {
-              window.AmboCMS.escalateToAcademicAffairs(complaint.id, reason.trim());
+          escalateVpaaBtn.onclick = async () => {
+            const reason = await window.AmboCMS.promptDialog({
+              title: 'Send to Academic Affairs (VPAA)',
+              label: 'Explain the unresolved academic deadlock',
+              placeholder: 'Describe why this matter requires VPAA review...',
+              inputType: 'textarea',
+              confirmLabel: 'Send to VPAA',
+              required: true
+            });
+            if (reason) {
+              window.AmboCMS.escalateToAcademicAffairs(complaint.id, reason);
               window.AmboCMS.showToast('Escalated to Vice President for Academic Affairs (VPAA)!', 'success');
               setTimeout(() => location.reload(), 400);
             }
@@ -881,11 +888,22 @@
           hearingBtn.type = 'button';
           hearingBtn.className = 'btn btn-danger';
           hearingBtn.innerHTML = '<span>Schedule Hearing</span>';
-          hearingBtn.onclick = () => {
-            const when = prompt('Hearing date (YYYY-MM-DD):', new Date().toISOString().split('T')[0]);
-            if (when && when.trim()) {
-              const applyLinked = linkedChildren.length > 0 && confirm(`Also schedule this hearing date for ${linkedChildren.length} linked companion case(s)?`);
-              window.AmboCMS.scheduleHearing(complaint.id, when.trim(), applyLinked);
+          hearingBtn.onclick = async () => {
+            const today = new Date().toISOString().split('T')[0];
+            const result = await window.AmboCMS.formDialog({
+              title: 'Schedule disciplinary hearing',
+              label: 'Hearing date',
+              inputType: 'date',
+              defaultValue: today,
+              required: true,
+              checkboxLabel: linkedChildren.length > 0
+                ? `Also schedule this hearing date for ${linkedChildren.length} linked companion case(s)`
+                : '',
+              confirmLabel: 'Schedule hearing',
+              tone: 'danger'
+            });
+            if (result && result.value) {
+              window.AmboCMS.scheduleHearing(complaint.id, result.value, !!result.checked);
               window.AmboCMS.showToast('Hearing scheduled.', 'success');
               setTimeout(() => location.reload(), 400);
             }
@@ -897,10 +915,17 @@
             returnBtn.type = 'button';
             returnBtn.className = 'btn btn-secondary';
             returnBtn.innerHTML = '<span>Return to HoD (academic matter)</span>';
-            returnBtn.onclick = () => {
-              const reason = prompt('Why is this an academic matter rather than a disciplinary one?');
-              if (reason && reason.trim()) {
-                window.AmboCMS.returnToHod(complaint.id, reason.trim());
+            returnBtn.onclick = async () => {
+              const reason = await window.AmboCMS.promptDialog({
+                title: 'Return case to Head of Department',
+                label: 'Why is this an academic matter rather than a disciplinary one?',
+                placeholder: 'State the reason for returning this case to HoD triage...',
+                inputType: 'textarea',
+                confirmLabel: 'Return to HoD',
+                required: true
+              });
+              if (reason) {
+                window.AmboCMS.returnToHod(complaint.id, reason);
                 window.AmboCMS.showToast('Returned to the Department Head.', 'info');
                 setTimeout(() => location.reload(), 400);
               }
@@ -917,11 +942,19 @@
           dateBtn.type = 'button';
           dateBtn.className = 'btn btn-primary';
           dateBtn.textContent = 'Set New Hearing Date';
-          dateBtn.onclick = () => {
-            const when = prompt('Date of the new hearing (YYYY-MM-DD). Give the teacher and witnesses enough notice:');
+          dateBtn.onclick = async () => {
+            const when = await window.AmboCMS.promptDialog({
+              title: 'Set new hearing date',
+              message: 'Give the teacher and witnesses enough notice.',
+              label: 'New hearing date',
+              inputType: 'date',
+              defaultValue: new Date().toISOString().split('T')[0],
+              confirmLabel: 'Save hearing date',
+              required: true
+            });
             if (!when) return;
             try {
-              window.AmboCMS.scheduleHearing(complaint.id, when.trim());
+              window.AmboCMS.scheduleHearing(complaint.id, when);
               window.AmboCMS.showToast('New hearing date set. It is now the deadline for this case.', 'success');
               setTimeout(() => location.reload(), 400);
             } catch (e) { window.AmboCMS.showToast(e.message, 'danger'); }
@@ -1080,11 +1113,16 @@
             </svg>
             <span>Approve &amp; Finalize</span>
           `;
-          decreeBtn.onclick = () => {
+          decreeBtn.onclick = async () => {
             const penalty = complaint.council ? complaint.council.finalPenalty : '';
             const teacherLine = complaint.assignedTeacher ? `\n\n${complaint.assignedTeacher} will be notified of this decision.` : '';
             const linkedLine = linkedChildren.length > 0 ? `\n\nThis will also apply to ${linkedChildren.length} linked companion case(s).` : '';
-            if (!confirm(`Endorse the University Council's decision and issue the decree?\n\nFinal penalty: ${penalty}${teacherLine}${linkedLine}`)) return;
+            const confirmed = await window.AmboCMS.confirmDialog({
+              title: 'Approve & issue decree',
+              message: `Endorse the University Council's decision and issue the decree?\n\nFinal penalty: ${penalty}${teacherLine}${linkedLine}`,
+              confirmLabel: 'Approve & Finalize'
+            });
+            if (!confirmed) return;
             try {
               window.AmboCMS.promulgatePresidentialDecree(complaint.id, { applyToLinked: linkedChildren.length > 0 });
               window.AmboCMS.showToast('Decree issued. The teacher concerned has been notified of the decision.', 'success');
@@ -1108,27 +1146,31 @@
             </svg>
             <span>${isMisconductAppeal ? 'Save Appeal Decision' : 'Save Final Decision'}</span>
           `;
-          vpaaBtn.onclick = () => {
-            const promptLabel = isMisconductAppeal
-              ? "Record the President's office's decision on the appeal:"
-              : "Record the VPAA's final decision:";
-            const determination = prompt(promptLabel);
-            if (determination && determination.trim()) {
+          vpaaBtn.onclick = async () => {
+            const determination = await window.AmboCMS.promptDialog({
+              title: isMisconductAppeal ? 'Save appeal decision' : 'Save final decision',
+              label: isMisconductAppeal ? "President's office appeal decision" : "VPAA's final decision",
+              placeholder: 'Enter the official decision and any directives...',
+              inputType: 'textarea',
+              confirmLabel: isMisconductAppeal ? 'Save Appeal Decision' : 'Save Final Decision',
+              required: true
+            });
+            if (determination) {
               if (isMisconductAppeal) {
                 // The appeal ruling is the new final penalty; the teacher is told it.
                 window.AmboCMS.promulgatePresidentialDecree(complaint.id, {
-                  appealPenalty: determination.trim(),
+                  appealPenalty: determination,
                   decreeText: 'Appellate ruling'
                 });
                 window.AmboCMS.showToast('Appeal decision recorded.', 'success');
               } else {
                 window.AmboCMS.updateComplaintStatus(complaint.id, {
                   status: 'resolved',
-                  academicDetermination: determination.trim(),
-                  adminRemark: `VPAA Determination: ${determination.trim()}`,
+                  academicDetermination: determination,
+                  adminRemark: `VPAA Determination: ${determination}`,
                   timelineEvent: {
                     title: 'Final decision by the VPAA',
-                    text: `The Vice President for Academic Affairs decided: "${determination.trim()}".`
+                    text: `The Vice President for Academic Affairs decided: "${determination}".`
                   }
                 });
                 window.AmboCMS.showToast('Final decision recorded.', 'success');
@@ -1163,11 +1205,20 @@
           withdrawBtn.type = 'button';
           withdrawBtn.className = 'btn btn-secondary';
           withdrawBtn.innerHTML = '<span>Withdraw Complaint</span>';
-          withdrawBtn.onclick = () => {
-            if (!confirm('Withdraw this complaint? It will be closed and cannot be reopened. You can file a new one later.')) return;
-            const reason = prompt('Reason (optional):') || '';
+          withdrawBtn.onclick = async () => {
+            const result = await window.AmboCMS.formDialog({
+              title: 'Withdraw complaint',
+              message: 'It will be closed and cannot be reopened. You can file a new one later.',
+              label: 'Reason (optional)',
+              placeholder: 'Optional note on why you are withdrawing...',
+              inputType: 'textarea',
+              required: false,
+              confirmLabel: 'Withdraw Complaint',
+              tone: 'danger'
+            });
+            if (!result) return;
             try {
-              window.AmboCMS.withdrawComplaint(complaint.id, reason);
+              window.AmboCMS.withdrawComplaint(complaint.id, result.value || '');
               window.AmboCMS.showToast(`${complaint.id} withdrawn.`, 'info');
               setTimeout(() => location.reload(), 400);
             } catch (err) {
@@ -1194,12 +1245,19 @@
             </svg>
             <span>Appeal to ${targetAuthority} (within 7 days)</span>
           `;
-          appealBtn.onclick = () => {
-            const grounds = prompt(`Enter grounds of appeal to the ${targetAuthority}:`);
-            if (grounds && grounds.trim()) {
+          appealBtn.onclick = async () => {
+            const grounds = await window.AmboCMS.promptDialog({
+              title: `Appeal to ${targetAuthority}`,
+              label: 'Grounds of appeal',
+              placeholder: 'State clearly why you are appealing this decision...',
+              inputType: 'textarea',
+              confirmLabel: 'Submit Appeal',
+              required: true
+            });
+            if (grounds) {
               window.AmboCMS.file7DayAppeal(complaint.id, {
                 track: complaint.track,
-                grounds: grounds.trim(),
+                grounds,
                 appellantRole: 'Complainant Student'
               });
               window.AmboCMS.showToast(`7-Day Appeal successfully submitted to ${targetAuthority}!`, 'success');

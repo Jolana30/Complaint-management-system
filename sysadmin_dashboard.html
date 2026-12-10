@@ -192,11 +192,15 @@
 
   <script src="assets/js/app.js"></script>
   <script>
-    document.addEventListener('DOMContentLoaded', () => {
+    document.addEventListener('DOMContentLoaded', async () => {
       const A = window.AmboCMS;
       const me = A.getCurrentUser();
       if (!me || me.role !== 'sysadmin') {
-        alert('Only a system administrator can open this page.');
+        await A.alertDialog({
+          title: 'Access restricted',
+          message: 'Only a system administrator can open this page.',
+          tone: 'danger'
+        });
         window.location.href = 'login.html';
         return;
       }
@@ -421,18 +425,16 @@
       }
 
       async function handleRowSetActive(acc, makeActive, btn) {
-        const reason = prompt(
-          makeActive
-            ? `Reason for reactivating ${acc.fullName} (${acc.staffId}):`
-            : `Reason for deactivating ${acc.fullName} (${acc.staffId}):`,
-          makeActive ? 'Reactivated by system administrator' : 'Deactivated by system administrator'
-        );
-        if (reason === null) return;
-        const cleanReason = reason.trim();
-        if (!cleanReason) {
-          A.showToast('Please enter a reason.', 'danger');
-          return;
-        }
+        const cleanReason = await A.promptDialog({
+          title: makeActive ? 'Reactivate account' : 'Deactivate account',
+          message: `${acc.fullName} (${acc.staffId})`,
+          label: 'Audit log reason',
+          defaultValue: makeActive ? 'Reactivated by system administrator' : 'Deactivated by system administrator',
+          confirmLabel: makeActive ? 'Reactivate' : 'Deactivate',
+          tone: makeActive ? 'primary' : 'danger',
+          required: true
+        });
+        if (!cleanReason) return;
         const orig = btn.textContent;
         btn.disabled = true;
         btn.textContent = makeActive ? 'Reactivating...' : 'Deactivating...';
