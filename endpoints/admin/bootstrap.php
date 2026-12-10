@@ -42,8 +42,11 @@ try {
     $body = JsonResponse::readJsonBody();
 
     // 1. The first system administrator, if the university has none yet.
+    //    If migration 015 pre-seeded a sysadmin profile without a Supabase Auth login yet,
+    //    record it so Step 3 still issues a one-time activation code once Step 2 links it.
     $existing = $pdo->query("SELECT COUNT(*) AS n FROM profiles WHERE role = 'sysadmin'")->fetch();
     $createdSysadmin = null;
+    $bootstrapSysadmin = null;
     if ((int) ($existing['n'] ?? 0) === 0) {
         $name = trim((string) ($body['sysadmin_name'] ?? ''));
         $staffId = trim((string) ($body['sysadmin_id'] ?? ''));
@@ -74,6 +77,19 @@ try {
             ),
         ]);
         $createdSysadmin = ['id' => $profileId, 'institutional_id' => $staffId, 'full_name' => $name];
+        $bootstrapSysadmin = $createdSysadmin;
+    } else {
+        $linkedSys = $pdo->query("SELECT COUNT(*) AS n FROM profiles WHERE role = 'sysadmin' AND auth_user_id IS NOT NULL")->fetch();
+        if ((int) ($linkedSys['n'] ?? 0) === 0) {
+            $seeded = $pdo->query("SELECT id, institutional_id, full_name FROM profiles WHERE role = 'sysadmin' AND auth_user_id IS NULL ORDER BY created_at, id LIMIT 1")->fetch();
+            if (is_array($seeded)) {
+                $bootstrapSysadmin = [
+                    'id' => (string) $seeded['id'],
+                    'institutional_id' => (string) $seeded['institutional_id'],
+                    'full_name' => (string) $seeded['full_name'],
+                ];
+            }
+        }
     }
 
     // 2. Give every account that predates real login a login of its own.
@@ -104,15 +120,19 @@ try {
     AdminLog::append($pdo, $systemActor, 'bootstrap_logins_created', 'system', null, [
         'logins_created' => count($linked),
         'failed' => $failed,
-        'first_sysadmin' => $createdSysadmin['institutional_id'] ?? null,
+        'first_sysadmin' => $bootstrapSysadmin['institutional_id'] ?? null,
     ]);
 
-    // 3. One activation code for the first administrator, so there is a way in.
+    // 3. Initial credentials for the first administrator, so there is a way in.
+    //    Returns both an activation code (API) and a temporary password (usable directly in login.html).
     $firstCode = null;
-    if ($createdSysadmin !== null) {
+    $firstTempPassword = null;
+    if ($bootstrapSysadmin !== null && !in_array($bootstrapSysadmin['institutional_id'], $failed, true)) {
         $activation = new AccountActivation($pdo, $directory);
-        $issued = $activation->issueFirstAdministratorCode($createdSysadmin['id']);
+        $issued = $activation->issueFirstAdministratorCode($bootstrapSysadmin['id']);
         $firstCode = ['code' => $issued['code'], 'expires_at' => $issued['expires_at']];
+        $issuedTemp = $activation->issueFirstAdministratorTemporaryPassword($bootstrapSysadmin['id']);
+        $firstTempPassword = $issuedTemp['password'];
     }
 
     JsonResponse::send([
@@ -120,10 +140,11 @@ try {
         'logins_created' => count($linked),
         'accounts' => $linked,
         'failed' => $failed,
-        'first_sysadmin' => $createdSysadmin,
-        // Shown once, to whoever holds the deployment secret. Every later code goes to the
-        // account's own Telegram instead (or is handed over in person for non-sensitive roles).
+        'first_sysadmin' => $bootstrapSysadmin,
+        // Shown once, to whoever holds the deployment secret. Every later credential goes
+        // through a signed-in administrator.
         'first_activation_code' => $firstCode,
+        'first_temporary_password' => $firstTempPassword,
     ]);
 } catch (\Throwable $e) {
     JsonResponse::fromThrowable($e);

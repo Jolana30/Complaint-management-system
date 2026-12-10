@@ -329,7 +329,33 @@ final class AccountActivation
         $target = $this->profileById($profileId);
         $this->assertMayIssueFor($actor, $target);
 
-        $destination = $this->destinationFor($target, $delivery);
+        return $this->mintTemporaryPassword($target, $actor, $this->destinationFor($target, $delivery));
+    }
+
+    /**
+     * Issue the initial temporary password for the first system administrator during
+     * installation (guarded by CRON_SECRET in bootstrap.php) so they can sign in via
+     * login.html and set their own password on the forced prompt.
+     *
+     * @return array{password: string, delivered_to: string, profile: array<string, mixed>}
+     */
+    public function issueFirstAdministratorTemporaryPassword(string $profileId): array
+    {
+        $target = $this->profileById($profileId);
+        if ((string) $target['role'] !== 'sysadmin') {
+            throw new DomainException('This route only starts the first system administrator.', 403);
+        }
+
+        return $this->mintTemporaryPassword($target, ['id' => null, 'role' => 'system'], 'shown once during installation');
+    }
+
+    /**
+     * @param array<string, mixed> $target
+     * @param array<string, mixed> $actor
+     * @return array{password: string, delivered_to: string, profile: array<string, mixed>}
+     */
+    private function mintTemporaryPassword(array $target, array $actor, string $destination): array
+    {
         $tempPassword = self::generateTemporaryPassword();
         $authUserId = (string) ($target['auth_user_id'] ?? '');
         $authEmail = (string) ($target['auth_email'] ?? '');

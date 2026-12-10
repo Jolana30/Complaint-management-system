@@ -704,8 +704,12 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $deactivatedLogin = AmboCMS\Security\AuthMiddleware::loadProfileById('u-t-old', [], $adb);
     assertSame(null, $deactivatedLogin, 'A deactivated account cannot sign in');
 
+    $adb->exec("INSERT INTO role_change_requests (id, target_uuid, from_role, to_role, reason, status, requested_by, requested_at) VALUES ('req-legacy-1', 'u-t-1', 'teacher', 'dc', 'Legacy request', 'pending', 'u-sys-a', '2026-12-01T10:00:00Z')");
+    $rejected = $rm->decideRequest($sysB, 'req-legacy-1', false, 'Superseded by single-admin policy');
+    assertSame('rejected', $rejected['status'], 'Legacy pending role request can still be rejected');
+
     $actions = array_column($adb->query('SELECT action FROM admin_audit_log ORDER BY id')->fetchAll(), 'action');
-    foreach (['role_changed', 'role_change_requested', 'role_change_rejected', 'account_created', 'account_deactivated', 'account_reactivated'] as $a) {
+    foreach (['role_changed', 'role_change_rejected', 'account_created', 'account_deactivated', 'account_reactivated'] as $a) {
         assertTrue(in_array($a, $actions, true), "Admin log records {$a}");
     }
 
@@ -713,6 +717,9 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $expect(fn () => AmboCMS\Admin\Settings::setCurrentSemester($adb, $hodIT, '2026/27-S2'), 403, 'Only a sysadmin sets the semester');
     $expect(fn () => AmboCMS\Admin\Settings::setCurrentSemester($adb, $sysA, '2026/29-S1'), 422, 'Semester year must be consecutive');
     $expect(fn () => AmboCMS\Admin\Settings::setCurrentSemester($adb, $sysA, 'Fall 2026'), 422, 'Semester format is checked');
+
+    // Restore u-t-2 to teacher before testing course roster import (she was set to gender above).
+    $rm->changeRole($sysA, 'u-t-2', 'teacher', 'Restored to teaching duties');
 
     // Roster import
     $imp = new AmboCMS\Roster\RosterImporter($adb);
@@ -742,8 +749,9 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 
     $done = $imp->commit($hodIT, 'Information Technology', '2026/27-S1', $csv);
     assertSame(2, $done['imported'], 'Clean file imports');
-    $done2 = $imp->commit($sysA, 'Information Technology', '2026/27-S1', $csv);
-    assertSame(2, $done2['replaced'], 'Re-import replaces the semester list (sysadmin can help any department)');
+    $expect(fn () => $imp->commit($sysA, 'Information Technology', '2026/27-S1', $csv), 403, 'Sysadmin cannot manage department course lists (HoD only)');
+    $done2 = $imp->commit($hodIT, 'Information Technology', '2026/27-S1', $csv);
+    assertSame(2, $done2['replaced'], 'Re-import replaces the semester list');
     assertSame(2, (int) $adb->query('SELECT COUNT(*) AS n FROM course_offerings')->fetch()['n'], 'No duplicates after re-import');
 
     $roster = new AmboCMS\Roster\RosterRepository($adb);
@@ -920,10 +928,16 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $addPerson($adb2, $fakeAuth, 'p-tch', 'FAC/4891/08', 'teacher', 'Information Technology');
     $addPerson($adb2, $fakeAuth, 'p-pres', 'EXEC/0001/01', 'president', 'Office of the President');
     $addPerson($adb2, $fakeAuth, 'p-cs-stu', 'ugr/77777/16', 'student', 'Computer Science');
+    $addPerson($adb2, $fakeAuth, 'p-sys', 'ICT/0007/10', 'sysadmin', 'ICT Directorate');
 
     $activation = new AmboCMS\Auth\AccountActivation($adb2, $fakeAuth);
     $sysadmin = ['id' => 'p-sys', 'role' => 'sysadmin', 'department' => 'ICT Directorate'];
     $hodIt = ['id' => 'p-hod', 'role' => 'hod', 'department' => 'Information Technology'];
+
+    $expect(fn () => $activation->issueFirstAdministratorTemporaryPassword('p-tch'), 403, 'Bootstrap temporary password only applies to sysadmin');
+    $bootTemp = $activation->issueFirstAdministratorTemporaryPassword('p-sys');
+    $bootLogin = $activation->login('ICT/0007/10', $bootTemp['password']);
+    assertTrue($bootLogin['must_change_password'] === true, 'First sysadmin temporary password works for login.html and flags password change');
 
     // Who may start whose account
     $expect(fn () => $activation->issueCode($hodIt, 'p-cs-stu', 'telegram'), 403, 'A HoD cannot start an account in another department');
