@@ -88,12 +88,18 @@ insert into public.complaints (
   'Extortion and Sexual Coercion Allegation',
   'Complainant submitted documented voice notes and messages demonstrating coercion in exchange for passing grade in practical laboratory.',
   'sanction_recommended', null, null,
-  'Disciplinary Committee hearing completed. Statutory penalty recommended: 1-Year Suspension & Faculty Reprimand. Transmitted to Council & President.',
+  'Disciplinary Committee hearing completed. Statutory penalty recommended: 1-Year Suspension & Academic Demotion. Transmitted to Council & President.',
   null, null,
   'Substantiated by majority vote. Formal evidence includes digital timestamps and witness confirmations.',
   '2026-10-01', '2026-10-01', now() + interval '48 hours', null
 )
 on conflict (id) do nothing;
+
+update public.complaints
+set
+  is_gender_related = true,
+  dc_recommended_penalty = coalesce(dc_recommended_penalty, '1-Year Suspension & Academic Demotion')
+where id = 'CMP-108';
 
 -- Seed initial genesis timeline rows
 insert into public.complaint_timeline (complaint_id, actor_role, title, description, prev_hash, entry_hash)

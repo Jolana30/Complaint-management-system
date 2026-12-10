@@ -1154,30 +1154,47 @@
             <span>${isMisconductAppeal ? 'Save Appeal Decision' : 'Save Final Decision'}</span>
           `;
           vpaaBtn.onclick = async () => {
-            const determination = await window.AmboCMS.promptDialog({
-              title: isMisconductAppeal ? 'Save appeal decision' : 'Save final decision',
-              label: isMisconductAppeal ? "President's office appeal decision" : "VPAA's final decision",
-              placeholder: 'Enter the official decision and any directives...',
-              inputType: 'textarea',
-              confirmLabel: isMisconductAppeal ? 'Save Appeal Decision' : 'Save Final Decision',
-              required: true
-            });
-            if (determination) {
-              try {
-                if (isMisconductAppeal) {
-                  // The appeal ruling is the new final penalty; the teacher is told it.
-                  await window.AmboCMS.promulgatePresidentialDecree(complaint.id, {
-                    appealPenalty: determination,
-                    decreeText: 'Appellate ruling'
-                  });
-                  window.AmboCMS.showToast('Appeal decision recorded.', 'success');
-                } else {
-                  await window.AmboCMS.submitVpaaDetermination(complaint.id, determination);
-                  window.AmboCMS.showToast('Final decision recorded.', 'success');
-                }
-                setTimeout(() => location.reload(), 400);
-              } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
-            }
+            try {
+              if (isMisconductAppeal) {
+                const currentPenalty = (complaint.council && complaint.council.finalPenalty) || complaint.finalPenalty || '';
+                const appealPenalty = await window.AmboCMS.promptDialog({
+                  title: 'Step 1 of 2: Confirm final penalty',
+                  message: 'Keep the Council-approved sanction below, or enter an amended sanction after considering the appeal.',
+                  label: 'Final penalty after appeal',
+                  defaultValue: currentPenalty,
+                  confirmLabel: 'Next: Ruling Notes',
+                  required: true
+                });
+                if (!appealPenalty) return;
+                const ruling = await window.AmboCMS.promptDialog({
+                  title: 'Step 2 of 2: Save appeal decision',
+                  label: "President's office appellate ruling / directives",
+                  placeholder: 'Enter the official appellate ruling and any directives...',
+                  inputType: 'textarea',
+                  confirmLabel: 'Save Appeal Decision',
+                  required: true
+                });
+                if (!ruling) return;
+                await window.AmboCMS.promulgatePresidentialDecree(complaint.id, {
+                  appealPenalty: appealPenalty.trim(),
+                  decreeText: ruling.trim()
+                });
+                window.AmboCMS.showToast('Appeal decision recorded.', 'success');
+              } else {
+                const determination = await window.AmboCMS.promptDialog({
+                  title: 'Save final decision',
+                  label: "VPAA's final decision",
+                  placeholder: 'Enter the official decision and any directives...',
+                  inputType: 'textarea',
+                  confirmLabel: 'Save Final Decision',
+                  required: true
+                });
+                if (!determination) return;
+                await window.AmboCMS.submitVpaaDetermination(complaint.id, determination);
+                window.AmboCMS.showToast('Final decision recorded.', 'success');
+              }
+              setTimeout(() => location.reload(), 400);
+            } catch (err) { window.AmboCMS.showToast(err.message, 'danger'); }
           };
           actionsEl.appendChild(vpaaBtn);
         }
