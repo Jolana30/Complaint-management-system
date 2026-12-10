@@ -204,6 +204,8 @@
         button.textContent = label;
         try {
           await work();
+        } catch (err) {
+          showError(err && err.message ? err.message : 'We could not sign you in. Please try again.');
         } finally {
           button.disabled = false;
           button.textContent = original;

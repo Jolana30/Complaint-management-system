@@ -1881,6 +1881,16 @@
     return res;
   }
 
+  function escapeHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, (ch) => ({
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    }[ch]));
+  }
+
   function showForcePasswordChangeModal({ currentPassword = '', onSuccess } = {}) {
     if (document.getElementById('forcePwdModalOverlay')) return;
 
@@ -2046,6 +2056,9 @@
           errEl.textContent = res.error || 'Could not update password. Please try again.';
           errEl.classList.add('is-shown');
         }
+      } catch (err) {
+        errEl.textContent = (err && err.message) ? err.message : 'Could not update password. Please try again.';
+        errEl.classList.add('is-shown');
       } finally {
         submitBtn.disabled = false;
         submitBtn.textContent = orig;
@@ -2374,52 +2387,53 @@
     if (!navLinksContainer) return;
 
     let linksHtml = '';
+    const navUser = (user && !user.must_change_password && currentPage !== 'login.html') ? user : null;
 
-    if (!user) {
+    if (!navUser) {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
         <li><a class="nav-link ${currentPage === 'submission_guide.html' ? 'active' : ''}" href="submission_guide.html">Workflow Guide</a></li>
       `;
-    } else if (user.role === 'student') {
+    } else if (navUser.role === 'student') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
         <li><a class="nav-link ${currentPage === 'student_dashboard.html' ? 'active' : ''}" href="student_dashboard.html">Dashboard</a></li>
         <li><a class="nav-link ${currentPage === 'my_complaints.html' ? 'active' : ''}" href="my_complaints.html">My Complaints</a></li>
       `;
-    } else if (user.role === 'teacher') {
+    } else if (navUser.role === 'teacher') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
         <li><a class="nav-link ${currentPage === 'teacher_dashboard.html' ? 'active' : ''}" href="teacher_dashboard.html">Faculty Dashboard</a></li>
       `;
-    } else if (user.role === 'hod') {
+    } else if (navUser.role === 'hod') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
         <li><a class="nav-link ${currentPage === 'admin_dashboard.html' ? 'active' : ''}" href="admin_dashboard.html">Department Head (HoD)</a></li>
         <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">All Complaints</a></li>
         <li><a class="nav-link ${currentPage === 'roster.html' ? 'active' : ''}" href="roster.html">Course List</a></li>
       `;
-    } else if (user.role === 'gender') {
+    } else if (navUser.role === 'gender') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
         <li><a class="nav-link ${currentPage === 'admin_dashboard.html' ? 'active' : ''}" href="admin_dashboard.html">Gender-Related Cases</a></li>
       `;
-    } else if (user.role === 'dc') {
+    } else if (navUser.role === 'dc') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
         <li><a class="nav-link ${currentPage === 'committee_dashboard.html' && !window.location.search.includes('view=executive') ? 'active' : ''}" href="committee_dashboard.html">Conduct Cases</a></li>
       `;
-    } else if (user.role === 'sysadmin') {
+    } else if (navUser.role === 'sysadmin') {
       // The system administrator has no complaint pages at all.
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'sysadmin_dashboard.html' ? 'active' : ''}" href="sysadmin_dashboard.html">Accounts &amp; Roles</a></li>
       `;
-    } else if (user.role === 'vpaa') {
+    } else if (navUser.role === 'vpaa') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
         <li><a class="nav-link ${currentPage === 'committee_dashboard.html' ? 'active' : ''}" href="committee_dashboard.html?view=executive">My Cases</a></li>
         <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">Academic Cases</a></li>
       `;
-    } else if (user.role === 'president') {
+    } else if (navUser.role === 'president') {
       linksHtml += `
         <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
         <li><a class="nav-link ${currentPage === 'committee_dashboard.html' && window.location.search.includes('view=executive') ? 'active' : ''}" href="committee_dashboard.html?view=executive">My Cases</a></li>
@@ -2429,7 +2443,7 @@
 
     // The public tracker is for students and visitors following a complaint with its code.
     // Staff open case files from their dashboards, so they don't get the link.
-    navLinksContainer.innerHTML = linksHtml + (user && user.role !== 'student' ? '' : `
+    navLinksContainer.innerHTML = linksHtml + (navUser && navUser.role !== 'student' ? '' : `
       <li><a class="nav-link ${currentPage === 'track_complaint.html' ? 'active' : ''}" href="track_complaint.html">Track Case</a></li>
     `);
 
