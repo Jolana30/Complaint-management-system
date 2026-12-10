@@ -3459,6 +3459,8 @@ p.form-hint:has(+ .penalty-readout) {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .detail-action-note {
@@ -3470,6 +3472,7 @@ p.form-hint:has(+ .penalty-readout) {
   font-size: 0.85rem;
   font-weight: 500;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
 .detail-actions-bar {
@@ -3478,6 +3481,8 @@ p.form-hint:has(+ .penalty-readout) {
   justify-content: space-between;
   gap: 12px 16px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .detail-actions-group {
@@ -3485,11 +3490,14 @@ p.form-hint:has(+ .penalty-readout) {
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .detail-actions-group .btn {
   padding: 8px 13px;
   font-size: 0.86rem;
+  max-width: 100%;
 }
 
 .detail-actions-primary {
@@ -3508,6 +3516,9 @@ p.form-hint:has(+ .penalty-readout) {
   }
   .detail-actions-group .btn {
     flex: 1 1 auto;
+    white-space: normal;
+    text-align: center;
+    justify-content: center;
   }
   .detail-page-header {
     padding: 20px 18px !important;
