@@ -424,6 +424,7 @@
       linkedCases: Array.isArray(row.linked_cases) ? row.linked_cases.map(normalizeServerComplaint) : null,
       relatedCases: Array.isArray(row.related_cases) ? row.related_cases.map(normalizeServerComplaint) : null,
       parentCaseSummary: row.parent_case_summary ? normalizeServerComplaint(row.parent_case_summary) : null,
+      consolidationNotice: row.consolidation_notice || null,
     };
   }
 
@@ -3586,6 +3587,17 @@
     return { ok: true, source: 'local', complaint: created };
   }
 
+  async function downloadAttachment(attachmentId) {
+    const id = String(attachmentId || '').trim();
+    if (!id) throw new Error('Attachment reference is missing.');
+    if (!isSignedIn()) throw new Error('Sign in to download uploaded files.');
+    const res = await apiRequest(`api/attachments/sign_download.php?attachment_id=${encodeURIComponent(id)}`, { method: 'GET' });
+    if (!res.ok || !res.signed_download_url) {
+      throw new Error(res.error || 'Could not generate download link.');
+    }
+    return res;
+  }
+
   async function trackComplaint(rawId) {
     const id = normalizeReference(rawId);
     const query = `api/complaints/track.php?id=${encodeURIComponent(id)}`;
@@ -3714,6 +3726,7 @@
     apiRequest,
     submitComplaint,
     uploadAttachment,
+    downloadAttachment,
     trackComplaint,
     normalizeReference,
     copyRefButton,

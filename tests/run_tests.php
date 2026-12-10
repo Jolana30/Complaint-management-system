@@ -1462,9 +1462,12 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     // Chaining (linking under a case that already has a parent) is blocked.
     $expect(fn () => $lRepo->linkToPrimaryCase('AMB-7A22-0003', 'AMB-7A22-0002', $hod1), 422, 'Cannot chain a case under a companion case');
 
-    // Privacy: student never sees linked_cases, related_cases, or parent_case_id.
+    // Privacy: student never sees linked_cases, related_cases, parent_case_id, linking timeline entries, or consolidation_notice.
     $stuView = $lRepo->findForUser('AMB-7A22-0002', $stu2);
     assertTrue(!array_key_exists('parent_case_id', $stuView) && !array_key_exists('linked_cases', $stuView), 'Student never sees cross-case linking metadata');
+    assertTrue(!array_key_exists('consolidation_notice', $stuView), 'Student never receives teacher consolidation notice');
+    $stuLinkTimeline = array_filter($stuView['timeline'] ?? [], static fn (array $e): bool => str_contains((string) ($e['title'] ?? ''), 'Primary Case') || str_contains((string) ($e['title'] ?? ''), 'Companion Case'));
+    assertSame([], array_values($stuLinkTimeline), 'Student never sees cross-case linking timeline entries');
 
     // Propagate assign_teacher and endorse_grade from Primary to Companion.
     $lRepo->transition('AMB-7A22-0001', $hod1, 'assign_teacher', ['assigned_teacher' => 'Mr. Eyuel', 'blind_review' => true, 'apply_to_linked' => true]);
@@ -1474,6 +1477,16 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     assertSame('assigned', $childForTeacher['status'] ?? null, 'Linked companion case moved to assigned');
     assertSame('Verified Enrolled Student (Sealed)', $childForTeacher['student_name'] ?? null, 'Sealed identity remains protected for teacher on linked case');
     assertTrue(!array_key_exists('parent_case_id', $childForTeacher), 'Teacher never sees parent_case_id');
+    $tchLinkTimeline = array_filter($childForTeacher['timeline'] ?? [], static fn (array $e): bool => str_contains((string) ($e['title'] ?? ''), 'Primary Case') || str_contains((string) ($e['title'] ?? ''), 'Companion Case'));
+    assertSame([], array_values($tchLinkTimeline), 'Teacher never sees raw cross-case linking timeline entries');
+    assertSame(1, $childForTeacher['consolidation_notice']['count'] ?? null, 'Teacher sees redacted Option A consolidation count for assigned sibling');
+    assertSame(true, $childForTeacher['consolidation_notice']['solvable_while_hidden'] ?? null, 'Course-wide rubric issue can be solved while sealed');
+
+    // A pending companion linked under 0001 must remain excluded from teacher consolidation_notice until assigned.
+    $lRepo->linkToPrimaryCase('AMB-7A22-0003', 'AMB-7A22-0001', $hod1);
+    $pendingCheck = $lRepo->findForUser('AMB-7A22-0001', $tch1);
+    assertSame(1, $pendingCheck['consolidation_notice']['count'] ?? null, 'Pending linked case is excluded from teacher consolidation notice');
+    $lRepo->unlinkFromPrimaryCase('AMB-7A22-0003', $hod1);
 
     $ldb->exec("UPDATE complaints SET status = 'needs_confirmation' WHERE id IN ('AMB-7A22-0001', 'AMB-7A22-0002')");
     $lRepo->transition('AMB-7A22-0001', $hod1, 'endorse_grade', ['remark' => 'Key corrected for Q4.', 'apply_to_linked' => true]);

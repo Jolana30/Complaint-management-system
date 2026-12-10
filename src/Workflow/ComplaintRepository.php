@@ -192,6 +192,11 @@ final class ComplaintRepository
                     $row['parent_case_summary'] = $this->summarizeCaseForStaff($parent);
                 }
             }
+        } elseif ($role === 'teacher') {
+            $notice = $this->buildTeacherConsolidationNotice($row, $user);
+            if ($notice !== null) {
+                $row['consolidation_notice'] = $notice;
+            }
         }
         return ComplaintStateMachine::redactForRole($row, $role);
     }
@@ -1248,6 +1253,90 @@ final class ComplaintRepository
             'assigned_teacher' => $row['assigned_teacher'] ?? null,
             'is_identity_sealed' => !empty($row['is_identity_sealed']),
             'parent_case_id' => $row['parent_case_id'] ?? null,
+        ];
+    }
+
+    /**
+     * Option A consolidation notice for a teacher: only counts companion academic cases
+     * already assigned to this teacher (never pending, declined, withdrawn, or disciplinary),
+     * and distinguishes complaints resolvable while sealed from individual-record checks.
+     *
+     * @param array<string, mixed> $row
+     * @param array<string, mixed> $user
+     * @return array<string, mixed>|null
+     */
+    private function buildTeacherConsolidationNotice(array $row, array $user): ?array
+    {
+        if (AccessPolicy::isDisciplinary($row)) {
+            return null;
+        }
+        $parentId = trim((string) ($row['parent_case_id'] ?? ''));
+        $groupRoot = $parentId !== '' ? $parentId : (string) ($row['id'] ?? '');
+        if ($groupRoot === '') {
+            return null;
+        }
+
+        try {
+            $stmt = $this->pdo->prepare(
+                "SELECT * FROM complaints
+                 WHERE (id = :root OR parent_case_id = :root2)
+                   AND id <> :self
+                   AND status <> 'withdrawn'
+                 ORDER BY created_at ASC"
+            );
+            $stmt->execute(['root' => $groupRoot, 'root2' => $groupRoot, 'self' => $row['id']]);
+            $candidates = $stmt->fetchAll() ?: [];
+        } catch (\PDOException) {
+            return null;
+        }
+
+        $visibleSiblings = [];
+        foreach ($candidates as $cand) {
+            if (AccessPolicy::canView($user, $cand)) {
+                $visibleSiblings[] = $cand;
+            }
+        }
+        if ($visibleSiblings === []) {
+            return null;
+        }
+
+        $group = array_merge([$row], $visibleSiblings);
+        $anySealed = false;
+        $needsIndividualIdentity = false;
+        foreach ($group as $item) {
+            $sealed = !empty($item['is_identity_sealed'])
+                && $item['is_identity_sealed'] !== 'f'
+                && $item['is_identity_sealed'] !== 'false';
+            if ($sealed) {
+                $anySealed = true;
+                $cat = trim((string) ($item['category'] ?? ''));
+                $text = (string) ($item['title'] ?? '') . ' ' . (string) ($item['message'] ?? '');
+                if (
+                    strcasecmp($cat, 'Attendance Policy') === 0
+                    || preg_match('/\b(my attendance|marked absent|missing mark|missing score|not recorded|my lab score)\b/i', $text) === 1
+                ) {
+                    $needsIndividualIdentity = true;
+                }
+            }
+        }
+
+        $count = count($visibleSiblings);
+        $solvableWhileHidden = !$anySealed || !$needsIndividualIdentity;
+        if ($solvableWhileHidden) {
+            $note = "Consolidated review: {$count} additional assigned academic complaint"
+                . ($count === 1 ? ' is' : 's are')
+                . ' linked to this course review. Student identities remain protected while addressing shared course or marking concerns.';
+        } else {
+            $note = "Consolidated review: {$count} additional assigned academic complaint"
+                . ($count === 1 ? ' is' : 's are')
+                . ' linked, but an individual student record (such as personal attendance or a missing mark) may require student identification — address general rubric/policy points here and note any individual record check for the Department Head.';
+        }
+
+        return [
+            'count' => $count,
+            'solvable_while_hidden' => $solvableWhileHidden,
+            'any_sealed' => $anySealed,
+            'note' => $note,
         ];
     }
 }

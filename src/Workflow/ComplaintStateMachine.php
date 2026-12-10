@@ -256,6 +256,13 @@ final class ComplaintStateMachine
         }
     }
 
+    private const LINK_TIMELINE_TITLES = [
+        'Linked to Primary Case',
+        'Companion Case Linked',
+        'Unlinked from Primary Case',
+        'Companion Case Unlinked',
+    ];
+
     /**
      * Enforce server-side Sealed Identity protection so faculty never see complainant PII.
      *
@@ -270,9 +277,18 @@ final class ComplaintStateMachine
             $complaint['student_id'] = 'Hidden (sealed identity)';
             $complaint['student_uuid'] = null;
         }
-        // Students and teachers must never see cross-case linking metadata.
+        // Students and teachers must never see cross-case linking IDs or raw linking timeline entries.
         if (in_array($viewerRole, ['student', 'teacher'], true)) {
             unset($complaint['parent_case_id'], $complaint['linked_cases'], $complaint['related_cases'], $complaint['parent_case_summary']);
+            if (isset($complaint['timeline']) && is_array($complaint['timeline'])) {
+                $complaint['timeline'] = array_values(array_filter(
+                    $complaint['timeline'],
+                    static fn ($entry): bool => !in_array((string) ($entry['title'] ?? ''), self::LINK_TIMELINE_TITLES, true)
+                ));
+            }
+        }
+        if ($viewerRole !== 'teacher') {
+            unset($complaint['consolidation_notice']);
         }
 
         return $complaint;

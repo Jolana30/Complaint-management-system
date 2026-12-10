@@ -388,11 +388,38 @@
       if (incEl) incEl.textContent = complaint.incidentDate || complaint.submittedDate;
       document.getElementById('valMessage').textContent = complaint.message;
 
+      function appendDownloadButton(containerEl, att, label = 'Download') {
+        if (!containerEl || !att || !att.id || !window.AmboCMS.isSignedIn()) return;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'btn btn-secondary btn-sm';
+        btn.style.marginLeft = 'auto';
+        btn.textContent = label;
+        btn.onclick = async () => {
+          btn.disabled = true;
+          const prev = btn.textContent;
+          btn.textContent = 'Preparing…';
+          try {
+            const res = await window.AmboCMS.downloadAttachment(att.id);
+            window.open(res.signed_download_url, '_blank', 'noopener');
+          } catch (err) {
+            window.AmboCMS.showToast(err.message, 'danger');
+          } finally {
+            btn.disabled = false;
+            btn.textContent = prev;
+          }
+        };
+        containerEl.appendChild(btn);
+      }
+
+      const attachmentsList = Array.isArray(complaint.attachments) ? complaint.attachments : [];
       if (complaint.attachmentName) {
         const attEl = document.getElementById('studentAttachmentSection');
         if (attEl) {
           attEl.style.display = 'inline-flex';
           document.getElementById('valAttachmentName').textContent = complaint.attachmentName;
+          const stuAtt = attachmentsList.find(a => a.uploader_role === 'student' || a.original_filename === complaint.attachmentName);
+          appendDownloadButton(attEl, stuAtt, 'Download');
         }
       }
 
@@ -406,6 +433,8 @@
           if (tAttEl) {
             tAttEl.style.display = 'inline-flex';
             document.getElementById('valTeacherAttachment').textContent = complaint.teacherAttachment;
+            const tchAtt = attachmentsList.find(a => a.uploader_role === 'teacher' || a.original_filename === complaint.teacherAttachment);
+            appendDownloadButton(tAttEl, tchAtt, 'Download');
           }
         }
       }
@@ -466,6 +495,17 @@
           line.textContent = part;
           decisionEl.appendChild(line);
         });
+        if (complaint.council && complaint.council.minutesAttachmentId) {
+          const minAtt = attachmentsList.find(a => a.id === complaint.council.minutesAttachmentId)
+            || { id: complaint.council.minutesAttachmentId, original_filename: 'Council Minutes (PDF)' };
+          const minRow = document.createElement('div');
+          minRow.style.cssText = 'display: inline-flex; align-items: center; gap: 10px; margin-top: 8px; padding: 6px 12px; border: 1px solid var(--border-color); border-radius: 8px; background: var(--surface-alt); font-size: 0.85rem;';
+          const minLabel = document.createElement('span');
+          minLabel.textContent = `Signed Council Minutes: ${minAtt.original_filename || 'minutes.pdf'}`;
+          minRow.appendChild(minLabel);
+          appendDownloadButton(minRow, minAtt, 'Download PDF');
+          decisionEl.appendChild(minRow);
+        }
       }
 
       const timelineEl = document.getElementById('timelineList');
@@ -541,7 +581,25 @@
       const linkedChildren = canSeeRelated ? window.AmboCMS.getLinkedChildren(complaint.id, user) : [];
       const relatedCandidates = canSeeRelated ? window.AmboCMS.findRelatedCases(complaint.id, user) : [];
       const linkedSection = document.getElementById('linkedCasesSection');
-      if (linkedSection && canSeeRelated && (complaint.parentCaseId || linkedChildren.length > 0 || relatedCandidates.length > 0)) {
+      if (linkedSection && isTeacher && complaint.consolidationNotice && complaint.consolidationNotice.count > 0) {
+        const cn = complaint.consolidationNotice;
+        const tone = cn.solvable_while_hidden === false ? 'warning' : 'info';
+        linkedSection.style.display = 'block';
+        linkedSection.textContent = '';
+        const banner = document.createElement('div');
+        banner.className = `dossier-directive-banner ${tone}`;
+        banner.style.marginBottom = '12px';
+        const content = document.createElement('div');
+        content.className = 'directive-content';
+        const h4 = document.createElement('h4');
+        h4.textContent = `Consolidated Review (${cn.count + 1} Assigned Academic Cases)`;
+        const p = document.createElement('p');
+        p.style.margin = '4px 0 0';
+        p.textContent = cn.note;
+        content.append(h4, p);
+        banner.appendChild(content);
+        linkedSection.appendChild(banner);
+      } else if (linkedSection && canSeeRelated && (complaint.parentCaseId || linkedChildren.length > 0 || relatedCandidates.length > 0)) {
         linkedSection.style.display = 'block';
         const esc = (s) => String(s || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
         let html = '';
