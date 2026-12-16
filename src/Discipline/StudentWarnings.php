@@ -12,7 +12,7 @@ use PDO;
  * Warnings for false complaints (decided 6 Dec 2026).
  *
  *  - The HoD (or the VPAA, on a complaint that names the HoD) marks a complaint as a
- *    "false complaint" with the facts and attached proof. That issues a warning.
+ *    "false complaint" with the facts (and optional attached proof). That issues a warning.
  *  - A warning counts only once confirmed: the 7-day appeal to the VPAA ran out, or
  *    the VPAA refused the appeal. An upheld appeal overturns it.
  *  - A confirmed warning stays active for one academic year (two semesters), then stops
@@ -30,16 +30,17 @@ final class StudentWarnings
     {
     }
 
-    public function issue(string $complaintId, string $studentUuid, string $issuedBy, string $facts, string $proofAttachmentId, ?int $now = null): string
+    public function issue(string $complaintId, string $studentUuid, string $issuedBy, string $facts, ?string $proofAttachmentId = null, ?int $now = null): string
     {
         $now ??= time();
         $id = SupabaseDb::uuid();
+        $proof = $proofAttachmentId !== null && trim($proofAttachmentId) !== '' ? trim($proofAttachmentId) : null;
         SupabaseDb::insert($this->pdo, 'student_warnings', [
             'id' => $id,
             'student_uuid' => $studentUuid,
             'complaint_id' => $complaintId,
             'facts' => $facts,
-            'proof_attachment_id' => $proofAttachmentId,
+            'proof_attachment_id' => $proof,
             'issued_by' => $issuedBy,
             'issued_at' => self::iso($now),
             'appeal_deadline_at' => self::iso($now + self::APPEAL_DAYS * 86400),

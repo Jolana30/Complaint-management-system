@@ -319,7 +319,7 @@ final class NotificationMessages
             return [
                 'subject' => "Decision on your complaint {$this->ref}: false complaint",
                 'heading' => 'Your complaint was found to be false',
-                'lead' => $this->handlerTitle() . ' found, with proof, that this complaint was not true, and has given you a formal warning.',
+                'lead' => $this->handlerTitle() . (!empty($this->c['teacher_attachment']) ? ' found, with proof,' : ' found') . ' that this complaint was not true, and has given you a formal warning.',
                 'notice' => $facts !== '' ? ['title' => 'The facts the decision is based on', 'text' => $facts, 'tone' => 'warning'] : null,
                 'body' => [
                     'The warning counts only once the appeal time has passed without an appeal, or if your appeal is refused. A confirmed warning stops counting after one academic year. Two warnings that count at the same time are sent to the Disciplinary Committee, which decides a penalty under the university\'s rules.',

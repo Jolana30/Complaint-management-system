@@ -1968,13 +1968,12 @@
     return applied;
   }
 
-  // "False complaint": the student knew it was untrue. Needs facts and proof from staff; gives a warning
-  // that counts only after the 7-day appeal to the VPAA, and stops counting after one academic year.
+  // "False complaint": the student knew it was untrue. Needs written facts (staff proof is optional);
+  // gives a warning that counts only after the 7-day appeal to the VPAA, and stops counting after one academic year.
   async function markFalseComplaint(id, facts, proofAttachmentId = null) {
     const c = getComplaintById(id);
     if (!c || isDisciplinary(c)) throw new Error('A disciplinary complaint is decided by the Disciplinary Committee.');
     facts = requireFacts(facts);
-    if (!c.teacherAttachment && !proofAttachmentId) throw new Error('Attach the proof first (for example the original exam paper). Ask the teacher to add it to their response.');
     if (isSignedIn()) {
       let proofId = proofAttachmentId;
       if (!proofId && Array.isArray(c.attachments)) {
@@ -1987,15 +1986,16 @@
       });
     }
     const issued = new Date();
+    const proofText = c.teacherAttachment ? ` Proof attached: ${c.teacherAttachment}.` : '';
     return updateComplaintStatus(id, {
       status: 'declined',
       declineReason: facts,
       declineReasonType: 'false_complaint',
       falseWarning: { status: 'pending_appeal', issuedOn: issued.toISOString().split('T')[0],
-        appealBy: new Date(issued.getTime() + 7 * 86400000).toISOString().split('T')[0], proof: c.teacherAttachment },
+        appealBy: new Date(issued.getTime() + 7 * 86400000).toISOString().split('T')[0], proof: c.teacherAttachment || null },
       timelineEvent: {
         title: 'Found to Be a False Complaint',
-        text: `Facts: ${facts} Proof attached: ${c.teacherAttachment}. The student has been given a warning and may appeal to the VPAA within 7 days.`
+        text: `Facts: ${facts}${proofText} The student has been given a warning and may appeal to the VPAA within 7 days.`
       }
     });
   }

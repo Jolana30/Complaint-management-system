@@ -96,8 +96,8 @@ final class ComplaintStateMachine
             'from' => ['pending', 'assigned', 'in_progress', 'needs_confirmation', 'dc_intake', 'flagged_investigation'],
             'to' => 'declined',
         ],
-        // "False complaint": the student knew it was untrue. Needs the facts AND attached
-        // proof, at any point of the HoD's review, and gives the student a warning.
+        // "False complaint": the student knew it was untrue. Needs written facts (attached proof
+        // is optional), at any point of the HoD's review, and gives the student a warning.
         // (Replaces 'flag_investigation'; old flagged cases are still heard or declined by the DC.)
         'mark_false_complaint' => [
             'roles' => ['hod', 'vpaa'],

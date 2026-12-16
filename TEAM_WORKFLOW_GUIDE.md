@@ -30,7 +30,7 @@ flowchart LR
         A4 --> A5{"Decision"}
         A5 -->|upheld| A6["Grade corrected<br/>Registrar told"]
         A5 -->|"not upheld<br/>(facts stated)"| A7["Declined, no warning"]
-        A5 -->|"false complaint<br/>(facts + proof)"| A8["Declined + warning"]
+        A5 -->|"false complaint<br/>(facts, proof optional)"| A8["Declined + warning"]
         A6 & A7 & A8 --> A9["7 days to appeal<br/>to the VPAA"]
     end
     subgraph D["Disciplinary"]
@@ -52,7 +52,7 @@ flowchart LR
 | :--- | :--- | :--- | :--- |
 | **Student** (`student`) | `student_dashboard.html` | File a complaint and name the teacher; seal identity; track it; withdraw an academic complaint; appeal within 7 days | File without logging in; withdraw a disciplinary complaint |
 | **Teacher** (`teacher`) | `teacher_dashboard.html` | See academic complaints about them once the HoD sends them on; respond with evidence; see the final decision of a disciplinary case about them and submit a 7-day appeal to the President directly from their dashboard after receiving the decision | See a sealed student's name; see any disciplinary case file; appeal before a final decision is issued |
-| **Head of Department** (`hod`) | `admin_dashboard.html` | Triage academic complaints; confirm or correct the teacher named; endorse grade changes; decline (**not upheld**, **needs student identity** for unsolvable sealed individual cases, or **false complaint** with facts + proof); refer to the Disciplinary Committee; keep the course list (`roster.html`) | Handle a complaint about themselves (the VPAA does; they answer it as the teacher); see disciplinary cases |
+| **Head of Department** (`hod`) | `admin_dashboard.html` | Triage academic complaints; confirm or correct the teacher named; endorse grade changes; decline (**not upheld**, **needs student identity** for unsolvable sealed individual cases, or **false complaint** with written facts and optional proof); refer to the Disciplinary Committee; keep the course list (`roster.html`) | Handle a complaint about themselves (the VPAA does; they answer it as the teacher); see disciplinary cases |
 | **Gender Directorate** (`gender`) | `admin_dashboard.html` | Read gender-related disciplinary cases | Act on any case |
 | **Disciplinary Committee** (`dc`) | `committee_dashboard.html` | Hear disciplinary cases about **staff and students**; recommend a penalty; record the University Council's decision & signed minutes and send to the President; decide the penalty in a **student conduct case** (repeated false complaints), naming the rule it rests on | Issue a staff penalty itself (it goes to the Council and President) |
 | **President / VPAA** (`president`) | `committee_dashboard.html?view=executive` | VPAA: academic appeals, and complaints that name an HoD. President: endorse the decree after the Committee records the Council's decision, remand, decide appeals | Triage ordinary academic complaints |
@@ -66,7 +66,7 @@ The University Council has **no login**: the Disciplinary Committee records its 
 
 | Step | Rule |
 | :--- | :--- |
-| Decision | **Not upheld** = made in good faith; no warning. **False complaint** = the student knew it was untrue; needs the facts **and** proof attached by staff (e.g. the original exam paper); gives a warning. Every decline states its facts. |
+| Decision | **Not upheld** = made in good faith; no warning. **False complaint** = the student knew it was untrue; needs at least 30 characters of facts (staff proof is optional); gives a warning. Every decline states its facts. |
 | Counting | A warning counts only once **confirmed**: the 7-day appeal to the VPAA passed unused, or the VPAA refused the appeal. |
 | Expiry | A confirmed warning stops counting **one academic year** later. The record is kept. |
 | Two active warnings | A **student conduct case** opens for the Disciplinary Committee, which decides the penalty under Ambo University's rules and the Ethiopian Higher Education Proclamation, and names the rule. The student may appeal to the President within 7 days. |

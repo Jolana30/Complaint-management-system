@@ -571,17 +571,20 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 
     $addCase($db, 'CMP-304', 'in_progress', 'u-tch-1', 'Mr. Eyuel');
     $facts = 'The original exam script shows the answer the student says was marked wrong was never written.';
-    $expectCode(fn () => $repo->transition('CMP-304', $hod, 'mark_false_complaint', ['facts' => $facts]), 422, 'False complaint needs proof attached');
+    $expectCode(fn () => $repo->transition('CMP-304', $hod, 'mark_false_complaint', ['facts' => 'Too short.']), 422, 'False complaint still requires at least 30 characters of facts');
     $db->exec("INSERT INTO complaint_attachments (id, complaint_id, original_filename, mime_type, size_bytes, uploader_role, created_at) VALUES
         ('att-stu', 'CMP-304', 'my-note.pdf', 'application/pdf', 10, 'student', '2026-12-06'),
         ('att-tch', 'CMP-304', 'original-script.pdf', 'application/pdf', 10, 'teacher', '2026-12-06'),
         ('att-tch2', 'CMP-305', 'original-script-2.pdf', 'application/pdf', 10, 'teacher', '2026-12-06')");
     $expectCode(fn () => $repo->transition('CMP-304', $hod, 'mark_false_complaint', ['facts' => $facts, 'proof_attachment_id' => 'att-stu']), 422, 'The student\'s own file is not proof');
     $expectCode(fn () => $repo->transition('CMP-304', $hod, 'mark_false_complaint', ['facts' => $facts, 'proof_attachment_id' => 'att-tch2']), 422, 'Proof must be on this case');
-    $false1 = $repo->transition('CMP-304', $hod, 'mark_false_complaint', ['facts' => $facts, 'proof_attachment_id' => 'att-tch']);
-    assertSame('false_complaint', $false1['decline_reason_type'] ?? null, 'Marked as a false complaint');
+    // Written facts alone succeed without attached proof, and optional staff proof still links when provided.
+    $false1 = $repo->transition('CMP-304', $hod, 'mark_false_complaint', ['facts' => $facts]);
+    assertSame('false_complaint', $false1['decline_reason_type'] ?? null, 'Marked as a false complaint using written facts alone');
     $warn = new AmboCMS\Discipline\StudentWarnings($db);
-    assertSame('pending_appeal', $db->query("SELECT status FROM student_warnings WHERE complaint_id = 'CMP-304'")->fetch()['status'], 'Warning issued, waiting out the appeal period');
+    $warn1 = $db->query("SELECT status, proof_attachment_id FROM student_warnings WHERE complaint_id = 'CMP-304'")->fetch();
+    assertSame('pending_appeal', $warn1['status'], 'Warning issued, waiting out the appeal period');
+    assertSame(null, $warn1['proof_attachment_id'], 'Optional proof_attachment_id is stored as NULL when omitted');
     assertSame(0, $warn->activeCount('u-stu-1'), 'A warning does not count before it is confirmed');
 
     // Appeal to the VPAA: the decision must say whether the warning stands

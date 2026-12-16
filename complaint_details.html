@@ -544,10 +544,9 @@
 
       // One "Decline…" button (7 Dec 2026). The panel asks which kind of decline:
       //  - Not upheld: made in good faith. No warning.
-      //  - False accusation: the student knew it was untrue. Needs proof attached by staff; gives a warning.
+      //  - False accusation: the student knew it was untrue. Requires written facts (attached proof is optional); gives a warning.
       // Every decline states its facts, which the student reads and may appeal within 7 days.
       const addDeclineButtons = (allowFalse) => {
-        const hasProof = !!complaint.teacherAttachment;
         const panelId = 'declinePanel';
 
         const declineBtn = document.createElement('button');
@@ -596,7 +595,6 @@
 
         const identityChoice = panel.querySelector('#identityRequiredChoice');
         const falseChoice = panel.querySelector('#falseChoice');
-        const falseRadio = falseChoice.querySelector('input');
         const hint = panel.querySelector('#declineKindHint');
         const submitBtn = panel.querySelector('#declineSubmitBtn');
         const factsEl = panel.querySelector('#declineFacts');
@@ -610,24 +608,20 @@
         if (!allowFalse) {
           // The Disciplinary Committee cannot mark a false accusation here.
           falseChoice.remove();
-        } else if (!hasProof) {
-          falseRadio.disabled = true;
-          falseChoice.title = 'Needs proof first, for example the original exam paper. Ask the teacher to attach it to their response.';
         }
 
         const syncKind = () => {
           const kind = panel.querySelector('input[name="declineKind"]:checked').value;
           if (applyLinkedWrap) applyLinkedWrap.hidden = !(linkedChildren.length > 0 && kind !== 'false_complaint');
           if (kind === 'false_complaint') {
-            hint.textContent = `The student knew it was untrue. Proof used: ${complaint.teacherAttachment}. The student gets a warning and may appeal to the VPAA within 7 days.`;
+            const proofPart = complaint.teacherAttachment ? ` Proof used: ${complaint.teacherAttachment}.` : '';
+            hint.textContent = `The student knew it was untrue.${proofPart} The student gets a warning and may appeal to the VPAA within 7 days.`;
             submitBtn.textContent = 'Confirm: Mark as False';
           } else if (kind === 'identity_required') {
             hint.textContent = 'This individual sealed academic complaint cannot be verified or fixed without knowing which student record to check. No warning; the student is told they may re-submit without sealing their identity.';
             submitBtn.textContent = 'Confirm: Needs Identity';
           } else {
-            hint.textContent = (allowFalse && !hasProof)
-              ? 'Made in good faith, but not supported. No warning. To mark a false accusation, the teacher must first attach proof.'
-              : 'Made in good faith, but not supported. No warning. The student may appeal within 7 days.';
+            hint.textContent = 'Made in good faith, but not supported. No warning. The student may appeal within 7 days.';
             submitBtn.textContent = 'Confirm: Not Supported';
           }
         };

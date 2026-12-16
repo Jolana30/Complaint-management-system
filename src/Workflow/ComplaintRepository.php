@@ -500,16 +500,19 @@ final class ComplaintRepository
                 }
                 $facts = self::requireFacts($payload);
                 $proofId = trim((string) ($payload['proof_attachment_id'] ?? ''));
-                $this->assertProofAttachment($id, $proofId);
+                if ($proofId !== '') {
+                    $this->assertProofAttachment($id, $proofId);
+                }
                 if (empty($existing['student_uuid'])) {
                     throw new DomainException('This complaint has no student account to warn.', 422);
                 }
                 $fields['decline_reason'] = $facts;
                 $fields['decline_reason_type'] = 'false_complaint';
                 $eventTitle = 'Found to Be a False Complaint';
-                $eventText = "Facts: {$facts} Proof is attached to the case. The student has been given a warning and may appeal to the VPAA within 7 days.";
+                $proofNote = $proofId !== '' ? ' Proof is attached to the case.' : '';
+                $eventText = "Facts: {$facts}{$proofNote} The student has been given a warning and may appeal to the VPAA within 7 days.";
                 $afterUpdate[] = function () use ($id, $existing, $user, $facts, $proofId): void {
-                    (new StudentWarnings($this->pdo))->issue($id, (string) $existing['student_uuid'], (string) $user['id'], $facts, $proofId);
+                    (new StudentWarnings($this->pdo))->issue($id, (string) $existing['student_uuid'], (string) $user['id'], $facts, $proofId !== '' ? $proofId : null);
                 };
                 break;
 
