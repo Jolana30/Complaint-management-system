@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AmboCMS\Discipline;
 
-use AmboCMS\Admin\RoleManager;
+use AmboCMS\Database\SupabaseDb;
 use DomainException;
 use PDO;
 
@@ -27,14 +27,21 @@ final class StudentConduct
      */
     public function openIfNeeded(string $studentUuid, array $warningIds, ?int $now = null): ?string
     {
-        $open = $this->pdo->prepare("SELECT id FROM student_conduct_cases WHERE student_uuid = :s AND status IN ('open', 'decided', 'appealed') LIMIT 1");
-        $open->execute(['s' => $studentUuid]);
-        if ($open->fetch()) {
+        if (SupabaseDb::findOne(
+            $this->pdo,
+            "SELECT id FROM student_conduct_cases WHERE student_uuid = :s AND status IN ('open', 'decided', 'appealed') LIMIT 1",
+            ['s' => $studentUuid]
+        ) !== null) {
             return null; // already being handled
         }
-        $id = RoleManager::uuid();
-        $stmt = $this->pdo->prepare("INSERT INTO student_conduct_cases (id, student_uuid, warning_ids, status, opened_at) VALUES (:id, :s, :w, 'open', :at)");
-        $stmt->execute(['id' => $id, 's' => $studentUuid, 'w' => self::idArray($warningIds), 'at' => StudentWarnings::iso($now ?? time())]);
+        $id = SupabaseDb::uuid();
+        SupabaseDb::insert($this->pdo, 'student_conduct_cases', [
+            'id' => $id,
+            'student_uuid' => $studentUuid,
+            'warning_ids' => self::idArray($warningIds),
+            'status' => 'open',
+            'opened_at' => StudentWarnings::iso($now ?? time()),
+        ]);
         return $id;
     }
 
@@ -60,11 +67,14 @@ final class StudentConduct
             throw new DomainException('Name the rule the penalty rests on: the article of Ambo University\'s rules or the Ethiopian Higher Education Proclamation.', 422);
         }
         $now ??= time();
-        $stmt = $this->pdo->prepare(
-            "UPDATE student_conduct_cases SET status = 'decided', penalty = :p, legal_basis = :l, decided_by = :by, decided_at = :at, appeal_deadline_at = :dl WHERE id = :id"
-        );
-        $stmt->execute(['p' => $penalty, 'l' => $legalBasis, 'by' => $actor['id'], 'at' => StudentWarnings::iso($now),
-            'dl' => StudentWarnings::iso($now + self::APPEAL_DAYS * 86400), 'id' => $caseId]);
+        SupabaseDb::update($this->pdo, 'student_conduct_cases', [
+            'status' => 'decided',
+            'penalty' => $penalty,
+            'legal_basis' => $legalBasis,
+            'decided_by' => $actor['id'],
+            'decided_at' => StudentWarnings::iso($now),
+            'appeal_deadline_at' => StudentWarnings::iso($now + self::APPEAL_DAYS * 86400),
+        ], ['id' => $caseId]);
         return $this->get($caseId);
     }
 
@@ -87,8 +97,7 @@ final class StudentConduct
         if (mb_strlen(trim($grounds)) < 20) {
             throw new DomainException('Explain why you are appealing (at least 20 characters).', 422);
         }
-        $stmt = $this->pdo->prepare("UPDATE student_conduct_cases SET status = 'appealed', appeal_grounds = :g WHERE id = :id");
-        $stmt->execute(['g' => trim($grounds), 'id' => $caseId]);
+        SupabaseDb::update($this->pdo, 'student_conduct_cases', ['status' => 'appealed', 'appeal_grounds' => trim($grounds)], ['id' => $caseId]);
         return $this->get($caseId);
     }
 
@@ -117,15 +126,16 @@ final class StudentConduct
         if ($outcome === 'changed' && trim($newPenalty) === '') {
             throw new DomainException('Write the new penalty.', 422);
         }
-        $stmt = $this->pdo->prepare(
-            'UPDATE student_conduct_cases SET status = :s, appeal_decision = :d, appeal_decided_by = :by, appeal_decided_at = :at'
-            . ($outcome === 'changed' ? ', penalty = :p' : '') . ' WHERE id = :id'
-        );
-        $params = ['s' => $outcome, 'd' => trim($reason), 'by' => $actor['id'], 'at' => StudentWarnings::iso($now ?? time()), 'id' => $caseId];
+        $patch = [
+            'status' => $outcome,
+            'appeal_decision' => trim($reason),
+            'appeal_decided_by' => $actor['id'],
+            'appeal_decided_at' => StudentWarnings::iso($now ?? time()),
+        ];
         if ($outcome === 'changed') {
-            $params['p'] = trim($newPenalty);
+            $patch['penalty'] = trim($newPenalty);
         }
-        $stmt->execute($params);
+        SupabaseDb::update($this->pdo, 'student_conduct_cases', $patch, ['id' => $caseId]);
         return $this->get($caseId);
     }
 
@@ -171,10 +181,8 @@ final class StudentConduct
      */
     public function get(string $caseId): array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM student_conduct_cases WHERE id = :id LIMIT 1');
-        $stmt->execute(['id' => $caseId]);
-        $row = $stmt->fetch();
-        if (!is_array($row)) {
+        $row = SupabaseDb::findOne($this->pdo, 'SELECT * FROM student_conduct_cases WHERE id = :id LIMIT 1', ['id' => $caseId]);
+        if ($row === null) {
             throw new DomainException('Case not found.', 404);
         }
         return $row;

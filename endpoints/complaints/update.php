@@ -4,31 +4,16 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/src/autoload.php';
 
-use AmboCMS\Database\SupabaseDb;
+use AmboCMS\Http\Endpoint;
 use AmboCMS\Http\JsonResponse;
-use AmboCMS\Security\AuthMiddleware;
 use AmboCMS\Workflow\ComplaintRepository;
 
-if (!in_array($_SERVER['REQUEST_METHOD'], ['POST', 'PATCH', 'PUT'], true)) {
-    JsonResponse::error('Method not allowed.', 405);
-}
-
-try {
-    $pdo = SupabaseDb::connection();
-    $user = AuthMiddleware::authenticate($pdo);
-    if ($user === null) {
-        JsonResponse::error('Authentication required.', 401);
-    }
-
+Endpoint::run(['POST', 'PATCH', 'PUT'], static function ($pdo, $user): array {
     $body = JsonResponse::readJsonBody();
     $id = trim((string) ($body['id'] ?? $_GET['id'] ?? ''));
     if ($id === '') {
         JsonResponse::error('Complaint ID is required.', 400);
     }
 
-    $repo = new ComplaintRepository($pdo);
-    $updated = $repo->updatePending($id, $user, $body);
-    JsonResponse::send(['ok' => true, 'complaint' => $updated]);
-} catch (\Throwable $e) {
-    JsonResponse::fromThrowable($e);
-}
+    return ['complaint' => (new ComplaintRepository($pdo))->updatePending($id, $user, $body)];
+});

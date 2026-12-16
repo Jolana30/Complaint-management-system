@@ -4,24 +4,13 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/src/autoload.php';
 
-use AmboCMS\Database\SupabaseDb;
 use AmboCMS\Http\CurlHttpClient;
+use AmboCMS\Http\Endpoint;
 use AmboCMS\Http\JsonResponse;
 use AmboCMS\Notifications\NotificationDispatcher;
-use AmboCMS\Security\AuthMiddleware;
 use AmboCMS\Workflow\ComplaintRepository;
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    JsonResponse::error('Method not allowed.', 405);
-}
-
-try {
-    $pdo = SupabaseDb::connection();
-    $user = AuthMiddleware::authenticate($pdo);
-    if ($user === null) {
-        JsonResponse::error('Authentication required.', 401);
-    }
-
+Endpoint::run('POST', static function ($pdo, $user): array {
     $body = JsonResponse::readJsonBody();
     $id = trim((string) ($body['id'] ?? ''));
     $action = trim((string) ($body['action'] ?? ''));
@@ -42,12 +31,9 @@ try {
         );
     }
 
-    JsonResponse::send([
-        'ok' => true,
+    return [
         'complaint' => $updated,
         'propagated_case_ids' => array_values(array_map(static fn (array $r): string => (string) $r['id'], $propagated)),
         'notifications' => $notifications,
-    ]);
-} catch (\Throwable $e) {
-    JsonResponse::fromThrowable($e);
-}
+    ];
+});

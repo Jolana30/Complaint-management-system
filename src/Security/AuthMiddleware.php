@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace AmboCMS\Security;
 
 use AmboCMS\Config\Env;
+use AmboCMS\Database\SupabaseDb;
 use AmboCMS\Http\HttpClientInterface;
 use PDO;
 
@@ -78,11 +79,9 @@ final class AuthMiddleware
     public static function loadProfileById(string $authUserId, array $claims, ?PDO $pdo): ?array
     {
         if ($pdo instanceof PDO) {
-            $stmt = $pdo->prepare('SELECT * FROM profiles WHERE auth_user_id = :id LIMIT 1');
-            $stmt->execute(['id' => $authUserId]);
-            $row = $stmt->fetch();
-            if (is_array($row)) {
-                if (array_key_exists('is_active', $row) && in_array($row['is_active'], [false, 0, '0', 'f', 'false'], true)) {
+            $row = SupabaseDb::findOne($pdo, 'SELECT * FROM profiles WHERE auth_user_id = :id LIMIT 1', ['id' => $authUserId]);
+            if ($row !== null) {
+                if (!SupabaseDb::isActiveFlag($row)) {
                     return null;
                 }
                 return [

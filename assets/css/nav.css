@@ -87,22 +87,6 @@
   color: var(--text-muted);
   font-weight: 600;
   font-size: 0.88rem;
-  padding: 6px 12px;
-  border-radius: var(--radius-sm);
-  text-decoration: none !important;
-  transition: color 0.15s ease, background-color 0.15s ease;
-  white-space: nowrap;
-}
-
-.nav-link:hover {
-  color: var(--primary);
-  background-color: var(--primary-subtle);
-}
-
-.nav-link {
-  color: var(--text-muted);
-  font-weight: 600;
-  font-size: 0.88rem;
   padding: 6px 14px;
   border-radius: var(--radius-sm);
   text-decoration: none !important;
@@ -110,10 +94,10 @@
   white-space: nowrap;
 }
 
+.nav-link:hover,
 .nav-link.active {
   color: var(--primary);
   background-color: var(--primary-subtle);
-  font-weight: 600;
 }
 
 .nav-actions {

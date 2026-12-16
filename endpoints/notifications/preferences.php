@@ -5,49 +5,33 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/src/autoload.php';
 
 use AmboCMS\Database\SupabaseDb;
+use AmboCMS\Http\Endpoint;
 use AmboCMS\Http\JsonResponse;
-use AmboCMS\Security\AuthMiddleware;
 
-try {
-    $pdo = SupabaseDb::connection();
-    $user = AuthMiddleware::authenticate($pdo);
-    if ($user === null) {
-        JsonResponse::error('Authentication required.', 401);
-    }
-
+Endpoint::run(['GET', 'POST'], static function ($pdo, $user): array {
     if ($_SERVER['REQUEST_METHOD'] === 'GET') {
-        $stmt = $pdo->prepare(
+        $row = SupabaseDb::findOne(
+            $pdo,
             'SELECT email, telegram_username, (telegram_chat_id IS NOT NULL) AS telegram_linked,
                     notify_email, notify_telegram
-             FROM profiles WHERE id = :id LIMIT 1'
+             FROM profiles WHERE id = :id LIMIT 1',
+            ['id' => $user['id']]
         );
-        $stmt->execute(['id' => $user['id']]);
-        $row = $stmt->fetch() ?: [];
-        JsonResponse::send(['ok' => true, 'preferences' => $row]);
+        return ['preferences' => $row ?? []];
     }
 
-    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $body = JsonResponse::readJsonBody();
-        $email = isset($body['email']) ? trim((string) $body['email']) : null;
-
-        $stmt = $pdo->prepare(
-            'UPDATE profiles
-             SET email = COALESCE(:email, email),
-                 notify_email = :ne,
-                 notify_telegram = :nt
-             WHERE id = :id'
-        );
-        $stmt->execute([
+    $body = JsonResponse::readJsonBody();
+    $email = isset($body['email']) ? trim((string) $body['email']) : null;
+    SupabaseDb::exec(
+        $pdo,
+        'UPDATE profiles SET email = COALESCE(:email, email), notify_email = :ne, notify_telegram = :nt WHERE id = :id',
+        [
             'email' => $email !== '' ? $email : null,
             'ne' => !empty($body['notify_email']) ? 'true' : 'false',
             'nt' => !empty($body['notify_telegram']) ? 'true' : 'false',
             'id' => $user['id'],
-        ]);
+        ]
+    );
 
-        JsonResponse::send(['ok' => true, 'message' => 'Notification preferences saved.']);
-    }
-
-    JsonResponse::error('Method not allowed.', 405);
-} catch (\Throwable $e) {
-    JsonResponse::fromThrowable($e);
-}
+    return ['message' => 'Notification preferences saved.'];
+});

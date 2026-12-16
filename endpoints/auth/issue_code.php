@@ -6,33 +6,22 @@ require_once dirname(__DIR__, 2) . '/src/autoload.php';
 
 use AmboCMS\Auth\AccountActivation;
 use AmboCMS\Auth\SupabaseAuthAdmin;
-use AmboCMS\Database\SupabaseDb;
 use AmboCMS\Http\CurlHttpClient;
+use AmboCMS\Http\Endpoint;
 use AmboCMS\Http\JsonResponse;
 use AmboCMS\Notifications\TelegramChannel;
-use AmboCMS\Security\AuthMiddleware;
 
 // Mint a one-time activation code for someone and send it to them.
 // Sysadmin for any account; a HoD for their own department's students and teachers.
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    JsonResponse::error('Method not allowed.', 405);
-}
-
-try {
-    $pdo = SupabaseDb::connection();
-    $actor = AuthMiddleware::authenticate($pdo);
-    if ($actor === null) {
-        JsonResponse::error('Authentication required.', 401);
-    }
-
+Endpoint::run('POST', static function ($pdo, $actor): array {
     $body = JsonResponse::readJsonBody();
     $delivery = (string) ($body['delivery'] ?? 'telegram');
     $http = new CurlHttpClient();
 
-    $activation = new AccountActivation($pdo, new SupabaseAuthAdmin($http));
-    $issued = $activation->issueCode($actor, (string) ($body['profile_id'] ?? ''), $delivery);
-
+    $issued = (new AccountActivation($pdo, new SupabaseAuthAdmin($http)))
+        ->issueCode($actor, (string) ($body['profile_id'] ?? ''), $delivery);
     $person = $issued['profile'];
+
     $delivered = true;
     if ($delivery === 'telegram') {
         $res = (new TelegramChannel($http, $pdo))->sendMessage(
@@ -45,8 +34,7 @@ try {
         $delivered = ($res['status'] ?? '') !== 'failed';
     }
 
-    JsonResponse::send([
-        'ok' => true,
+    return [
         'delivered' => $delivered,
         'delivered_to' => $issued['delivered_to'],
         'expires_at' => $issued['expires_at'],
@@ -54,7 +42,5 @@ try {
         // Only handed back when it is meant to be read out in person. For Telegram
         // it goes to the account's own chat, so whoever issues it never sees it.
         'code' => $delivery === 'screen' ? $issued['code'] : null,
-    ]);
-} catch (\Throwable $e) {
-    JsonResponse::fromThrowable($e);
-}
+    ];
+});

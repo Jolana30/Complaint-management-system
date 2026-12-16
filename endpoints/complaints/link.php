@@ -4,30 +4,17 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/src/autoload.php';
 
-use AmboCMS\Database\SupabaseDb;
+use AmboCMS\Http\Endpoint;
 use AmboCMS\Http\JsonResponse;
-use AmboCMS\Security\AuthMiddleware;
 use AmboCMS\Workflow\ComplaintRepository;
 
-$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
-if (!in_array($method, ['GET', 'POST'], true)) {
-    JsonResponse::error('Method not allowed.', 405);
-}
-
-try {
-    $pdo = SupabaseDb::connection();
-    $user = AuthMiddleware::authenticate($pdo);
-    if ($user === null) {
-        JsonResponse::error('Authentication required.', 401);
-    }
-
+Endpoint::run(['GET', 'POST'], static function ($pdo, $user): array {
     if (in_array((string) ($user['role'] ?? ''), ['student', 'teacher', 'sysadmin'], true)) {
         JsonResponse::error('Only authorized staff reviewers may view or manage linked cases.', 403);
     }
 
     $repo = new ComplaintRepository($pdo);
-
-    if ($method === 'GET') {
+    if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'GET') {
         $id = trim((string) ($_GET['id'] ?? ''));
         if ($id === '') {
             JsonResponse::error('Complaint id is required.', 400);
@@ -36,13 +23,12 @@ try {
         if ($case === null) {
             JsonResponse::error('Complaint not found.', 404);
         }
-        JsonResponse::send([
-            'ok' => true,
+        return [
             'parent_case_id' => $case['parent_case_id'] ?? null,
             'parent_case_summary' => $case['parent_case_summary'] ?? null,
             'linked_cases' => $case['linked_cases'] ?? [],
             'related_cases' => $case['related_cases'] ?? [],
-        ]);
+        ];
     }
 
     $body = JsonResponse::readJsonBody();
@@ -53,18 +39,14 @@ try {
     }
 
     if ($action === 'unlink') {
-        $updated = $repo->unlinkFromPrimaryCase($childId, $user);
-    } elseif ($action === 'link') {
+        return ['complaint' => $repo->unlinkFromPrimaryCase($childId, $user)];
+    }
+    if ($action === 'link') {
         $primaryId = trim((string) ($body['primary_id'] ?? ''));
         if ($primaryId === '') {
             JsonResponse::error('primary_id is required.', 400);
         }
-        $updated = $repo->linkToPrimaryCase($childId, $primaryId, $user);
-    } else {
-        JsonResponse::error('Unknown link action. Use "link" or "unlink".', 400);
+        return ['complaint' => $repo->linkToPrimaryCase($childId, $primaryId, $user)];
     }
-
-    JsonResponse::send(['ok' => true, 'complaint' => $updated]);
-} catch (\Throwable $e) {
-    JsonResponse::fromThrowable($e);
-}
+    JsonResponse::error('Unknown link action. Use "link" or "unlink".', 400);
+});

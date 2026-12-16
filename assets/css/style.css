@@ -15,6 +15,13 @@
   --primary-hover: #1d4ed8;
   --primary-subtle: #eff6ff;
   --primary-header: #1e3a8a;
+  --ambo-brand-navy: #1e3a8a;
+  --ambo-brand-blue: #2563eb;
+  --ambo-brand-cobalt: #1e40af;
+  --ambo-brand-amber: #f59e0b;
+  --ambo-brand-amber-hover: #d97706;
+  --ambo-brand-amber-subtle: rgba(245, 158, 11, 0.15);
+  --ambo-brand-subtle: #eff6ff;
 
   /* Readability-checked status & misconduct tones (kept) */
   --success: #1F6B46;
@@ -1080,50 +1087,6 @@ textarea {
   color: var(--text-main);
 }
 
-.timeline {
-  position: relative;
-  padding-left: 28px;
-  margin-top: 16px;
-}
-
-.timeline::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  bottom: 6px;
-  left: 9px;
-  width: 2px;
-  background-color: var(--border-color);
-}
-
-.timeline-item {
-  position: relative;
-  margin-bottom: 20px;
-}
-
-.timeline-item:last-child {
-  margin-bottom: 0;
-}
-
-.timeline-marker {
-  position: absolute;
-  left: -28px;
-  top: 3px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background-color: var(--primary);
-  border: 3px solid var(--surface);
-  box-shadow: 0 0 0 2px var(--border-color);
-}
-
-.timeline-content {
-  background: var(--surface-alt);
-  padding: 12px 16px;
-  border-radius: var(--radius-sm);
-  border: 1px solid var(--border-color);
-}
-
 .timeline-content .timeline-header {
   display: flex;
   justify-content: space-between;
@@ -1171,7 +1134,7 @@ textarea {
 .site-footer {
   background-color: var(--surface);
   border-top: 1px solid var(--border-color);
-  padding: 24px 0;
+  padding: 24px 0 calc(24px + env(safe-area-inset-bottom, 0px));
   text-align: center;
   color: var(--text-muted);
   font-size: 0.88rem;
@@ -2162,10 +2125,6 @@ button:active,
   transition: transform 80ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.site-footer {
-  padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
-}
-
 @media (max-width: 640px) {
   input[type="text"],
   input[type="password"],
@@ -2580,8 +2539,7 @@ p.form-hint:has(+ .penalty-readout) {
    --------------------------------------------------------------------------- */
 .login-wrapper {
   max-width: 440px;
-  margin: 0 auto;
-  padding: var(--space-8) 0 var(--space-12);
+  margin: 40px auto;
 }
 
 /* Two ways in, side by side, so a first-time student is not hunting for a link. */
@@ -2618,31 +2576,42 @@ p.form-hint:has(+ .penalty-readout) {
 
 .pwd-wrapper {
   position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
 }
 
 .pwd-wrapper input {
-  padding-right: 46px;
+  width: 100%;
+  padding-right: 44px;
 }
 
 .pwd-toggle-btn {
   position: absolute;
   top: 50%;
-  right: 4px;
+  right: 8px;
   transform: translateY(-50%);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 38px;
-  height: 38px;
+  padding: 6px;
+  line-height: 1;
   color: var(--text-muted);
   background: transparent;
-  border: 0;
-  border-radius: var(--radius-sm);
+  border: none;
+  border-radius: 6px;
   cursor: pointer;
+  transition: color 0.15s ease, background-color 0.15s ease;
 }
 
-@media (hover: hover) {
-  .pwd-toggle-btn:hover { color: var(--text-main); }
+.pwd-toggle-btn:hover {
+  color: var(--primary);
+  background-color: var(--surface-hover);
+}
+
+.pwd-toggle-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }
 
 /* Where a code comes from, and what a password has to be. */
@@ -2668,21 +2637,24 @@ p.form-hint:has(+ .penalty-readout) {
 .auth-error.is-shown { display: block; }
 
 .demo-accounts {
-  margin-top: var(--space-6);
-  padding-top: var(--space-6);
-  border-top: 1px solid var(--border-color);
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px dashed var(--border-color);
+  text-align: center;
 }
 
 .demo-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
+  gap: 8px;
+  margin-top: 12px;
 }
 
-.demo-buttons .btn {
-  flex: 1 1 140px;
+.demo-buttons button {
+  flex: 1 1 120px;
   justify-content: center;
+  font-size: 0.82rem;
+  padding: 8px 10px;
 }
 
 /* ---- Decline panel (complaint_details.html) ----
@@ -2734,8 +2706,9 @@ p.form-hint:has(+ .penalty-readout) {
   .decline-panel-actions .btn { flex: 1 1 100%; }
 }
 
-/* ---- Complaint submission form (submit_complaint.html) ---- */
-.submit-header-banner {
+/* ---- Institutional page banners & kicker (submit_complaint.html, my_complaints.html) ---- */
+.submit-header-banner,
+.tracking-header-banner {
   background: radial-gradient(circle at 85% 25%, rgba(37, 99, 235, 0.35) 0%, transparent 60%), linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
   border-radius: 20px;
   padding: 30px 34px;
@@ -2747,7 +2720,14 @@ p.form-hint:has(+ .penalty-readout) {
   box-shadow: 0 20px 40px -10px rgba(30, 58, 138, 0.35);
 }
 
-.submit-header-banner::before {
+.tracking-header-banner {
+  padding: 28px 32px;
+  margin: 16px 0 28px;
+}
+
+.submit-header-banner::before,
+.tracking-header-banner::before,
+.student-dossier-banner::before {
   content: '';
   position: absolute;
   top: 0;
@@ -2757,7 +2737,8 @@ p.form-hint:has(+ .penalty-readout) {
   background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 50%, #f59e0b 100%);
 }
 
-.submit-kicker {
+.submit-kicker,
+.tracking-kicker {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -2766,19 +2747,20 @@ p.form-hint:has(+ .penalty-readout) {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   margin-bottom: 10px;
-  color: #f59e0b;
+  color: var(--ambo-brand-amber);
 }
 
-.submit-kicker .kicker-dot {
+.kicker-dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #f59e0b;
+  background: var(--ambo-brand-amber);
   box-shadow: 0 0 10px rgba(245, 158, 11, 0.9);
   flex-shrink: 0;
 }
 
-.submit-header-banner h1 {
+.submit-header-banner h1,
+.tracking-header-banner h1 {
   font-family: var(--font-family);
   font-size: 1.85rem;
   font-weight: 800;
@@ -2788,12 +2770,117 @@ p.form-hint:has(+ .penalty-readout) {
   line-height: 1.2;
 }
 
-.submit-header-banner p {
+.submit-header-banner p,
+.tracking-header-banner p {
   font-size: 0.92rem;
   color: rgba(255, 255, 255, 0.9);
   max-width: 680px;
   margin: 0 0 20px;
   line-height: 1.55;
+}
+
+.tracking-header-banner p {
+  margin: 0;
+}
+
+.btn-new-appeal {
+  background: var(--ambo-brand-amber);
+  color: #1e3a8a;
+  font-weight: 800;
+  font-size: 0.88rem;
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 8px;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
+  transition: all 0.2s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-new-appeal:hover {
+  background: var(--ambo-brand-amber-hover);
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.5);
+}
+
+.tracking-header-banner ~ .complaints-stats-grid .comp-stat-card {
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  border-radius: 14px;
+}
+
+.tracking-header-banner ~ .complaints-stats-grid .comp-stat-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--ambo-brand-blue);
+  box-shadow: 0 10px 25px -5px rgba(30, 58, 138, 0.1);
+}
+
+/* ---- Dossier detail breadcrumbs & directive banners (complaint_details.html) ---- */
+.back-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-decoration: none;
+  margin-bottom: 16px;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.back-breadcrumb:hover {
+  color: var(--primary);
+  text-decoration: none;
+  transform: translateX(-2px);
+}
+
+.dossier-directive-banner {
+  background: var(--surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  padding: 16px 18px;
+  margin: 22px 0;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.dossier-directive-banner.warning { background: var(--warning-subtle); border-color: rgba(154, 77, 7, 0.25); }
+.dossier-directive-banner.danger { background: var(--danger-subtle); border-color: rgba(168, 38, 29, 0.25); }
+.dossier-directive-banner.success { background: var(--success-subtle); border-color: rgba(31, 107, 70, 0.25); }
+.dossier-directive-banner.info { background: var(--primary-subtle); border-color: rgba(37, 99, 235, 0.25); }
+
+.directive-icon {
+  flex-shrink: 0;
+  width: 32px;
+  height: 32px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.directive-icon.warning { background: var(--warning-subtle); color: var(--warning); }
+.directive-icon.danger { background: var(--danger-subtle); color: var(--danger); }
+.directive-icon.success { background: var(--success-subtle); color: var(--success); }
+.directive-icon.info { background: var(--primary-subtle); color: var(--primary); }
+[data-theme="dark"] .directive-icon.info { color: var(--link); }
+
+.directive-content h4 {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--text-main);
+  margin: 0 0 4px;
+}
+
+.directive-content p {
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: var(--text-main);
+  margin: 0;
 }
 
 .submit-stepper-row {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmboCMS\Security;
 
+use AmboCMS\Database\SupabaseDb;
 use PDO;
 
 /**
@@ -44,24 +45,20 @@ final class AuditLogger
         string $title,
         string $description
     ): string {
-        $prevStmt = $pdo->prepare(
-            'SELECT entry_hash FROM complaint_timeline WHERE complaint_id = :cid ORDER BY id DESC LIMIT 1'
+        $prevRow = SupabaseDb::findOne(
+            $pdo,
+            'SELECT entry_hash FROM complaint_timeline WHERE complaint_id = :cid ORDER BY id DESC LIMIT 1',
+            ['cid' => $complaintId]
         );
-        $prevStmt->execute(['cid' => $complaintId]);
-        $prevRow = $prevStmt->fetch();
-        $prevHash = is_array($prevRow) && !empty($prevRow['entry_hash'])
+        $prevHash = $prevRow !== null && !empty($prevRow['entry_hash'])
             ? (string) $prevRow['entry_hash']
             : self::GENESIS_HASH;
 
         $timestamp = gmdate('Y-m-d\TH:i:s\Z');
         $entryHash = self::computeEntryHash($prevHash, $complaintId, $actorRole, $title, $description, $timestamp);
 
-        $insert = $pdo->prepare(
-            'INSERT INTO complaint_timeline (complaint_id, actor_uuid, actor_role, title, description, prev_hash, entry_hash, created_at)
-             VALUES (:cid, :actor_uuid, :actor_role, :title, :description, :prev_hash, :entry_hash, :created_at)'
-        );
-        $insert->execute([
-            'cid' => $complaintId,
+        SupabaseDb::insert($pdo, 'complaint_timeline', [
+            'complaint_id' => $complaintId,
             'actor_uuid' => $actorUuid,
             'actor_role' => $actorRole,
             'title' => $title,

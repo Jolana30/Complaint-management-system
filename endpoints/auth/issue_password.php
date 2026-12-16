@@ -6,34 +6,23 @@ require_once dirname(__DIR__, 2) . '/src/autoload.php';
 
 use AmboCMS\Auth\AccountActivation;
 use AmboCMS\Auth\SupabaseAuthAdmin;
-use AmboCMS\Database\SupabaseDb;
 use AmboCMS\Http\CurlHttpClient;
+use AmboCMS\Http\Endpoint;
 use AmboCMS\Http\JsonResponse;
 use AmboCMS\Notifications\EmailChannel;
 use AmboCMS\Notifications\TelegramChannel;
-use AmboCMS\Security\AuthMiddleware;
 
 // Issue or reset a temporary password for a user (shown on screen for paper, or sent via email/Telegram).
 // On next login, the user is forced to change this password via a popup.
-if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    JsonResponse::error('Method not allowed.', 405);
-}
-
-try {
-    $pdo = SupabaseDb::connection();
-    $actor = AuthMiddleware::authenticate($pdo);
-    if ($actor === null) {
-        JsonResponse::error('Authentication required.', 401);
-    }
-
+Endpoint::run('POST', static function ($pdo, $actor): array {
     $body = JsonResponse::readJsonBody();
     $delivery = (string) ($body['delivery'] ?? 'screen');
     $http = new CurlHttpClient();
 
-    $activation = new AccountActivation($pdo, new SupabaseAuthAdmin($http));
-    $issued = $activation->issueTemporaryPassword($actor, (string) ($body['profile_id'] ?? ''), $delivery);
-
+    $issued = (new AccountActivation($pdo, new SupabaseAuthAdmin($http)))
+        ->issueTemporaryPassword($actor, (string) ($body['profile_id'] ?? ''), $delivery);
     $person = $issued['profile'];
+
     $delivered = true;
     $deliveryError = null;
     if ($delivery === 'telegram') {
@@ -73,14 +62,11 @@ try {
         }
     }
 
-    JsonResponse::send([
-        'ok' => true,
+    return [
         'delivered' => $delivered,
         'delivered_to' => $issued['delivered_to'],
         'delivery_error' => $deliveryError,
         'person' => ['full_name' => $person['full_name'], 'institutional_id' => $person['institutional_id']],
         'password' => $delivery === 'screen' ? $issued['password'] : null,
-    ]);
-} catch (\Throwable $e) {
-    JsonResponse::fromThrowable($e);
-}
+    ];
+});

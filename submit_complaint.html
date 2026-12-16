@@ -19,29 +19,7 @@
 </head>
 <body>
 
-  <nav class="main-nav">
-    <div class="nav-container">
-      <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
-        <div class="brand-info">
-          <span class="brand-title">Ambo University</span>
-          <span class="brand-subtitle">Complaint Management System</span>
-        </div>
-      </a>
-      <ul class="nav-menu" id="navLinks"></ul>
-      <div class="nav-actions">
-        <button class="theme-toggle-btn" type="button" aria-label="Toggle theme"><svg class="theme-switch-svg light" width="46" height="24" viewBox="0 0 46 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="0.5" y="0.5" width="45" height="23" rx="11.5" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/><path d="M34.5 7.5a4.5 4.5 0 0 0 4.2 4.2 5 5 0 1 1-4.2-4.2z" fill="#94a3b8" opacity="0.45"/><circle cx="38" cy="8.5" r="0.8" fill="#94a3b8" opacity="0.45"/><g filter="drop-shadow(0 2px 4px rgba(0,0,0,0.18))"><circle cx="12" cy="12" r="9.5" fill="#ffffff" /><circle cx="12" cy="12" r="4.2" fill="#f59e0b" /><path d="M12 4.8v1.4M12 17.8v1.4M4.8 12h1.4M17.8 12h1.4M6.9 6.9l1 1M16.1 16.1l1 1M6.9 17.1l1-1M16.1 7.9l1-1" stroke="#f59e0b" stroke-width="1.3" stroke-linecap="round"/></g></svg></button>
-        <div id="navUserBadge"></div>
-        <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-label="Open menu">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-    </div>
-  </nav>
+  <nav class="main-nav"></nav>
 
   <main class="main-content">
     <div class="container container-narrow">
@@ -390,11 +368,7 @@
     </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <p>&copy; 2026 Ambo University Complaint Management System.</p>
-    </div>
-  </footer>
+  <footer class="site-footer"></footer>
 
   <script src="assets/js/app.js"></script>
   <script>
@@ -875,58 +849,31 @@
 
         let firstInvalid = null;
         const errors = [];
+        const addError = (errId, inputEl, label, msg) => {
+          setFieldError(errId, inputEl, msg);
+          errors.push(label);
+          firstInvalid = firstInvalid || inputEl;
+        };
 
-        if (!department) {
-          setFieldError('departmentError', deptInput, 'Select your department.');
-          errors.push('department');
-          firstInvalid = firstInvalid || deptInput;
-        }
-        if (!course) {
-          setFieldError('courseError', courseSelect, 'Select the course.');
-          errors.push('course');
-          firstInvalid = firstInvalid || courseSelect;
-        }
+        if (!department) addError('departmentError', deptInput, 'department', 'Select your department.');
+        if (!course) addError('courseError', courseSelect, 'course', 'Select the course.');
         if (!teacherName) {
           const focusEl = (teacherSelect && teacherSelect.value === '__other__' && teacherOtherInput) ? teacherOtherInput : teacherSelect;
-          setFieldError('teacherError', focusEl, 'Select or enter the teacher this complaint concerns.');
-          errors.push('teacher name');
-          firstInvalid = firstInvalid || focusEl;
+          addError('teacherError', focusEl, 'teacher name', 'Select or enter the teacher this complaint concerns.');
         }
-        if (!incidentDate || incidentDate > today) {
-          setFieldError('dateError', incidentDateInput, 'Enter a valid date on or before today.');
-          errors.push('incident date');
-          firstInvalid = firstInvalid || incidentDateInput;
-        }
-        if (!title) {
-          setFieldError('titleError', titleInput, 'Enter a subject for your complaint.');
-          errors.push('complaint title');
-          firstInvalid = firstInvalid || titleInput;
-        }
-        if (message.length < 50) {
-          setFieldError('messageError', messageTextarea, `Enter at least 50 characters (${message.length} entered).`);
-          errors.push('detailed description');
-          firstInvalid = firstInvalid || messageTextarea;
-        }
+        if (!incidentDate || incidentDate > today) addError('dateError', incidentDateInput, 'incident date', 'Enter a valid date on or before today.');
+        if (!title) addError('titleError', titleInput, 'complaint title', 'Enter a subject for your complaint.');
+        if (message.length < 50) addError('messageError', messageTextarea, 'detailed description', `Enter at least 50 characters (${message.length} entered).`);
 
         const fileErr = validateSelectedFile(selectedFile);
         if (fileErr) {
-          setFieldError('attachmentError', attachmentInput, fileErr);
-          errors.push('supporting document');
-          firstInvalid = firstInvalid || attachmentInput;
-        } else if (
-          track === 'disciplinary' &&
-          !selectedFile &&
-          (!existingAttachmentName || clearedExistingAttachment)
-        ) {
-          setFieldError('attachmentError', attachmentInput, 'Supporting evidence is required for the Ethics & Misconduct track.');
-          errors.push('supporting evidence');
-          firstInvalid = firstInvalid || attachmentInput;
+          addError('attachmentError', attachmentInput, 'supporting document', fileErr);
+        } else if (track === 'disciplinary' && !selectedFile && (!existingAttachmentName || clearedExistingAttachment)) {
+          addError('attachmentError', attachmentInput, 'supporting evidence', 'Supporting evidence is required for the Ethics & Misconduct track.');
         }
 
         if (defamationCheck && !defamationCheck.checked) {
-          setFieldError('declarationError', defamationCheck, 'Confirm the good-faith declaration before submitting.');
-          errors.push('declaration');
-          firstInvalid = firstInvalid || defamationCheck;
+          addError('declarationError', defamationCheck, 'declaration', 'Confirm the good-faith declaration before submitting.');
         }
 
         if (errors.length) {

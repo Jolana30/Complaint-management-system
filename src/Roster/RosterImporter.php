@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace AmboCMS\Roster;
 
 use AmboCMS\Admin\AdminLog;
-use AmboCMS\Admin\RoleManager;
 use AmboCMS\Admin\Settings;
+use AmboCMS\Database\SupabaseDb;
 use DomainException;
 use PDO;
 
@@ -73,8 +73,11 @@ final class RosterImporter
             $errors[] = ['line' => 0, 'message' => 'The file has no usable rows.'];
         }
 
-        $count = $this->pdo->prepare('SELECT COUNT(*) AS n FROM course_offerings WHERE department = :d AND semester = :s');
-        $count->execute(['d' => $department, 's' => $semester]);
+        $count = SupabaseDb::findOne(
+            $this->pdo,
+            'SELECT COUNT(*) AS n FROM course_offerings WHERE department = :d AND semester = :s',
+            ['d' => $department, 's' => $semester]
+        );
 
         usort($errors, static fn (array $a, array $b): int => $a['line'] <=> $b['line']);
         return [
@@ -83,7 +86,7 @@ final class RosterImporter
             'rows' => $rows,
             'errors' => $errors,
             'warnings' => $warnings,
-            'replaces' => (int) ($count->fetch()['n'] ?? 0),
+            'replaces' => (int) ($count['n'] ?? 0),
         ];
     }
 
@@ -99,23 +102,17 @@ final class RosterImporter
         }
 
         $repo = new RosterRepository($this->pdo);
-        $this->pdo->beginTransaction();
-        try {
-            $del = $this->pdo->prepare('DELETE FROM course_offerings WHERE department = :d AND semester = :s');
-            $del->execute(['d' => $department, 's' => $semester]);
+        SupabaseDb::transaction($this->pdo, function () use ($repo, $actor, $department, $semester, $csv, $preview): void {
+            SupabaseDb::deleteWhere($this->pdo, 'course_offerings', ['department' => $department, 'semester' => $semester]);
             foreach ($preview['rows'] as $row) {
-                $repo->insert(RoleManager::uuid(), $department, $semester, $row, 'import', (string) $actor['id']);
+                $repo->insert(SupabaseDb::uuid(), $department, $semester, $row, 'import', (string) $actor['id']);
             }
             AdminLog::append($this->pdo, $actor, 'roster_imported', 'roster', "{$department}|{$semester}", [
                 'department' => $department, 'semester' => $semester,
                 'imported' => count($preview['rows']), 'replaced' => $preview['replaces'],
                 'file_sha256' => hash('sha256', $csv),
             ]);
-            $this->pdo->commit();
-        } catch (\Throwable $e) {
-            $this->pdo->rollBack();
-            throw $e;
-        }
+        });
         return ['imported' => count($preview['rows']), 'replaced' => $preview['replaces']];
     }
 
@@ -223,10 +220,12 @@ final class RosterImporter
             return $out;
         }
 
-        $stmt = $pdo->prepare('SELECT id, full_name, role, is_active FROM profiles WHERE lower(institutional_id) = lower(:sid) LIMIT 1');
-        $stmt->execute(['sid' => $out['teacher_staff_id']]);
-        $teacher = $stmt->fetch();
-        if (!is_array($teacher)) {
+        $teacher = SupabaseDb::findOne(
+            $pdo,
+            'SELECT id, full_name, role, is_active FROM profiles WHERE lower(institutional_id) = lower(:sid) LIMIT 1',
+            ['sid' => $out['teacher_staff_id']]
+        );
+        if ($teacher === null) {
             $out['error'] = "No account has staff ID {$out['teacher_staff_id']}. Ask ICT to create it first.";
             return $out;
         }
@@ -235,7 +234,7 @@ final class RosterImporter
             $out['error'] = "{$teacher['full_name']} ({$out['teacher_staff_id']}) is not a teaching account.";
             return $out;
         }
-        if (in_array($teacher['is_active'], [false, 0, '0', 'f', 'false'], true)) {
+        if (!SupabaseDb::isActiveFlag($teacher)) {
             $out['error'] = "{$teacher['full_name']} ({$out['teacher_staff_id']}) has been deactivated.";
             return $out;
         }

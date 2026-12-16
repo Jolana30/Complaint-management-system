@@ -11,142 +11,15 @@
   <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
   <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
   <title>My Complaints - Ambo University CMS</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/nav.css">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="assets/css/style.css">
-  <style>
-    :root {
-      --ambo-brand-navy: #1e3a8a;
-      --ambo-brand-blue: #2563eb;
-      --ambo-brand-cobalt: #1e40af;
-      --ambo-brand-amber: #f59e0b;
-      --ambo-brand-amber-hover: #d97706;
-      --ambo-brand-amber-subtle: rgba(245, 158, 11, 0.15);
-      --ambo-brand-subtle: #eff6ff;
-    }
-
-    .tracking-header-banner {
-      background: radial-gradient(circle at 85% 25%, rgba(37, 99, 235, 0.35) 0%, transparent 60%), linear-gradient(135deg, #1e3a8a 0%, #1e40af 100%);
-      border-radius: 20px;
-      padding: 28px 32px;
-      color: #ffffff;
-      margin: 16px 0 28px;
-      position: relative;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      box-shadow: 0 20px 40px -10px rgba(30, 58, 138, 0.35);
-    }
-    .tracking-header-banner::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 4px;
-      background: linear-gradient(90deg, #1e3a8a 0%, #2563eb 50%, #f59e0b 100%);
-    }
-
-    .tracking-kicker {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 0.74rem;
-      font-weight: 800;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      margin-bottom: 10px;
-      color: var(--ambo-brand-amber);
-    }
-    .kicker-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--ambo-brand-amber);
-      box-shadow: 0 0 10px rgba(245, 158, 11, 0.9);
-      flex-shrink: 0;
-    }
-
-    .tracking-header-banner h1 {
-      font-family: var(--font-family);
-      font-size: 1.85rem;
-      font-weight: 800;
-      color: #ffffff;
-      margin: 0 0 8px;
-      letter-spacing: -0.02em;
-      line-height: 1.2;
-    }
-    .tracking-header-banner p {
-      font-size: 0.92rem;
-      color: rgba(255, 255, 255, 0.9);
-      max-width: 680px;
-      margin: 0;
-      line-height: 1.55;
-    }
-
-    .btn-new-appeal {
-      background: var(--ambo-brand-amber);
-      color: #1e3a8a;
-      font-weight: 800;
-      font-size: 0.88rem;
-      min-height: 44px;
-      padding: 10px 20px;
-      border-radius: 8px;
-      text-decoration: none;
-      box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35);
-      transition: all 0.2s ease;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-    .btn-new-appeal:hover {
-      background: var(--ambo-brand-amber-hover);
-      color: #ffffff;
-      transform: translateY(-2px);
-      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.5);
-    }
-
-    .comp-stat-card {
-      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-      border-radius: 14px;
-    }
-    .comp-stat-card:hover {
-      transform: translateY(-3px);
-      border-color: var(--ambo-brand-blue);
-      box-shadow: 0 10px 25px -5px rgba(30, 58, 138, 0.1);
-    }
-  </style>
 </head>
 <body>
 
-  <nav class="main-nav">
-    <div class="nav-container">
-      <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
-        <div class="brand-info">
-          <span class="brand-title">Ambo University</span>
-          <span class="brand-subtitle">Complaint Management System</span>
-        </div>
-      </a>
-      <ul class="nav-menu" id="navLinks"></ul>
-      <div class="nav-actions">
-        <button class="theme-toggle-btn" aria-label="Toggle theme"><svg class="theme-switch-svg light" width="46" height="24" viewBox="0 0 46 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="0.5" y="0.5" width="45" height="23" rx="11.5" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/><path d="M34.5 7.5a4.5 4.5 0 0 0 4.2 4.2 5 5 0 1 1-4.2-4.2z" fill="#94a3b8" opacity="0.45"/><circle cx="38" cy="8.5" r="0.8" fill="#94a3b8" opacity="0.45"/><g filter="drop-shadow(0 2px 4px rgba(0,0,0,0.18))"><circle cx="12" cy="12" r="9.5" fill="#ffffff" /><circle cx="12" cy="12" r="4.2" fill="#f59e0b" /><path d="M12 4.8v1.4M12 17.8v1.4M4.8 12h1.4M17.8 12h1.4M6.9 6.9l1 1M16.1 16.1l1 1M6.9 17.1l1-1M16.1 7.9l1-1" stroke="#f59e0b" stroke-width="1.3" stroke-linecap="round"/></g></svg></button>
-        <div id="navUserBadge"></div>
-        <button class="mobile-nav-toggle" id="mobileNavToggle" aria-label="Open menu">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-    </div>
-  </nav>
+  <nav class="main-nav"></nav>
 
   <main class="main-content">
     <div class="container">
@@ -297,11 +170,7 @@
     </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <p>&copy; 2026 Ambo University Complaint Management System.</p>
-    </div>
-  </footer>
+  <footer class="site-footer"></footer>
 
   <script src="assets/js/app.js"></script>
   <script>    document.addEventListener('DOMContentLoaded', async () => {
@@ -391,42 +260,29 @@
           return;
         }
 
+        const cms = window.AmboCMS;
         tbody.innerHTML = filtered.map(c => {
-          let displayStatus = window.AmboCMS.getDisplayStatus(c.status, 'student');
-          let statusLabel = window.AmboCMS.getStatusLabel(c.status, 'student');
-          let statusBadge = `<span class="status-badge status-${displayStatus}">${statusLabel}</span>`;
-          let urgencyBadge = `<span class="urgency-badge urgency-${c.urgency}">${c.urgency}</span>`;
-          let teacherText = c.assignedTeacher || '<span style="color:var(--text-muted); font-style: italic;">Unassigned</span>';
-
+          const teacherText = c.assignedTeacher || '<span style="color:var(--text-muted); font-style: italic;">Unassigned</span>';
           let actions = `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-view-a" title="View details and audit timeline">View</a>`;
-          if (c.status === 'pending') {
-            actions += `<a href="submit_complaint.html?edit=${c.id}" class="action-btn-a action-edit-a" title="Edit while pending">Edit</a>`;
-          } else if (c.status === 'resolved' || c.status === 'declined') {
-            actions += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-escalate-a" title="7-Day Right of Appeal">Appeal</a>`;
-          }
+          if (c.status === 'pending') actions += `<a href="submit_complaint.html?edit=${c.id}" class="action-btn-a action-edit-a" title="Edit while pending">Edit</a>`;
+          else if (c.status === 'resolved' || c.status === 'declined') actions += `<a href="complaint_details.html?id=${c.id}" class="action-btn-a action-escalate-a" title="7-Day Right of Appeal">Appeal</a>`;
 
-          let sealedTag = (c.isIdentitySealed || c.isAnonymous) ? '<span class="badge-sealed" style="margin-left:6px; font-size:0.68rem;">Sealed</span>' : '';
-          let trackTag = c.track === 'disciplinary' ? '<span class="badge-track badge-track-misconduct" style="font-size:0.66rem; margin-right:4px;">Misconduct</span>' : '';
-
+          const trackTag = c.track === 'disciplinary' ? '<span class="badge-track badge-track-misconduct" style="font-size:0.66rem; margin-right:4px;">Misconduct</span>' : '';
           return `
             <tr>
-              <td><span class="ref-with-copy"><span style="font-family: monospace; font-weight: 700; color: var(--primary);">${c.id}</span>${window.AmboCMS.copyRefButton(c.id)}</span></td>
+              <td><span class="ref-with-copy"><span style="font-family: monospace; font-weight: 700; color: var(--primary);">${c.id}</span>${cms.copyRefButton(c.id)}</span></td>
               <td>
                 <div style="margin-bottom: 2px;">${trackTag}</div>
                 <a href="complaint_details.html?id=${c.id}" class="table-link">${c.title}</a>
-                ${sealedTag}
+                ${cms.sealedBadge(c, 'margin-left:6px; font-size:0.68rem;')}
               </td>
               <td>${c.course}</td>
               <td>${c.category}</td>
-              <td>${urgencyBadge}</td>
-              <td>${statusBadge}</td>
+              <td>${cms.urgencyBadge(c.urgency)}</td>
+              <td>${cms.statusBadge(c.status, 'student', true)}</td>
               <td>${teacherText}</td>
               <td class="font-tabular" style="font-size: 0.86rem; color: var(--text-muted);">${c.submittedDate}</td>
-              <td style="text-align: right;">
-                <div class="actions-cell" style="justify-content: flex-end;">
-                  ${actions}
-                </div>
-              </td>
+              <td style="text-align: right;"><div class="actions-cell" style="justify-content: flex-end;">${actions}</div></td>
             </tr>
           `;
         }).join('');

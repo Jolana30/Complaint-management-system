@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmboCMS\Notifications;
 
+use AmboCMS\Database\SupabaseDb;
 use AmboCMS\Http\HttpClientInterface;
 use AmboCMS\Workflow\ComplaintStateMachine;
 use PDO;
@@ -338,20 +339,17 @@ final class NotificationDispatcher
             return;
         }
 
-        $stmt = $this->pdo->prepare(
-            'INSERT INTO notification_outbox (complaint_id, recipient_uuid, channel, event_type, recipient_target_masked, payload_json, status, provider_message_id, error_message, attempts, sent_at)
-             VALUES (:cid, :ruid, :ch, :ev, :mask, :payload, :status, :mid, :err, 1, :sent_at)'
-        );
-        $stmt->execute([
-            'cid' => $complaintId === '' ? null : $complaintId,
-            'ruid' => $recipientUuid,
-            'ch' => $channel,
-            'ev' => $eventType,
-            'mask' => $maskedTarget,
-            'payload' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
+        SupabaseDb::insert($this->pdo, 'notification_outbox', [
+            'complaint_id' => $complaintId === '' ? null : $complaintId,
+            'recipient_uuid' => $recipientUuid,
+            'channel' => $channel,
+            'event_type' => $eventType,
+            'recipient_target_masked' => $maskedTarget,
+            'payload_json' => json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR),
             'status' => $result['status'],
-            'mid' => $result['message_id'],
-            'err' => $result['error'] === null ? null : mb_substr((string) $result['error'], 0, 500),
+            'provider_message_id' => $result['message_id'],
+            'error_message' => $result['error'] === null ? null : mb_substr((string) $result['error'], 0, 500),
+            'attempts' => 1,
             'sent_at' => in_array($result['status'], ['sent', 'simulated'], true) ? gmdate('Y-m-d\TH:i:s\Z') : null,
         ]);
     }
@@ -365,7 +363,7 @@ final class NotificationDispatcher
     /** @param array<string, mixed> $profile */
     private static function isActive(array $profile): bool
     {
-        return !array_key_exists('is_active', $profile) || $profile['is_active'] === null || self::on($profile['is_active']);
+        return SupabaseDb::isActiveFlag($profile) && ($profile['is_active'] ?? null) !== '';
     }
 
     /** Postgres gives true/false, SQLite 1/0, older rows 't'/'f' or 'true'/'false'. */

@@ -701,8 +701,16 @@
     return u;
   }
   function requireSysadmin() { return requireRole(['sysadmin'], 'Only a system administrator can do this.'); }
+  const isFlagActive = (v) => ![false, 0, '0', 'f', 'false'].includes(v);
   function saveAccount(updated) {
     writeStore(ADMIN_KEYS.ACCOUNTS, getAccounts().map(a => (a.id === updated.id ? updated : a)));
+  }
+  function updateAccount(accountId, patch) {
+    const target = getAccounts().find(a => a.id === accountId);
+    if (!target) throw new Error('Account not found.');
+    const next = { ...target, ...patch };
+    saveAccount(next);
+    return next;
   }
   function assertNotLastSysadmin(accountId) {
     const others = getAccounts().filter(a => a.role === 'sysadmin' && a.active && a.id !== accountId);
@@ -758,7 +766,7 @@
     if (target.role === 'sysadmin') assertNotLastSysadmin(target.id);
 
     const from = target.role;
-    saveAccount({ ...target, role: newRole });
+    updateAccount(target.id, { role: newRole });
     adminLog('Role changed', `${target.fullName} (${target.staffId})`, `${ROLE_NAMES[from]} → ${ROLE_NAMES[newRole]}. Reason: ${reason}`);
     return { status: 'applied' };
   }
@@ -798,9 +806,9 @@
     if (target.staffId === me.staffId) throw new Error('You cannot deactivate your own account.');
     if (!String(reason || '').trim()) throw new Error('Give a reason (e.g. left the university).');
     if (!active && target.role === 'sysadmin') assertNotLastSysadmin(target.id);
-    saveAccount({ ...target, active: !!active });
-    adminLog(active ? 'Account reactivated' : 'Account deactivated', `${target.fullName} (${target.staffId})`, String(reason).trim());
-    return target;
+    const updated = updateAccount(target.id, { active: !!active });
+    adminLog(active ? 'Account reactivated' : 'Account deactivated', `${updated.fullName} (${updated.staffId})`, String(reason).trim());
+    return updated;
   }
 
   function setCurrentSemester(sem) {
@@ -1000,7 +1008,7 @@
       teacherUuid: String(r.teacher_uuid || ''),
       teacherName: String(r.teacher_name || '(unknown)'),
       teacherStaffId: String(r.teacher_staff_id || ''),
-      teacherActive: !(r.teacher_active === false || r.teacher_active === 0 || r.teacher_active === '0' || r.teacher_active === 'f' || r.teacher_active === 'false'),
+      teacherActive: isFlagActive(r.teacher_active),
     };
   }
 
@@ -1018,55 +1026,42 @@
     };
   }
 
+  function postJson(path, body) {
+    return apiRequest(path, { method: 'POST', body: JSON.stringify(body) });
+  }
+
+  async function postRoster(path, body, errorMsg) {
+    const res = await postJson(path, body);
+    if (!res.ok) throw new Error(res.error || errorMsg);
+    return res;
+  }
+
   async function previewRosterCsvOnServer(department, semester, csv) {
-    const res = await apiRequest('api/roster/import.php', {
-      method: 'POST',
-      body: JSON.stringify({ department, semester, csv, mode: 'preview' }),
-    });
-    if (!res.ok || !res.preview) {
-      throw new Error(res.error || 'Could not check spreadsheet.');
-    }
+    const res = await postJson('api/roster/import.php', { department, semester, csv, mode: 'preview' });
+    if (!res.ok || !res.preview) throw new Error(res.error || 'Could not check spreadsheet.');
     return res.preview;
   }
 
   async function commitRosterCsvOnServer(department, semester, csv) {
-    const res = await apiRequest('api/roster/import.php', {
-      method: 'POST',
-      body: JSON.stringify({ department, semester, csv, mode: 'commit' }),
-    });
-    if (!res.ok) {
-      throw new Error(res.error || 'Could not import course list.');
-    }
+    const res = await postRoster('api/roster/import.php', { department, semester, csv, mode: 'commit' }, 'Could not import course list.');
     return { imported: Number(res.imported || 0), replaced: Number(res.replaced || 0) };
   }
 
   async function addRosterEntryOnServer(department, semester, data) {
-    const res = await apiRequest('api/roster/entry.php', {
-      method: 'POST',
-      body: JSON.stringify({
-        action: 'add',
-        department,
-        semester,
-        course_code: data.courseCode,
-        course_name: data.courseName,
-        section: data.section,
-        teacher_staff_id: data.teacherStaffId,
-      }),
-    });
-    if (!res.ok) {
-      throw new Error(res.error || 'Could not add course entry.');
-    }
+    const res = await postRoster('api/roster/entry.php', {
+      action: 'add',
+      department,
+      semester,
+      course_code: data.courseCode,
+      course_name: data.courseName,
+      section: data.section,
+      teacher_staff_id: data.teacherStaffId,
+    }, 'Could not add course entry.');
     return res.entry;
   }
 
   async function removeRosterEntryOnServer(entryId) {
-    const res = await apiRequest('api/roster/entry.php', {
-      method: 'POST',
-      body: JSON.stringify({ action: 'remove', id: entryId }),
-    });
-    if (!res.ok) {
-      throw new Error(res.error || 'Could not remove course entry.');
-    }
+    await postRoster('api/roster/entry.php', { action: 'remove', id: entryId }, 'Could not remove course entry.');
     return true;
   }
 
@@ -1170,33 +1165,22 @@
     const item = list[idx];
     const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
 
-    if (updates.status) item.status = updates.status;
-    if (updates.track) item.track = updates.track;
-    if (updates.severity) item.severity = updates.severity;
+    for (const k of ['status', 'track', 'severity']) {
+      if (updates[k]) item[k] = updates[k];
+    }
     if (updates.isIdentitySealed !== undefined) {
       item.isIdentitySealed = updates.isIdentitySealed;
       item.isAnonymous = updates.isIdentitySealed;
     }
-    if (updates.assignedTeacher !== undefined) item.assignedTeacher = updates.assignedTeacher;
-    if (updates.adminRemark !== undefined) item.adminRemark = updates.adminRemark;
-    if (updates.teacherReply !== undefined) item.teacherReply = updates.teacherReply;
-    if (updates.teacherAttachment !== undefined) item.teacherAttachment = updates.teacherAttachment;
-    if (updates.declineReason !== undefined) item.declineReason = updates.declineReason;
-    if (updates.declineReasonType !== undefined) item.declineReasonType = updates.declineReasonType;
-    if (updates.falseWarning !== undefined) item.falseWarning = updates.falseWarning;
-    if (updates.handlerRole !== undefined) item.handlerRole = updates.handlerRole;
-    if (updates.remandCount !== undefined) item.remandCount = updates.remandCount;
-    if (updates.remandReason !== undefined) item.remandReason = updates.remandReason;
-    if (updates.hearingDate !== undefined) item.hearingDate = updates.hearingDate;
-    if (updates.committeeDecision !== undefined) item.committeeDecision = updates.committeeDecision;
-    if (updates.presidentialDecree !== undefined) item.presidentialDecree = updates.presidentialDecree;
-    if (updates.dcRecommendedPenalty !== undefined) item.dcRecommendedPenalty = updates.dcRecommendedPenalty;
-    if (updates.council !== undefined) item.council = updates.council;
-    if (updates.finalPenalty !== undefined) item.finalPenalty = updates.finalPenalty;
-    if (updates.academicDetermination !== undefined) item.academicDetermination = updates.academicDetermination;
-    if (updates.incidentDate !== undefined) item.incidentDate = updates.incidentDate;
-    if (updates.attachmentName !== undefined) item.attachmentName = updates.attachmentName;
-    if (updates.parentCaseId !== undefined) item.parentCaseId = updates.parentCaseId;
+    for (const k of [
+      'assignedTeacher', 'adminRemark', 'teacherReply', 'teacherAttachment',
+      'declineReason', 'declineReasonType', 'falseWarning', 'handlerRole',
+      'remandCount', 'remandReason', 'hearingDate', 'committeeDecision',
+      'presidentialDecree', 'dcRecommendedPenalty', 'council', 'finalPenalty',
+      'academicDetermination', 'incidentDate', 'attachmentName', 'parentCaseId'
+    ]) {
+      if (updates[k] !== undefined) item[k] = updates[k];
+    }
 
     if (updates.timelineEvent) {
       item.timeline.push({
@@ -1536,9 +1520,11 @@
         apply_to_linked: !!(data && data.applyToLinked),
       });
     }
-    const title = c.decision === 'increased' ? 'University Council Increased the Penalty'
-      : c.decision === 'decreased' ? 'University Council Decreased the Penalty'
-      : 'University Council Kept the Disciplinary Committee Penalty';
+    const councilTitles = {
+      increased: 'University Council Increased the Penalty',
+      decreased: 'University Council Decreased the Penalty',
+      kept: 'University Council Kept the Disciplinary Committee Penalty',
+    };
     const change = c.decision === 'kept'
       ? `The Council kept the Disciplinary Committee's penalty: "${c.finalPenalty}".`
       : `Disciplinary Committee recommended "${c.dcPenalty}"; the Council ${c.decision} it to "${c.finalPenalty}". Reason: "${c.reason}".`;
@@ -1547,7 +1533,7 @@
       council: c,
       adminRemark: `University Council ${c.decision} the penalty: ${c.finalPenalty}. Awaiting the President's endorsement.`,
       timelineEvent: {
-        title,
+        title: councilTitles[c.decision] || councilTitles.kept,
         text: `Resolution ${c.resolutionRef} (meeting of ${c.meetingDate}). ${change} Recorded by the Disciplinary Committee from the signed minutes (${c.minutesFileName}).`
       }
     });
@@ -2039,21 +2025,18 @@
 
   async function editComplaint(id, updates) {
     if (isSignedIn()) {
-      const res = await apiRequest('api/complaints/update.php', {
-        method: 'POST',
-        body: JSON.stringify({
-          id,
-          department: updates.department,
-          course: updates.course,
-          category: updates.category,
-          urgency: updates.urgency,
-          title: updates.title,
-          message: updates.message,
-          incident_date: updates.incidentDate,
-          attachment_name: updates.attachmentName,
-          teacher_name: updates.teacherName,
-          is_identity_sealed: updates.isIdentitySealed,
-        })
+      const res = await postJson('api/complaints/update.php', {
+        id,
+        department: updates.department,
+        course: updates.course,
+        category: updates.category,
+        urgency: updates.urgency,
+        title: updates.title,
+        message: updates.message,
+        incident_date: updates.incidentDate,
+        attachment_name: updates.attachmentName,
+        teacher_name: updates.teacherName,
+        is_identity_sealed: updates.isIdentitySealed,
       });
       if (!res.ok) throw new Error(res.error || 'Could not update complaint.');
       if (res.complaint) {
@@ -2070,25 +2053,19 @@
     if (item.status !== 'pending') {
       throw new Error('Complaints can only be edited while in Pending status.');
     }
-    if (updates.title) item.title = updates.title;
-    if (updates.message) item.message = updates.message;
-    if (updates.course) item.course = updates.course;
-    if (updates.department) item.department = updates.department;
-    if (updates.category) item.category = updates.category;
-    if (updates.severity) item.severity = updates.severity;
-    if (updates.urgency) item.urgency = updates.urgency;
+    for (const k of ['title', 'message', 'course', 'department', 'category', 'severity', 'urgency', 'incidentDate']) {
+      if (updates[k]) item[k] = updates[k];
+    }
     // The track is fixed at filing; an edit never moves a case between tracks.
     if (updates.teacherName !== undefined) item.assignedTeacher = (updates.teacherName || '').trim() || null;
-    if (updates.incidentDate) item.incidentDate = updates.incidentDate;
     if (updates.attachmentName !== undefined) item.attachmentName = updates.attachmentName;
     if (updates.isIdentitySealed !== undefined) {
       item.isIdentitySealed = !!updates.isIdentitySealed;
       item.isAnonymous = !!updates.isIdentitySealed;
     }
 
-    const now = new Date().toISOString().replace('T', ' ').substring(0, 16);
     item.timeline.push({
-      time: now,
+      time: nowStamp(),
       title: 'Edited by Student',
       text: 'Student updated complaint details during pending triage window.'
     });
@@ -2254,47 +2231,15 @@
     return apiRequest('api/admin/accounts.php', { method: 'GET' });
   }
 
-  async function createAccountOnServer({ fullName, staffId, email, role, department }) {
-    return apiRequest('api/admin/accounts.php', {
-      method: 'POST',
-      body: JSON.stringify({
-        action: 'create',
-        full_name: fullName,
-        institutional_id: staffId,
-        email: email || '',
-        role,
-        department,
-      })
+  function createAccountOnServer({ fullName, staffId, email, role, department }) {
+    return postJson('api/admin/accounts.php', {
+      action: 'create', full_name: fullName, institutional_id: staffId, email: email || '', role, department
     });
   }
-
-  async function changeRoleOnServer(id, role, reason) {
-    return apiRequest('api/admin/accounts.php', {
-      method: 'POST',
-      body: JSON.stringify({ action: 'change_role', id, role, reason })
-    });
-  }
-
-  async function setActiveOnServer(id, active, reason) {
-    return apiRequest('api/admin/accounts.php', {
-      method: 'POST',
-      body: JSON.stringify({ action: 'set_active', id, active: !!active, reason })
-    });
-  }
-
-  async function issueActivationCode(profileId, delivery) {
-    return apiRequest('api/auth/issue_code.php', {
-      method: 'POST',
-      body: JSON.stringify({ profile_id: profileId, delivery })
-    });
-  }
-
-  async function issueTemporaryPassword(profileId, delivery) {
-    return apiRequest('api/auth/issue_password.php', {
-      method: 'POST',
-      body: JSON.stringify({ profile_id: profileId, delivery })
-    });
-  }
+  const changeRoleOnServer = (id, role, reason) => postJson('api/admin/accounts.php', { action: 'change_role', id, role, reason });
+  const setActiveOnServer = (id, active, reason) => postJson('api/admin/accounts.php', { action: 'set_active', id, active: !!active, reason });
+  const issueActivationCode = (profileId, delivery) => postJson('api/auth/issue_code.php', { profile_id: profileId, delivery });
+  const issueTemporaryPassword = (profileId, delivery) => postJson('api/auth/issue_password.php', { profile_id: profileId, delivery });
 
   function validatePasswordPolicy(password) {
     const p = String(password || '');
@@ -2717,18 +2662,14 @@
     setTimeout(() => newInput.focus(), 50);
   }
 
+  const HOME_PAGES = {
+    student: 'student_dashboard.html', teacher: 'teacher_dashboard.html', hod: 'admin_dashboard.html',
+    gender: 'admin_dashboard.html', dc: 'committee_dashboard.html', vpaa: 'committee_dashboard.html?view=executive',
+    president: 'committee_dashboard.html?view=executive', sysadmin: 'sysadmin_dashboard.html',
+  };
+
   function homePageFor(role) {
-    switch (normalizeRole(role)) {
-      case 'student': return 'student_dashboard.html';
-      case 'teacher': return 'teacher_dashboard.html';
-      case 'hod':
-      case 'gender': return 'admin_dashboard.html';
-      case 'dc': return 'committee_dashboard.html';
-      case 'vpaa': return 'committee_dashboard.html?view=executive';
-      case 'president': return 'committee_dashboard.html?view=executive';
-      case 'sysadmin': return 'sysadmin_dashboard.html';
-      default: return 'index.html';
-    }
+    return HOME_PAGES[normalizeRole(role)] || 'index.html';
   }
 
   function logout() {
@@ -2864,51 +2805,19 @@
       document.body.appendChild(popover);
     }
 
-    const isStudent = active.role === 'student';
-    const isTeacher = active.role === 'teacher';
-    const isAdmin = active.role === 'hod';
-    const isGender = active.role === 'gender';
-    const isCommittee = active.role === 'dc';
-    const isPresident = active.role === 'president';
-    const isVpaa = active.role === 'vpaa';
-
-    let roleName = 'Undergraduate Student';
-    let idLabel = 'Student ID';
-    let idVal = active.studentId || 'ugr/12345/16';
-    let deptLabel = 'Department';
-    let deptName = active.department || 'Information Technology';
-
-    if (isTeacher) {
-      roleName = 'Course Instructor / Faculty';
-      idLabel = 'Faculty ID';
-      idVal = active.staffId || 'FAC/4891/08';
-      deptLabel = 'Department';
-      deptName = active.department || 'Information Technology';
-    } else if (isAdmin) {
-      roleName = 'Department Head (HoD)';
-      idLabel = 'Administrator ID';
-      idVal = active.staffId || 'HOD/1022/02';
-      deptLabel = 'Academic Department';
-      deptName = active.department || 'Department of Information Technology';
-    } else if (isGender) {
-      roleName = 'Gender Directorate (read-only)';
-      idLabel = 'Directorate ID';
-      idVal = active.staffId || 'DIR/5512/03';
-      deptLabel = 'Access';
-      deptName = 'Reads gender-related disciplinary cases; Disciplinary Committee decides them';
-    } else if (isCommittee) {
-      roleName = 'Disciplinary Committee Chair ';
-      idLabel = 'Committee ID';
-      idVal = active.staffId || 'UDC/7710/05';
-      deptLabel = 'Statutory Authority';
-      deptName = 'Disciplinary Committee';
-    } else if (isPresident) {
-      roleName = 'University President & Executive';
-      idLabel = 'Executive ID';
-      idVal = active.staffId || 'EXEC/0001/01';
-      deptLabel = 'Executive Authority';
-      deptName = 'Office of the President & Vice President for Academic Affairs';
-    }
+    const roleCardMeta = {
+      teacher: { roleName: 'Course Instructor / Faculty', idLabel: 'Faculty ID', fallbackId: 'FAC/4891/08', deptLabel: 'Department', fallbackDept: 'Information Technology' },
+      hod: { roleName: 'Department Head (HoD)', idLabel: 'Administrator ID', fallbackId: 'HOD/1022/02', deptLabel: 'Academic Department', fallbackDept: 'Department of Information Technology' },
+      gender: { roleName: 'Gender Directorate (read-only)', idLabel: 'Directorate ID', fallbackId: 'DIR/5512/03', deptLabel: 'Access', fixedDept: 'Reads gender-related disciplinary cases; Disciplinary Committee decides them' },
+      dc: { roleName: 'Disciplinary Committee Chair ', idLabel: 'Committee ID', fallbackId: 'UDC/7710/05', deptLabel: 'Statutory Authority', fixedDept: 'Disciplinary Committee' },
+      president: { roleName: 'University President & Executive', idLabel: 'Executive ID', fallbackId: 'EXEC/0001/01', deptLabel: 'Executive Authority', fixedDept: 'Office of the President & Vice President for Academic Affairs' },
+    };
+    const meta = roleCardMeta[active.role];
+    const roleName = meta ? meta.roleName : 'Undergraduate Student';
+    const idLabel = meta ? meta.idLabel : 'Student ID';
+    const idVal = meta ? (active.staffId || meta.fallbackId) : (active.studentId || 'ugr/12345/16');
+    const deptLabel = meta ? meta.deptLabel : 'Department';
+    const deptName = meta ? (meta.fixedDept || active.department || meta.fallbackDept) : (active.department || 'Information Technology');
 
     popover.innerHTML = `
       <div class="telegram-card-header">
@@ -3016,8 +2925,57 @@
     });
   }
 
+  const DEMO_ROLE_SELECT = [
+    ['student', 'Abebe (Student)'],
+    ['teacher', 'Mr. Eyuel (Teacher)'],
+    ['hod', null],
+    ['gender', 'Sister Aster (Gender Directorate)'],
+    ['dc', 'Dr. Daniel (Disciplinary Committee Chair)'],
+    ['vpaa', 'Dr. Tolosa (VPAA)'],
+    ['president', 'Prof. Bayisa (President)'],
+    ['sysadmin', 'Ato Kebede (System Administrator)'],
+  ];
+
   function renderNavigation() {
     const user = getCurrentUser();
+    const navEl = document.querySelector('nav.main-nav');
+    if (navEl && !navEl.querySelector('.nav-container')) {
+      navEl.innerHTML = `
+        <div class="nav-container">
+          <a href="index.html" class="nav-brand">
+            <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
+            <div class="brand-info">
+              <span class="brand-title">Ambo University</span>
+              <span class="brand-subtitle">Complaint Management System</span>
+            </div>
+          </a>
+          <ul class="nav-menu" id="navLinks"></ul>
+          <div class="nav-actions">
+            <button class="theme-toggle-btn" aria-label="Toggle theme"></button>
+            <div id="navUserBadge"></div>
+            <button class="mobile-nav-toggle" id="mobileNavToggle" aria-label="Open menu">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="3" y1="12" x2="21" y2="12"></line>
+                <line x1="3" y1="6" x2="21" y2="6"></line>
+                <line x1="3" y1="18" x2="21" y2="18"></line>
+              </svg>
+            </button>
+          </div>
+        </div>
+      `;
+      updateThemeButtons(document.documentElement.dataset.theme || 'light');
+    }
+
+    const footerEl = document.querySelector('footer.site-footer');
+    if (footerEl && !footerEl.firstElementChild) {
+      const variant = footerEl.dataset.footer || '';
+      footerEl.innerHTML = variant === 'full'
+        ? `<div class="container"><p><strong>Ambo University Complaint Management System</strong></p><p>Better future through Knowledge and Wisdom!</p><p class="footer-contact">P.O. Box 19, Ambo, Oromia, Ethiopia &bull; Phone: +251 11 236 2017 &bull; info@ambou.edu.et</p><p style="margin-top: 10px; font-size: 0.78rem;">&copy; 2026 Ambo University. All rights reserved.</p></div>`
+        : variant === 'campus'
+          ? `<div class="container"><p><strong>Ambo University Complaint Management System</strong></p><p>Main Campus &bull; P.O. Box 19, Ambo, Oromia, Ethiopia</p><p style="margin-top: 8px; font-size: 0.78rem;">&copy; 2026 Ambo University. All rights reserved.</p></div>`
+          : `<div class="container"><p>&copy; 2026 Ambo University Complaint Management System. All rights reserved.</p></div>`;
+    }
+
     const navLinksContainer = document.getElementById('navLinks');
     const userBadgeContainer = document.getElementById('navUserBadge');
     const currentPage = window.location.pathname.split('/').pop() || 'index.html';
@@ -3035,95 +2993,47 @@
 
     if (!navLinksContainer) return;
 
-    let linksHtml = '';
     const navUser = (user && !user.must_change_password && currentPage !== 'login.html') ? user : null;
-
-    if (!navUser) {
-      linksHtml += `
-        <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'submission_guide.html' ? 'active' : ''}" href="submission_guide.html">Workflow Guide</a></li>
-      `;
-    } else if (navUser.role === 'student') {
-      linksHtml += `
-        <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'student_dashboard.html' ? 'active' : ''}" href="student_dashboard.html">Dashboard</a></li>
-        <li><a class="nav-link ${currentPage === 'my_complaints.html' ? 'active' : ''}" href="my_complaints.html">My Complaints</a></li>
-      `;
-    } else if (navUser.role === 'teacher') {
-      linksHtml += `
-        <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'teacher_dashboard.html' ? 'active' : ''}" href="teacher_dashboard.html">Faculty Dashboard</a></li>
-      `;
-    } else if (navUser.role === 'hod') {
-      linksHtml += `
-        <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'admin_dashboard.html' ? 'active' : ''}" href="admin_dashboard.html">Department Head (HoD)</a></li>
-        <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">All Complaints</a></li>
-        <li><a class="nav-link ${currentPage === 'roster.html' ? 'active' : ''}" href="roster.html">Course List</a></li>
-      `;
-    } else if (navUser.role === 'gender') {
-      linksHtml += `
-        <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'admin_dashboard.html' ? 'active' : ''}" href="admin_dashboard.html">Gender-Related Cases</a></li>
-      `;
-    } else if (navUser.role === 'dc') {
-      linksHtml += `
-        <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'committee_dashboard.html' && !window.location.search.includes('view=executive') ? 'active' : ''}" href="committee_dashboard.html">Conduct Cases</a></li>
-      `;
-    } else if (navUser.role === 'sysadmin') {
+    const isExecView = window.location.search.includes('view=executive');
+    const roleNavLinks = {
+      guest: [['index.html', 'Home'], ['submission_guide.html', 'Workflow Guide']],
+      student: [['index.html', 'Home'], ['student_dashboard.html', 'Dashboard'], ['my_complaints.html', 'My Complaints']],
+      teacher: [['index.html', 'Home'], ['teacher_dashboard.html', 'Faculty Dashboard']],
+      hod: [['index.html', 'Home'], ['admin_dashboard.html', 'Department Head (HoD)'], ['admin_all_complaints.html', 'All Complaints'], ['roster.html', 'Course List']],
+      gender: [['index.html', 'Home'], ['admin_dashboard.html', 'Gender-Related Cases']],
+      dc: [['index.html', 'Home'], ['committee_dashboard.html', 'Conduct Cases', currentPage === 'committee_dashboard.html' && !isExecView]],
       // The system administrator has no complaint pages at all.
-      linksHtml += `
-        <li><a class="nav-link ${currentPage === 'sysadmin_dashboard.html' ? 'active' : ''}" href="sysadmin_dashboard.html">Accounts &amp; Roles</a></li>
-      `;
-    } else if (navUser.role === 'vpaa') {
-      linksHtml += `
-        <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'committee_dashboard.html' ? 'active' : ''}" href="committee_dashboard.html?view=executive">My Cases</a></li>
-        <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">Academic Cases</a></li>
-      `;
-    } else if (navUser.role === 'president') {
-      linksHtml += `
-        <li><a class="nav-link ${currentPage === 'index.html' ? 'active' : ''}" href="index.html">Home</a></li>
-        <li><a class="nav-link ${currentPage === 'committee_dashboard.html' && window.location.search.includes('view=executive') ? 'active' : ''}" href="committee_dashboard.html?view=executive">My Cases</a></li>
-        <li><a class="nav-link ${currentPage === 'admin_all_complaints.html' ? 'active' : ''}" href="admin_all_complaints.html">All Complaints</a></li>
-      `;
-    }
-
+      sysadmin: [['sysadmin_dashboard.html', 'Accounts &amp; Roles']],
+      vpaa: [['index.html', 'Home'], ['committee_dashboard.html?view=executive', 'My Cases', currentPage === 'committee_dashboard.html'], ['admin_all_complaints.html', 'Academic Cases']],
+      president: [['index.html', 'Home'], ['committee_dashboard.html?view=executive', 'My Cases', currentPage === 'committee_dashboard.html' && isExecView], ['admin_all_complaints.html', 'All Complaints']],
+    };
+    const items = [...(roleNavLinks[navUser ? navUser.role : 'guest'] || roleNavLinks.guest)];
     // The public tracker is for students and visitors following a complaint with its code.
     // Staff open case files from their dashboards, so they don't get the link.
-    navLinksContainer.innerHTML = linksHtml + (navUser && navUser.role !== 'student' ? '' : `
-      <li><a class="nav-link ${currentPage === 'track_complaint.html' ? 'active' : ''}" href="track_complaint.html">Track Case</a></li>
-    `);
+    if (!navUser || navUser.role === 'student') items.push(['track_complaint.html', 'Track Case']);
+    navLinksContainer.innerHTML = items.map(([href, label, active]) => {
+      const isActive = active !== undefined ? active : currentPage === href;
+      return `<li><a class="nav-link ${isActive ? 'active' : ''}" href="${href}">${label}</a></li>`;
+    }).join('');
+
+    const buildDemoOptions = (selectedRole) => {
+      const head = selectedRole ? '' : '<option value="" disabled selected>Select Demo Role ▾</option>';
+      return head + DEMO_ROLE_SELECT.map(([val, lbl]) => {
+        const text = lbl || (selectedRole ? 'Dr. Gemechu (HoD)' : 'Dr. Gemechu (Department Head)');
+        return `<option value="${val}"${selectedRole === val ? ' selected' : ''}>${text}</option>`;
+      }).join('');
+    };
 
     if (userBadgeContainer) {
       if (user && currentPage !== 'login.html') {
         const initial = (user.name || 'U').charAt(0).toUpperCase();
-        const profilePillHtml = `
+        const demoSwitchHtml = isSignedIn() ? '' : `<select id="quickDemoSwitch" class="nav-user-select" title="Demo only: switch role">${buildDemoOptions(user.role)}</select>`;
+        userBadgeContainer.innerHTML = `
           <button type="button" id="navProfileTrigger" class="nav-profile-pill" aria-label="Open Profile Details" title="Click to view credentials">
             <span class="nav-profile-avatar">${initial}</span>
             <span>${user.name}</span>
-            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="6 9 12 15 18 9"></polyline>
-            </svg>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
-        `;
-
-        const demoSwitchHtml = isSignedIn() ? '' : `
-          <select id="quickDemoSwitch" class="nav-user-select" title="Demo only: switch role">
-            <option value="student" ${user.role === 'student' ? 'selected' : ''}>Abebe (Student)</option>
-            <option value="teacher" ${user.role === 'teacher' ? 'selected' : ''}>Mr. Eyuel (Teacher)</option>
-            <option value="hod" ${user.role === 'hod' ? 'selected' : ''}>Dr. Gemechu (HoD)</option>
-            <option value="gender" ${user.role === 'gender' ? 'selected' : ''}>Sister Aster (Gender Directorate)</option>
-            <option value="dc" ${user.role === 'dc' ? 'selected' : ''}>Dr. Daniel (Disciplinary Committee Chair)</option>
-            <option value="vpaa" ${user.role === 'vpaa' ? 'selected' : ''}>Dr. Tolosa (VPAA)</option>
-            <option value="president" ${user.role === 'president' ? 'selected' : ''}>Prof. Bayisa (President)</option>
-            <option value="sysadmin" ${user.role === 'sysadmin' ? 'selected' : ''}>Ato Kebede (System Administrator)</option>
-          </select>
-        `;
-
-        userBadgeContainer.innerHTML = `
-          ${profilePillHtml}
           ${demoSwitchHtml}
           <button class="nav-logout-btn" id="logoutBtn" title="Sign out">Sign Out</button>
         `;
@@ -3132,17 +3042,7 @@
         setupTelegramPopover(user);
       } else {
         userBadgeContainer.innerHTML = `
-          <select id="quickDemoSwitch" class="nav-user-select" title="Select demo profile">
-            <option value="" disabled selected>Select Demo Role ▾</option>
-            <option value="student">Abebe (Student)</option>
-            <option value="teacher">Mr. Eyuel (Teacher)</option>
-            <option value="hod">Dr. Gemechu (Department Head)</option>
-            <option value="gender">Sister Aster (Gender Directorate)</option>
-            <option value="dc">Dr. Daniel (Disciplinary Committee Chair)</option>
-            <option value="vpaa">Dr. Tolosa (VPAA)</option>
-            <option value="president">Prof. Bayisa (President)</option>
-            <option value="sysadmin">Ato Kebede (System Administrator)</option>
-          </select>
+          <select id="quickDemoSwitch" class="nav-user-select" title="Select demo profile">${buildDemoOptions('')}</select>
           <a class="nav-login-btn ${currentPage === 'login.html' ? 'active' : ''}" href="login.html">Sign In</a>
         `;
         setupTelegramPopover(null);
@@ -3247,14 +3147,7 @@
     setCurrentUser(DEMO_USERS[role]);
     showToast(`Switched to demo role: ${DEMO_USERS[role].name} (${role.toUpperCase()})`, 'success', 2000);
     setTimeout(() => {
-      if (role === 'student') window.location.href = 'student_dashboard.html';
-      else if (role === 'teacher') window.location.href = 'teacher_dashboard.html';
-      else if (role === 'hod') window.location.href = 'admin_dashboard.html';
-      else if (role === 'gender') window.location.href = 'admin_dashboard.html';
-      else if (role === 'dc') window.location.href = 'committee_dashboard.html';
-      else if (role === 'vpaa') window.location.href = 'committee_dashboard.html?view=executive';
-      else if (role === 'president') window.location.href = 'committee_dashboard.html?view=executive';
-      else if (role === 'sysadmin' || role === 'sysadmin2') window.location.href = 'sysadmin_dashboard.html';
+      if (HOME_PAGES[role]) window.location.href = HOME_PAGES[role];
     }, 280);
   }
 
@@ -3651,6 +3544,32 @@
     });
   }
 
+  const statusBadge = (status, role, useDisplay = false) =>
+    `<span class="status-badge status-${escapeHtml(useDisplay ? getDisplayStatus(status, role) : status)}">${escapeHtml(getStatusLabel(status, role))}</span>`;
+  const urgencyBadge = (urgency) =>
+    `<span class="urgency-badge urgency-${escapeHtml(urgency)}">${escapeHtml(urgency)}</span>`;
+  const trackBadge = (track, academicLabel = 'Academic', misconductLabel = 'Misconduct') =>
+    track === 'disciplinary'
+      ? `<span class="badge-track badge-track-misconduct">${misconductLabel}</span>`
+      : `<span class="badge-track badge-track-academic">${academicLabel}</span>`;
+  const sealedBadge = (c, style = '') =>
+    (c && (c.isIdentitySealed || c.isAnonymous)) ? `<span class="badge-sealed"${style ? ` style="${style}"` : ''}>Sealed</span>` : '';
+  const renderTimeline = (items, emptyHtml = '<p style="color: var(--text-muted); font-size: 0.88rem;">Nothing recorded yet.</p>') =>
+    items && items.length
+      ? items.map(item => `
+          <div class="timeline-item">
+            <div class="timeline-marker"></div>
+            <div class="timeline-content">
+              <div class="timeline-header">
+                <span class="timeline-title">${escapeHtml(item.title)}</span>
+                <span class="timeline-time">${escapeHtml(item.time || (item.created_at || '').slice(0, 16).replace('T', ' '))}</span>
+              </div>
+              <p class="timeline-text">${escapeHtml(item.text || item.description || '')}</p>
+            </div>
+          </div>
+        `).join('')
+      : emptyHtml;
+
   window.AmboCMS = {
     getComplaints,
     syncComplaints,
@@ -3723,6 +3642,12 @@
     getDisplayStatus,
     getStatusLabel,
     buildTrackingStages,
+    escapeHtml,
+    statusBadge,
+    urgencyBadge,
+    trackBadge,
+    sealedBadge,
+    renderTimeline,
     apiRequest,
     submitComplaint,
     uploadAttachment,
@@ -3782,11 +3707,6 @@
     'council_resolution.html': ['dc'],
     'roster.html': ['hod'],
     'sysadmin_dashboard.html': ['sysadmin'],
-  };
-  const HOME_PAGES = {
-    student: 'student_dashboard.html', teacher: 'teacher_dashboard.html', hod: 'admin_dashboard.html',
-    gender: 'admin_dashboard.html', dc: 'committee_dashboard.html', vpaa: 'committee_dashboard.html?view=executive',
-    president: 'committee_dashboard.html?view=executive', sysadmin: 'sysadmin_dashboard.html',
   };
   function guardPage() {
     const page = window.location.pathname.split('/').pop() || 'index.html';

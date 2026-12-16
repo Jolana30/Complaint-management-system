@@ -8,26 +8,8 @@ use AmboCMS\Config\Env;
 use DateTimeImmutable;
 
 /**
- * What each person is told, for each thing that happens to a case.
- *
- * build() returns the message as parts (subject, heading, lead, details, notice, next step,
- * button). NotificationRenderer turns those parts into the email and the Telegram message.
- * Nothing here sends anything.
- *
- * Rules every message keeps:
- * - University words (TEAM_WORKFLOW_GUIDE.md §5), never internal keys like 'dc_intake'.
- * - No student names or IDs in any message. People sign in to see them.
- * - A teacher is told a complaint is sealed only as "🔒 Sealed identity".
- * - Disciplinary messages are 'discreet': the subject and Telegram (both of which show
- *   on a lock screen) say only that there is an update. Details are in the email body.
- * - The teacher named in a disciplinary case hears only the final decision (decided 5 Dec 2026).
- *
- * Audiences: student (the complainant), teacher (the teacher concerned), handler (the HoD of
- * the complaint's department, or the VPAA when it names that HoD), dc, vpaa, president, gender.
- *
- * Academic appeals go to the VPAA, except on a complaint the VPAA handled itself (one that
- * names the HoD): then they go to the President, because nobody hears an appeal against
- * their own decision (decided 6 Dec 2026). appealAudience() and appealOffice() say which.
+ * Builds notification message payloads (email + Telegram parts) for each workflow event and audience.
+ * Preserves University terminology, discreet disciplinary lock-screen text, and zero student PII leaks.
  */
 final class NotificationMessages
 {
@@ -42,20 +24,23 @@ final class NotificationMessages
         'refer_to_dc', 'schedule_hearing', 'submit_dc_recommendation', 'record_council_resolution', 'promulgate_decree', 'remand_dc',
     ];
 
+    private string $ref;
+    private string $course;
+    private string $dept;
+    private bool $disciplinary;
+    private bool $vpaaHandles;
+    private string $appUrl;
+
     /**
-     * @param array<string, mixed> $c   the complaint, unredacted (never sent as is)
-     * @param array<string, mixed> $ctx actor_role, warning_status ('confirmed'|'overturned'|null)
-     * @return array<string, mixed>|null null when this audience is not told about this event
+     * @param array<string, mixed> $c   unredacted complaint row
+     * @param array<string, mixed> $ctx actor_role, warning_status, teacher_was_sent
+     * @return array<string, mixed>|null
      */
     public static function build(string $event, string $audience, array $c, array $ctx = []): ?array
     {
         $m = new self($c, $ctx);
-        // Belt and braces: the workflow never does these, but a message must never be
-        // the thing that tells a teacher about a disciplinary case.
-        if ($m->disciplinary && in_array($event, self::ACADEMIC_ONLY, true)) {
-            return null;
-        }
-        if (!$m->disciplinary && in_array($event, self::DISCIPLINARY_ONLY, true)) {
+        if (($m->disciplinary && in_array($event, self::ACADEMIC_ONLY, true))
+            || (!$m->disciplinary && in_array($event, self::DISCIPLINARY_ONLY, true))) {
             return null;
         }
         return match ($event) {
@@ -82,13 +67,6 @@ final class NotificationMessages
         };
     }
 
-    private string $ref;
-    private string $course;
-    private string $dept;
-    private bool $disciplinary;
-    private bool $vpaaHandles;
-    private string $appUrl;
-
     /**
      * @param array<string, mixed> $c
      * @param array<string, mixed> $ctx
@@ -100,12 +78,9 @@ final class NotificationMessages
         $this->course = ($course === '' || strcasecmp($course, 'General') === 0) ? 'your course' : $course;
         $this->dept = trim((string) ($c['department'] ?? ''));
         $this->disciplinary = in_array((string) ($c['track'] ?? 'academic'), ['disciplinary', 'misconduct'], true);
-        // Rows written before the VPAA and President were split say 'president'; both mean the VPAA.
         $this->vpaaHandles = in_array((string) ($c['handler_role'] ?? 'hod'), ['vpaa', 'president'], true);
         $this->appUrl = rtrim(Env::get('APP_URL', 'https://ambo-cms.vercel.app'), '/');
     }
-
-    // ---------------------------------------------------------------- filed
 
     private function created(string $to): ?array
     {
@@ -120,9 +95,9 @@ final class NotificationMessages
                 ]),
                 'dc' => $this->discreet([
                     'heading' => 'New disciplinary report',
-                    'lead' => 'A new disciplinary report has been filed' . $this->inDept() . '.',
-                    'details' => $this->staffDetails(withCourse: false),
-                    'next' => $this->deadlineSentence('Review it, then set a hearing date or decline it with the facts'),
+                    'lead' => 'A new disciplinary report has been filed' . $this->deptPhrase('in') . '.',
+                    'details' => $this->details('staff', false),
+                    'next' => $this->deadline('Review it, then set a hearing date or decline it with the facts'),
                     'action' => $this->button('Open the case file', 'committee_complaint_details.html'),
                     'short' => 'A new report needs the Disciplinary Committee.',
                 ]),
@@ -138,7 +113,7 @@ final class NotificationMessages
                 'heading' => 'Your complaint has been received',
                 'lead' => "Your complaint about {$this->course} has been filed and sent to {$by}.",
                 'body' => $this->vpaaHandles ? ['The VPAA handles it because it names the Head of Department.'] : [],
-                'details' => $this->studentDetails(),
+                'details' => $this->details('student'),
                 'next' => ucfirst($by) . ' checks it and sends it to the teacher concerned, usually within 3 days. Keep your case reference: it is all you need to follow your case.',
                 'action' => $this->trackButton(),
                 'short' => 'Your complaint has been received.',
@@ -146,10 +121,10 @@ final class NotificationMessages
             'handler' => [
                 'subject' => "New complaint to check: {$this->course} ({$this->ref})",
                 'heading' => 'A new complaint needs checking',
-                'lead' => "A student has filed an academic complaint about {$this->course}" . $this->inDept() . '.',
+                'lead' => "A student has filed an academic complaint about {$this->course}" . $this->deptPhrase('in') . '.',
                 'body' => $this->vpaaHandles ? ['It comes to the VPAA because it names the Head of Department.'] : [],
-                'details' => $this->staffDetails(),
-                'next' => $this->deadlineSentence('Check it and send it to the teacher concerned, or decline it with the facts'),
+                'details' => $this->details('staff'),
+                'next' => $this->deadline('Check it and send it to the teacher concerned, or decline it with the facts'),
                 'action' => $this->button('Check and send on', 'admin_assign.html'),
                 'short' => "New complaint to check: {$this->course}.",
             ],
@@ -157,18 +132,16 @@ final class NotificationMessages
         };
     }
 
-    // ---------------------------------------------------------------- academic review
-
     private function assigned(string $to): ?array
     {
-        $by = $this->vpaaHandles ? 'The VPAA' : 'The Head of Department';
+        $by = $this->handlerTitle();
         return match ($to) {
             'student' => [
                 'subject' => "Your complaint {$this->ref} has been sent to the teacher",
                 'heading' => 'Your complaint is with the teacher',
                 'lead' => "{$by} checked your complaint and sent it to the teacher concerned for a response.",
-                'details' => $this->studentDetails(),
-                'next' => $this->deadlineSentence('The teacher has to respond', ', and you will be told when the response has been reviewed'),
+                'details' => $this->details('student'),
+                'next' => $this->deadline('The teacher has to respond', ', and you will be told when the response has been reviewed'),
                 'action' => $this->trackButton(),
                 'short' => 'Your complaint has been sent to the teacher.',
             ],
@@ -176,11 +149,11 @@ final class NotificationMessages
                 'subject' => "Complaint to respond to: {$this->course} ({$this->ref})",
                 'heading' => 'A student complaint needs your response',
                 'lead' => "{$by} has sent you a student complaint about {$this->course}.",
-                'body' => $this->blindReview()
+                'body' => str_contains((string) ($this->c['admin_remark'] ?? ''), 'Blind Review')
                     ? ['Blind review: the student\'s name and ID are hidden on the exam script.']
                     : [],
-                'details' => $this->teacherDetails(),
-                'next' => $this->deadlineSentence('Read it and submit your response', '. You can propose a mark change or keep the original mark with your reasons'),
+                'details' => $this->details('teacher'),
+                'next' => $this->deadline('Read it and submit your response', '. You can propose a mark change or keep the original mark with your reasons'),
                 'action' => $this->button('Respond to the complaint', 'teacher_respond.html'),
                 'short' => "A complaint about {$this->course} needs your response.",
             ],
@@ -190,37 +163,35 @@ final class NotificationMessages
 
     private function teacherResponded(string $to): ?array
     {
-        $status = (string) ($this->c['status'] ?? '');
-        if ($status === 'needs_confirmation') {
-            return match ($to) {
-                'student' => [
-                    'subject' => "The teacher has responded to your complaint {$this->ref}",
-                    'heading' => 'The teacher has responded',
-                    'lead' => 'The teacher has responded to your complaint. ' . ($this->vpaaHandles ? 'The VPAA' : 'The Head of Department') . ' now reviews the response.',
-                    'details' => $this->studentDetails(),
-                    'next' => 'You will be told the outcome. You can see the response by opening your case.',
-                    'action' => $this->trackButton(),
-                    'short' => 'The teacher has responded to your complaint.',
-                ],
-                'handler' => [
-                    'subject' => "Teacher has responded: {$this->course} ({$this->ref})",
-                    'heading' => 'A response is ready for your decision',
-                    'lead' => "The teacher concerned has responded to the complaint about {$this->course}.",
-                    'details' => $this->staffDetails(),
-                    'next' => $this->deadlineSentence('Endorse the outcome to close the case, or ask the teacher to revise'),
-                    'action' => $this->button('Review the response', 'admin_confirm.html'),
-                    'short' => "The teacher has responded on {$this->course}.",
-                ],
-                default => null,
-            };
+        if ((string) ($this->c['status'] ?? '') !== 'needs_confirmation') {
+            return null;
         }
-        // A progress note ("still checking") changes nothing anyone has to do.
-        return null;
+        return match ($to) {
+            'student' => [
+                'subject' => "The teacher has responded to your complaint {$this->ref}",
+                'heading' => 'The teacher has responded',
+                'lead' => 'The teacher has responded to your complaint. ' . $this->handlerTitle() . ' now reviews the response.',
+                'details' => $this->details('student'),
+                'next' => 'You will be told the outcome. You can see the response by opening your case.',
+                'action' => $this->trackButton(),
+                'short' => 'The teacher has responded to your complaint.',
+            ],
+            'handler' => [
+                'subject' => "Teacher has responded: {$this->course} ({$this->ref})",
+                'heading' => 'A response is ready for your decision',
+                'lead' => "The teacher concerned has responded to the complaint about {$this->course}.",
+                'details' => $this->details('staff'),
+                'next' => $this->deadline('Endorse the outcome to close the case, or ask the teacher to revise'),
+                'action' => $this->button('Review the response', 'admin_confirm.html'),
+                'short' => "The teacher has responded on {$this->course}.",
+            ],
+            default => null,
+        };
     }
 
     private function endorsed(string $to): ?array
     {
-        $by = $this->vpaaHandles ? 'The VPAA' : 'The Head of Department';
+        $by = $this->handlerTitle();
         $note = $this->remark('Official Grade Amendment Endorsed:');
         return match ($to) {
             'student' => [
@@ -228,7 +199,7 @@ final class NotificationMessages
                 'heading' => 'Your complaint has been decided',
                 'lead' => "{$by} has endorsed the outcome of your complaint and closed the case. Any change to your grade is sent to the Registrar.",
                 'notice' => $note !== '' ? ['title' => 'Note from ' . lcfirst($by), 'text' => $note] : null,
-                'details' => $this->studentDetails(),
+                'details' => $this->details('student'),
                 'next' => $this->appealSentence(),
                 'action' => $this->trackButton(),
                 'authority' => true,
@@ -238,7 +209,7 @@ final class NotificationMessages
                 'subject' => "Case closed: {$this->course} ({$this->ref})",
                 'heading' => 'The case has been closed',
                 'lead' => "{$by} endorsed the outcome of the complaint about {$this->course} and closed the case.",
-                'details' => $this->teacherDetails(),
+                'details' => $this->details('teacher'),
                 'next' => 'No further action is needed from you.',
                 'action' => $this->button('Open the case', 'complaint_details.html'),
                 'short' => "The complaint about {$this->course} is closed.",
@@ -256,10 +227,10 @@ final class NotificationMessages
         return [
             'subject' => "Please revise your response ({$this->ref})",
             'heading' => 'Your response needs revising',
-            'lead' => ($this->vpaaHandles ? 'The VPAA' : 'The Head of Department') . " asked you to revise your response to the complaint about {$this->course}.",
+            'lead' => $this->handlerTitle() . " asked you to revise your response to the complaint about {$this->course}.",
             'notice' => $note !== '' ? ['title' => 'What to change', 'text' => $note] : null,
-            'details' => $this->teacherDetails(),
-            'next' => $this->deadlineSentence('Submit your revised response'),
+            'details' => $this->details('teacher'),
+            'next' => $this->deadline('Submit your revised response'),
             'action' => $this->button('Revise your response', 'teacher_respond.html'),
             'short' => "Please revise your response on {$this->course}.",
         ];
@@ -268,31 +239,30 @@ final class NotificationMessages
     private function sentToVpaa(string $to): ?array
     {
         $reason = $this->remark('Escalated to Academic Affairs (VPAA):');
+        $short = $this->appealShort();
         return match ($to) {
             'student' => [
-                'subject' => "Your complaint {$this->ref} has gone to the {$this->appealShort()}",
-                'heading' => "Your complaint is with the {$this->appealShort()}",
+                'subject' => "Your complaint {$this->ref} has gone to the {$short}",
+                'heading' => "Your complaint is with the {$short}",
                 'lead' => "Your complaint has been sent to {$this->appealOffice()} for a decision, because it could not be settled at the first step.",
-                'details' => $this->studentDetails(),
-                'next' => "You will be told the {$this->appealShort()}'s decision.",
+                'details' => $this->details('student'),
+                'next' => "You will be told the {$short}'s decision.",
                 'action' => $this->trackButton(),
-                'short' => "Your complaint has been sent to the {$this->appealShort()}.",
+                'short' => "Your complaint has been sent to the {$short}.",
             ],
             $this->appealAudience() => [
                 'subject' => "Academic complaint for your decision: {$this->course} ({$this->ref})",
-                'heading' => "An academic complaint needs the {$this->appealShort()}'s decision",
-                'lead' => "An academic complaint about {$this->course}" . $this->inDept() . " has been sent to the {$this->appealShort()} because it could not be settled at the first step.",
+                'heading' => "An academic complaint needs the {$short}'s decision",
+                'lead' => "An academic complaint about {$this->course}" . $this->deptPhrase('in') . " has been sent to the {$short} because it could not be settled at the first step.",
                 'notice' => $reason !== '' ? ['title' => 'Why it was sent on', 'text' => $reason] : null,
-                'details' => $this->staffDetails(),
-                'next' => $this->deadlineSentence('Review it and record your decision'),
+                'details' => $this->details('staff'),
+                'next' => $this->deadline('Review it and record your decision'),
                 'action' => $this->button('Open the case file', 'complaint_details.html'),
-                'short' => "An academic complaint needs the {$this->appealShort()}'s decision.",
+                'short' => "An academic complaint needs the {$short}'s decision.",
             ],
             default => null,
         };
     }
-
-    // ---------------------------------------------------------------- not taken forward
 
     private function declined(string $to): ?array
     {
@@ -328,7 +298,7 @@ final class NotificationMessages
                 'heading' => $heading,
                 'lead' => $lead,
                 'notice' => $facts !== '' ? ['title' => 'The facts the decision is based on', 'text' => $facts] : null,
-                'details' => $this->studentDetails(),
+                'details' => $this->details('student'),
                 'next' => $this->appealSentence(),
                 'action' => $this->trackButton(),
                 'short' => 'A decision has been made on your complaint.',
@@ -336,17 +306,8 @@ final class NotificationMessages
             return $this->disciplinary ? $this->discreet($msg) : $msg;
         }
 
-        // The teacher hears that the case closed only if it had been sent to them.
         if ($to === 'teacher' && !$this->disciplinary && $this->teacherWasInvolved()) {
-            return [
-                'subject' => "Case closed: {$this->course} ({$this->ref})",
-                'heading' => 'The complaint was not taken forward',
-                'lead' => "{$by} declined the complaint about {$this->course}. The case is closed.",
-                'details' => $this->teacherDetails(),
-                'next' => 'No further action is needed from you.',
-                'action' => $this->button('Open the case', 'complaint_details.html'),
-                'short' => "The complaint about {$this->course} is closed.",
-            ];
+            return $this->teacherCaseClosed("{$by} declined the complaint about {$this->course}. The case is closed.", 'The complaint was not taken forward');
         }
         return null;
     }
@@ -358,29 +319,20 @@ final class NotificationMessages
             return [
                 'subject' => "Decision on your complaint {$this->ref}: false complaint",
                 'heading' => 'Your complaint was found to be false',
-                'lead' => ($this->vpaaHandles ? 'The VPAA' : 'The Head of Department') . ' found, with proof, that this complaint was not true, and has given you a formal warning.',
+                'lead' => $this->handlerTitle() . ' found, with proof, that this complaint was not true, and has given you a formal warning.',
                 'notice' => $facts !== '' ? ['title' => 'The facts the decision is based on', 'text' => $facts, 'tone' => 'warning'] : null,
                 'body' => [
                     'The warning counts only once the appeal time has passed without an appeal, or if your appeal is refused. A confirmed warning stops counting after one academic year. Two warnings that count at the same time are sent to the Disciplinary Committee, which decides a penalty under the university\'s rules.',
                 ],
-                'details' => $this->studentDetails(),
+                'details' => $this->details('student'),
                 'next' => $this->appealSentence(),
                 'action' => $this->trackButton(),
                 'short' => 'A decision has been made on your complaint.',
             ];
         }
-        if ($to === 'teacher' && $this->teacherWasInvolved()) {
-            return [
-                'subject' => "Case closed: {$this->course} ({$this->ref})",
-                'heading' => 'The complaint was found to be false',
-                'lead' => "The complaint about {$this->course} was found to be false. The case is closed.",
-                'details' => $this->teacherDetails(),
-                'next' => 'No further action is needed from you.',
-                'action' => $this->button('Open the case', 'complaint_details.html'),
-                'short' => "The complaint about {$this->course} is closed.",
-            ];
-        }
-        return null;
+        return $to === 'teacher' && $this->teacherWasInvolved()
+            ? $this->teacherCaseClosed("The complaint about {$this->course} was found to be false. The case is closed.", 'The complaint was found to be false')
+            : null;
     }
 
     private function withdrawn(string $to): ?array
@@ -390,7 +342,7 @@ final class NotificationMessages
                 'subject' => "You withdrew your complaint {$this->ref}",
                 'heading' => 'Your complaint has been withdrawn',
                 'lead' => "You withdrew your complaint about {$this->course}. The case is closed.",
-                'details' => $this->studentDetails(),
+                'details' => $this->details('student'),
                 'next' => 'If this was a mistake, you can file the complaint again.',
                 'action' => $this->trackButton(),
                 'short' => 'Your complaint has been withdrawn.',
@@ -399,7 +351,7 @@ final class NotificationMessages
                 'subject' => "Complaint withdrawn: {$this->course} ({$this->ref})",
                 'heading' => 'The student withdrew a complaint',
                 'lead' => "The student withdrew their complaint about {$this->course}. The case is closed.",
-                'details' => $this->staffDetails(),
+                'details' => $this->details('staff'),
                 'next' => 'No further action is needed.',
                 'action' => $this->button('Open the case file', 'complaint_details.html'),
                 'short' => "A complaint about {$this->course} was withdrawn.",
@@ -408,7 +360,7 @@ final class NotificationMessages
                 'subject' => "Complaint withdrawn: {$this->course} ({$this->ref})",
                 'heading' => 'The student withdrew the complaint',
                 'lead' => "The student withdrew the complaint about {$this->course}. The case is closed.",
-                'details' => $this->teacherDetails(),
+                'details' => $this->details('teacher'),
                 'next' => 'No further action is needed from you.',
                 'action' => null,
                 'short' => "The complaint about {$this->course} was withdrawn.",
@@ -417,10 +369,9 @@ final class NotificationMessages
         };
     }
 
-    // ---------------------------------------------------------------- disciplinary
-
     private function referred(string $to): ?array
     {
+        $r = $this->remark('Referred to the Disciplinary Committee:');
         return match ($to) {
             'student' => $this->discreet([
                 'heading' => 'Your complaint has gone to the Disciplinary Committee',
@@ -431,10 +382,10 @@ final class NotificationMessages
             ]),
             'dc' => $this->discreet([
                 'heading' => 'A case has been referred to the Committee',
-                'lead' => 'The Head of Department' . $this->ofDept() . ' referred a case to the Disciplinary Committee.',
-                'notice' => ($r = $this->remark('Referred to the Disciplinary Committee:')) !== '' ? ['title' => 'Why it was referred', 'text' => $r] : null,
-                'details' => $this->staffDetails(withCourse: false),
-                'next' => $this->deadlineSentence('Review it, then set a hearing date, return it to the Head of Department, or decline it with the facts'),
+                'lead' => 'The Head of Department' . $this->deptPhrase('of') . ' referred a case to the Disciplinary Committee.',
+                'notice' => $r !== '' ? ['title' => 'Why it was referred', 'text' => $r] : null,
+                'details' => $this->details('staff', false),
+                'next' => $this->deadline('Review it, then set a hearing date, return it to the Head of Department, or decline it with the facts'),
                 'action' => $this->button('Open the case file', 'committee_complaint_details.html'),
                 'short' => 'A case was referred to the Disciplinary Committee.',
             ]),
@@ -451,7 +402,7 @@ final class NotificationMessages
                 'subject' => "Your complaint {$this->ref} is back with the Head of Department",
                 'heading' => 'Your complaint is back with the Head of Department',
                 'lead' => 'The Disciplinary Committee found that this is an academic matter and returned your complaint to the Head of Department.',
-                'details' => $this->studentDetails(),
+                'details' => $this->details('student'),
                 'next' => 'The Head of Department checks it and sends it to the teacher concerned.',
                 'action' => $this->trackButton(),
                 'short' => 'Your complaint is back with the Head of Department.',
@@ -461,8 +412,8 @@ final class NotificationMessages
                 'heading' => 'The Disciplinary Committee returned a complaint',
                 'lead' => 'The Disciplinary Committee found that this is an academic matter and returned it to you.',
                 'notice' => $reason !== '' ? ['title' => 'The Committee\'s reason', 'text' => $reason] : null,
-                'details' => $this->staffDetails(),
-                'next' => $this->deadlineSentence('Check it and send it to the teacher concerned, or decline it with the facts'),
+                'details' => $this->details('staff'),
+                'next' => $this->deadline('Check it and send it to the teacher concerned, or decline it with the facts'),
                 'action' => $this->button('Check and send on', 'admin_assign.html'),
                 'short' => 'The Disciplinary Committee returned a complaint to you.',
             ],
@@ -475,7 +426,8 @@ final class NotificationMessages
         if ($to !== 'student') {
             return null;
         }
-        $date = self::day((string) ($this->c['hearing_date'] ?? ''));
+        $d = DateTimeImmutable::createFromFormat('!Y-m-d', (string) ($this->c['hearing_date'] ?? ''));
+        $date = $d === false ? '' : $d->format('l j F Y');
         $again = (int) ($this->c['remand_count'] ?? 0) > 0;
         return $this->discreet([
             'heading' => $again ? 'A new hearing date has been set' : 'A hearing date has been set',
@@ -488,25 +440,20 @@ final class NotificationMessages
 
     private function recommended(string $to): ?array
     {
-        return match ($to) {
-            'student' => $this->discreet([
-                'heading' => 'The Committee has finished its hearing',
-                'lead' => 'The Disciplinary Committee has finished its hearing and sent its recommendation to the University Council.',
-                'next' => 'The University Council decides next, then the President issues the final decision. You will be told.',
-                'action' => $this->trackButton(),
-                'short' => 'There is an update on your case.',
-            ]),
-            default => null,
-        };
+        return $to === 'student' ? $this->discreet([
+            'heading' => 'The Committee has finished its hearing',
+            'lead' => 'The Disciplinary Committee has finished its hearing and sent its recommendation to the University Council.',
+            'next' => 'The University Council decides next, then the President issues the final decision. You will be told.',
+            'action' => $this->trackButton(),
+            'short' => 'There is an update on your case.',
+        ]) : null;
     }
 
     private function councilDecided(string $to): ?array
     {
-        $verb = match ((string) ($this->c['council_decision'] ?? '')) {
-            'increased' => 'increased',
-            'decreased' => 'decreased',
-            default => 'kept',
-        };
+        $verb = in_array((string) ($this->c['council_decision'] ?? ''), ['increased', 'decreased'], true)
+            ? (string) $this->c['council_decision']
+            : 'kept';
         return match ($to) {
             'student' => $this->discreet([
                 'heading' => 'The University Council has decided',
@@ -518,7 +465,7 @@ final class NotificationMessages
             'president' => $this->discreet([
                 'heading' => 'The University Council has decided',
                 'lead' => "The Disciplinary Committee recorded the University Council's decision ({$verb} the recommended penalty) and forwarded the case for your final decision.",
-                'details' => $this->staffDetails(withCourse: false) + array_filter([
+                'details' => $this->details('staff', false) + array_filter([
                     'Council resolution' => trim((string) ($this->c['council_resolution_ref'] ?? '')),
                     'Penalty decided' => trim((string) ($this->c['council_final_penalty'] ?? '')),
                 ]),
@@ -545,7 +492,7 @@ final class NotificationMessages
             'dc' => $this->discreet([
                 'heading' => 'The final decision has been issued',
                 'lead' => 'The President has issued the final decision on this case, endorsing the University Council\'s decision. The case is closed.',
-                'details' => $this->staffDetails(withCourse: false) + array_filter(['Final decision' => trim((string) ($this->c['final_penalty'] ?? ''))]),
+                'details' => $this->details('staff', false) + array_filter(['Final decision' => trim((string) ($this->c['final_penalty'] ?? ''))]),
                 'next' => 'No action is needed from the Committee.',
                 'action' => $this->button('Open the case file', 'committee_complaint_details.html'),
                 'authority' => true,
@@ -555,23 +502,18 @@ final class NotificationMessages
         };
     }
 
-    /**
-     * The teacher a disciplinary case names: the decision, how to appeal, and nothing else.
-     * No complainant, course, statement or link: they cannot open the case (decided 5 Dec 2026).
-     */
     private function teacherDecision(): array
     {
-        $penalty = trim((string) ($this->c['final_penalty'] ?? $this->c['council_final_penalty'] ?? ''));
-        $penalty = $penalty === '' ? 'See the formal decree letter' : $penalty;
-        $ref = trim((string) ($this->c['council_resolution_ref'] ?? ''));
+        $penalty = trim((string) ($this->c['final_penalty'] ?? $this->c['council_final_penalty'] ?? '')) ?: 'See the formal decree letter';
+        $today = (new DateTimeImmutable('now', new \DateTimeZone('Africa/Addis_Ababa')))->format('j F Y');
         return [
             'subject' => "Ambo University: final decision on case {$this->ref}",
             'heading' => 'Final decision issued',
-            'lead' => 'On ' . self::today() . ", the President of Ambo University issued the final decision on disciplinary case {$this->ref}, which concerns you.",
+            'lead' => "On {$today}, the President of Ambo University issued the final decision on disciplinary case {$this->ref}, which concerns you.",
             'details' => array_filter([
                 'Case' => $this->ref,
                 'Decision' => $penalty,
-                'University Council resolution' => $ref,
+                'University Council resolution' => trim((string) ($this->c['council_resolution_ref'] ?? '')),
             ]),
             'body' => ['The formal decree has been recorded on your Faculty Dashboard.'],
             'next' => 'If you disagree, you can appeal to the President within 7 days of this notice from your Faculty Dashboard.',
@@ -579,7 +521,6 @@ final class NotificationMessages
             'authority' => true,
             'discreet' => true,
             'no_sign_in' => true,
-            // Lock screens show these, so they name no penalty.
             'short' => 'An official decision concerning you has been issued. Open your Faculty Dashboard or check your email.',
         ];
     }
@@ -595,8 +536,8 @@ final class NotificationMessages
                 'heading' => 'A case has been sent back for a new hearing',
                 'lead' => 'The President sent this case back to the Disciplinary Committee for a new hearing.',
                 'notice' => $reason !== '' ? ['title' => 'The President\'s reason', 'text' => $reason] : null,
-                'details' => $this->staffDetails(withCourse: false),
-                'next' => $this->deadlineSentence('Set the new hearing date'),
+                'details' => $this->details('staff', false),
+                'next' => $this->deadline('Set the new hearing date'),
                 'action' => $this->button('Open the case file', 'committee_complaint_details.html'),
                 'short' => 'A case was sent back for a new hearing.',
             ]),
@@ -611,11 +552,10 @@ final class NotificationMessages
         };
     }
 
-    // ---------------------------------------------------------------- appeals
-
     private function appealed(string $to): ?array
     {
         $byTeacher = (string) ($this->ctx['actor_role'] ?? '') === 'teacher';
+        $g = $this->appealGrounds();
         if ($this->disciplinary) {
             return match ($to) {
                 'teacher' => $byTeacher ? [
@@ -642,8 +582,8 @@ final class NotificationMessages
                     'lead' => $byTeacher
                         ? 'The teacher concerned has appealed the final disciplinary decision to the President.'
                         : 'The decision on a disciplinary case has been appealed to the President.',
-                    'notice' => ($g = $this->appealGrounds()) !== '' ? ['title' => 'Grounds for appeal', 'text' => $g] : null,
-                    'details' => $this->staffDetails(withCourse: false),
+                    'notice' => $g !== '' ? ['title' => 'Grounds for appeal', 'text' => $g] : null,
+                    'details' => $this->details('staff', false),
                     'next' => 'Review the appeal and record your decision.',
                     'action' => $this->button('Open the case file', 'complaint_details.html'),
                     'short' => 'A new appeal needs the President\'s decision.',
@@ -652,25 +592,26 @@ final class NotificationMessages
             };
         }
 
+        $short = $this->appealShort();
         return match ($to) {
             'student' => [
                 'subject' => "We received your appeal ({$this->ref})",
                 'heading' => 'Your appeal has been received',
                 'lead' => "Your appeal has been sent to {$this->appealOffice()}, who will decide it.",
-                'details' => $this->studentDetails(),
-                'next' => "You will be told the {$this->appealShort()}'s decision.",
+                'details' => $this->details('student'),
+                'next' => "You will be told the {$short}'s decision.",
                 'action' => $this->trackButton(),
                 'short' => 'Your appeal has been received.',
             ],
             $this->appealAudience() => [
                 'subject' => "New appeal to decide: {$this->course} ({$this->ref})",
                 'heading' => 'A student has appealed a decision',
-                'lead' => "A student has appealed the decision on their complaint about {$this->course}" . $this->inDept() . '.',
-                'notice' => ($g = $this->appealGrounds()) !== '' ? ['title' => 'Grounds for appeal', 'text' => $g] : null,
-                'details' => $this->staffDetails(),
+                'lead' => "A student has appealed the decision on their complaint about {$this->course}" . $this->deptPhrase('in') . '.',
+                'notice' => $g !== '' ? ['title' => 'Grounds for appeal', 'text' => $g] : null,
+                'details' => $this->details('staff'),
                 'next' => 'Review the appeal and record your decision.',
                 'action' => $this->button('Open the case file', 'complaint_details.html'),
-                'short' => "A new appeal needs the {$this->appealShort()}'s decision.",
+                'short' => "A new appeal needs the {$short}'s decision.",
             ],
             default => null,
         };
@@ -685,13 +626,14 @@ final class NotificationMessages
             default => '',
         };
         $by = $this->vpaaHandles ? 'the President' : 'the VPAA';
+        $notice = $decision !== '' ? ['title' => 'The ' . $this->appealShort() . '\'s decision', 'text' => $decision] : null;
         return match ($to) {
             'student' => [
                 'subject' => "Decision on your appeal {$this->ref}",
                 'heading' => 'Your appeal has been decided',
                 'lead' => ucfirst($this->appealOffice()) . ' has decided your appeal. This decision is final.' . ($warning !== '' ? " {$warning}" : ''),
-                'notice' => $decision !== '' ? ['title' => 'The ' . $this->appealShort() . '\'s decision', 'text' => $decision] : null,
-                'details' => $this->studentDetails(),
+                'notice' => $notice,
+                'details' => $this->details('student'),
                 'action' => $this->trackButton(),
                 'authority' => true,
                 'short' => 'Your appeal has been decided.',
@@ -701,7 +643,7 @@ final class NotificationMessages
                 'heading' => 'An appeal has been decided',
                 'lead' => ucfirst($by) . " has decided the appeal on the complaint about {$this->course}. The case is closed." . ($warning !== '' ? " {$warning}" : ''),
                 'notice' => $decision !== '' ? ['title' => 'The decision', 'text' => $decision] : null,
-                'details' => $this->staffDetails(),
+                'details' => $this->details('staff'),
                 'next' => 'If the decision changes a grade, it has gone to the Registrar.',
                 'action' => $this->button('Open the case file', 'complaint_details.html'),
                 'authority' => true,
@@ -712,7 +654,7 @@ final class NotificationMessages
                 'heading' => 'An appeal has been decided',
                 'lead' => ucfirst($by) . " has decided the appeal on the complaint about {$this->course}. The case is closed.",
                 'notice' => $decision !== '' ? ['title' => 'The decision', 'text' => $decision] : null,
-                'details' => $this->teacherDetails(),
+                'details' => $this->details('teacher'),
                 'action' => $this->button('Open the case', 'complaint_details.html'),
                 'authority' => true,
                 'short' => "The appeal on {$this->course} has been decided.",
@@ -721,23 +663,21 @@ final class NotificationMessages
         };
     }
 
-    // ---------------------------------------------------------------- reminders
-
     private function overdue(string $to): ?array
     {
-        $due = StatusText::deadline((string) ($this->c['sla_due_at'] ?? ''));
-        $when = $due !== null ? " It was due on {$due}." : '';
-        $status = (string) ($this->c['status'] ?? '');
-        $teacherStage = in_array($status, ['assigned', 'in_progress'], true);
         if ($this->disciplinary && in_array($to, ['teacher', 'handler'], true)) {
             return null;
         }
-        $msg = match ($to) {
+        $due = StatusText::deadline((string) ($this->c['sla_due_at'] ?? ''));
+        $when = $due !== null ? " It was due on {$due}." : '';
+        $teacherStage = in_array((string) ($this->c['status'] ?? ''), ['assigned', 'in_progress'], true);
+
+        return match ($to) {
             'teacher' => $teacherStage ? [
                 'subject' => "Overdue: your response on {$this->course} ({$this->ref})",
                 'heading' => 'Your response is overdue',
                 'lead' => "The complaint about {$this->course} is still waiting for your response.{$when}",
-                'details' => $this->teacherDetails(),
+                'details' => $this->details('teacher'),
                 'next' => 'Please respond as soon as possible. The Head of Department has also been told.',
                 'action' => $this->button('Respond to the complaint', 'teacher_respond.html'),
                 'short' => "Your response on {$this->course} is overdue.",
@@ -748,7 +688,7 @@ final class NotificationMessages
                 'lead' => ($teacherStage
                     ? "The teacher has not yet responded to the complaint about {$this->course}."
                     : "The complaint about {$this->course} is waiting for your action.") . $when,
-                'details' => $this->staffDetails(),
+                'details' => $this->details('staff'),
                 'next' => $teacherStage ? 'Follow up with the teacher concerned.' : 'Please act on it as soon as possible.',
                 'action' => $this->button('Open the case file', 'complaint_details.html'),
                 'short' => "A case is overdue: {$this->course}.",
@@ -756,7 +696,7 @@ final class NotificationMessages
             'dc' => $this->discreet([
                 'heading' => 'A case is overdue',
                 'lead' => 'A case with the Disciplinary Committee is waiting for its next step.' . $when,
-                'details' => $this->staffDetails(withCourse: false),
+                'details' => $this->details('staff', false),
                 'next' => 'Please act on it as soon as possible.',
                 'action' => $this->button('Open the case file', 'committee_complaint_details.html'),
                 'short' => 'A Disciplinary Committee case is overdue.',
@@ -764,29 +704,35 @@ final class NotificationMessages
             'vpaa', 'president' => $this->discreet([
                 'heading' => 'A case is overdue',
                 'lead' => 'A case is waiting for action by the ' . ($to === 'vpaa' ? 'Office of the VPAA' : 'Office of the President') . '.' . $when,
-                'details' => $this->staffDetails(withCourse: !$this->disciplinary),
+                'details' => $this->details('staff', !$this->disciplinary),
                 'next' => 'Please act on it as soon as possible.',
                 'action' => $this->button('Open the case file', 'complaint_details.html'),
                 'short' => 'A case with your office is overdue.',
             ]),
             default => null,
         };
-        return $msg;
     }
 
-    // ---------------------------------------------------------------- helpers
-
-    /**
-     * Mark a message as discreet: a subject that says only "update on case …".
-     *
-     * @param array<string, mixed> $msg
-     * @return array<string, mixed>
-     */
+    /** @param array<string, mixed> $msg @return array<string, mixed> */
     private function discreet(array $msg): array
     {
         $msg['subject'] = "Ambo University: update on case {$this->ref}";
         $msg['discreet'] = true;
         return $msg;
+    }
+
+    /** @return array<string, mixed> */
+    private function teacherCaseClosed(string $lead, string $heading): array
+    {
+        return [
+            'subject' => "Case closed: {$this->course} ({$this->ref})",
+            'heading' => $heading,
+            'lead' => $lead,
+            'details' => $this->details('teacher'),
+            'next' => 'No further action is needed from you.',
+            'action' => $this->button('Open the case', 'complaint_details.html'),
+            'short' => "The complaint about {$this->course} is closed.",
+        ];
     }
 
     private function genderNotice(string $lead): ?array
@@ -797,7 +743,7 @@ final class NotificationMessages
         return $this->discreet([
             'heading' => 'A gender-related case is open to you',
             'lead' => $lead,
-            'details' => $this->staffDetails(withCourse: false),
+            'details' => $this->details('staff', false),
             'next' => 'You can read the case file. The Disciplinary Committee decides the case.',
             'action' => $this->button('Read the case file', 'complaint_details.html'),
             'short' => 'A gender-related case is open to the Gender Directorate.',
@@ -805,40 +751,37 @@ final class NotificationMessages
     }
 
     /** @return array<string, string> */
-    private function studentDetails(): array
+    private function details(string $who, bool $withCourse = true): array
     {
-        return array_filter([
-            'Case reference' => $this->ref,
-            'Course' => $this->course === 'your course' ? '' : $this->course,
-            'Status' => StatusText::status((string) ($this->c['status'] ?? 'pending'), 'student'),
-        ]);
+        $status = (string) ($this->c['status'] ?? 'pending');
+        $due = (string) StatusText::deadline((string) ($this->c['sla_due_at'] ?? ''));
+        $sealed = ($this->c['is_identity_sealed'] ?? false) !== false
+            && !in_array($this->c['is_identity_sealed'] ?? false, ['false', 'f', '0', 0, null, ''], true)
+            || ($this->c['severity'] ?? '') === 'serious';
+
+        return match ($who) {
+            'student' => array_filter([
+                'Case reference' => $this->ref,
+                'Course' => $this->course === 'your course' ? '' : $this->course,
+                'Status' => StatusText::status($status, 'student'),
+            ]),
+            'teacher' => array_filter([
+                'Case reference' => $this->ref,
+                'Course' => $this->course === 'your course' ? '' : $this->course,
+                'Student' => $sealed ? '🔒 Sealed identity (verified enrolled student)' : '',
+                'Respond by' => in_array($status, ['assigned', 'in_progress'], true) ? $due : '',
+            ]),
+            default => array_filter([
+                'Case reference' => $this->ref,
+                'Department' => $this->dept,
+                'Course' => $withCourse && $this->course !== 'your course' ? $this->course : '',
+                'Status' => StatusText::status($status, 'staff'),
+                'Due' => $due,
+            ]),
+        };
     }
 
-    /** @return array<string, string> */
-    private function teacherDetails(): array
-    {
-        return array_filter([
-            'Case reference' => $this->ref,
-            'Course' => $this->course === 'your course' ? '' : $this->course,
-            'Student' => $this->isSealed() ? '🔒 Sealed identity (verified enrolled student)' : '',
-            'Respond by' => in_array((string) ($this->c['status'] ?? ''), ['assigned', 'in_progress'], true)
-                ? (string) StatusText::deadline((string) ($this->c['sla_due_at'] ?? '')) : '',
-        ]);
-    }
-
-    /** @return array<string, string> */
-    private function staffDetails(bool $withCourse = true): array
-    {
-        return array_filter([
-            'Case reference' => $this->ref,
-            'Department' => $this->dept,
-            'Course' => $withCourse && $this->course !== 'your course' ? $this->course : '',
-            'Status' => StatusText::status((string) ($this->c['status'] ?? 'pending'), 'staff'),
-            'Due' => (string) StatusText::deadline((string) ($this->c['sla_due_at'] ?? '')),
-        ]);
-    }
-
-    private function deadlineSentence(string $what, string $after = ''): string
+    private function deadline(string $what, string $after = ''): string
     {
         $due = StatusText::deadline((string) ($this->c['sla_due_at'] ?? ''));
         return $what . ($due !== null ? " by {$due}" : '') . $after . '.';
@@ -848,9 +791,9 @@ final class NotificationMessages
     {
         $to = $this->disciplinary ? 'the President' : $this->appealOffice();
         $by = StatusText::deadline((string) ($this->c['appeal_deadline_at'] ?? ''));
-        return $by !== null
-            ? "If you disagree, you can appeal to {$to} until {$by}. Open your case and choose Appeal."
-            : "If you disagree, you can appeal to {$to} within 7 days. Open your case and choose Appeal.";
+        return 'If you disagree, you can appeal to ' . $to
+            . ($by !== null ? " until {$by}" : ' within 7 days')
+            . '. Open your case and choose Appeal.';
     }
 
     /** @return array{label: string, url: string} */
@@ -862,11 +805,14 @@ final class NotificationMessages
     /** @return array{label: string, url: string} */
     private function button(string $label, string $page): array
     {
-        $url = "{$this->appUrl}/{$page}" . (str_contains($page, '?') ? '' : '?id=' . rawurlencode($this->ref));
-        return ['label' => $label, 'url' => $url];
+        return ['label' => $label, 'url' => "{$this->appUrl}/{$page}" . (str_contains($page, '?') ? '' : '?id=' . rawurlencode($this->ref))];
     }
 
-    /** Who decides an academic appeal on this complaint (see the class comment). */
+    private function handlerTitle(): string
+    {
+        return $this->vpaaHandles ? 'The VPAA' : 'The Head of Department';
+    }
+
     private function appealAudience(): string
     {
         return $this->vpaaHandles ? 'president' : 'vpaa';
@@ -889,57 +835,19 @@ final class NotificationMessages
         return str_starts_with($r, '7-Day Appeal Filed') && $at !== false ? trim(trim(substr($r, $at + 8)), '"') : '';
     }
 
-    private function inDept(): string
+    private function deptPhrase(string $prep): string
     {
-        return $this->dept !== '' ? " in {$this->dept}" : '';
+        return $this->dept !== '' ? " {$prep} {$this->dept}" : '';
     }
 
-    private function ofDept(): string
-    {
-        return $this->dept !== '' ? " of {$this->dept}" : '';
-    }
-
-    /** The note a person wrote, without the prefix the workflow adds to admin_remark. */
     private function remark(string $prefix): string
     {
         $r = trim((string) ($this->c['admin_remark'] ?? ''));
-        if ($r === '' || !str_starts_with($r, $prefix)) {
-            return '';
-        }
-        return trim(trim(substr($r, strlen($prefix))), '"');
-    }
-
-    private function blindReview(): bool
-    {
-        return str_contains((string) ($this->c['admin_remark'] ?? ''), 'Blind Review');
-    }
-
-    private function isSealed(): bool
-    {
-        $sealed = $this->c['is_identity_sealed'] ?? false;
-        return ($sealed !== false && !in_array($sealed, ['false', 'f', '0', 0, null, ''], true))
-            || ($this->c['severity'] ?? '') === 'serious';
-    }
-
-    private function teacherAnswered(): bool
-    {
-        return trim((string) ($this->c['teacher_reply'] ?? '')) !== '';
+        return ($r !== '' && str_starts_with($r, $prefix)) ? trim(trim(substr($r, strlen($prefix))), '"') : '';
     }
 
     private function teacherWasInvolved(): bool
     {
-        // teacher_was_sent: the case history shows it was sent to them (the dispatcher checks).
-        return $this->teacherAnswered() || !empty($this->ctx['teacher_was_sent']);
-    }
-
-    private static function day(string $ymd): string
-    {
-        $d = DateTimeImmutable::createFromFormat('!Y-m-d', $ymd);
-        return $d === false ? '' : $d->format('l j F Y');
-    }
-
-    private static function today(): string
-    {
-        return (new DateTimeImmutable('now', new \DateTimeZone('Africa/Addis_Ababa')))->format('j F Y');
+        return trim((string) ($this->c['teacher_reply'] ?? '')) !== '' || !empty($this->ctx['teacher_was_sent']);
     }
 }

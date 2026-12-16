@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmboCMS\Admin;
 
+use AmboCMS\Database\SupabaseDb;
 use DomainException;
 use PDO;
 
@@ -17,10 +18,8 @@ final class Settings
 
     public static function currentSemester(PDO $pdo): string
     {
-        $stmt = $pdo->prepare("SELECT value FROM app_settings WHERE key = 'current_semester' LIMIT 1");
-        $stmt->execute();
-        $row = $stmt->fetch();
-        return is_array($row) ? (string) $row['value'] : '';
+        $row = SupabaseDb::findOne($pdo, "SELECT value FROM app_settings WHERE key = 'current_semester' LIMIT 1");
+        return $row !== null ? (string) $row['value'] : '';
     }
 
     public static function assertSemester(string $semester): void
@@ -44,17 +43,15 @@ final class Settings
         $semester = trim($semester);
         self::assertSemester($semester);
         $old = self::currentSemester($pdo);
-        $pdo->beginTransaction();
-        try {
-            $del = $pdo->prepare("DELETE FROM app_settings WHERE key = 'current_semester'");
-            $del->execute();
-            $ins = $pdo->prepare("INSERT INTO app_settings (key, value, updated_by, updated_at) VALUES ('current_semester', :v, :by, :at)");
-            $ins->execute(['v' => $semester, 'by' => $actor['id'], 'at' => gmdate('Y-m-d\TH:i:s\Z')]);
+        SupabaseDb::transaction($pdo, static function () use ($pdo, $actor, $semester, $old): void {
+            SupabaseDb::deleteWhere($pdo, 'app_settings', ['key' => 'current_semester']);
+            SupabaseDb::insert($pdo, 'app_settings', [
+                'key' => 'current_semester',
+                'value' => $semester,
+                'updated_by' => $actor['id'],
+                'updated_at' => gmdate('Y-m-d\TH:i:s\Z'),
+            ]);
             AdminLog::append($pdo, $actor, 'setting_changed', 'setting', 'current_semester', ['from' => $old, 'to' => $semester]);
-            $pdo->commit();
-        } catch (\Throwable $e) {
-            $pdo->rollBack();
-            throw $e;
-        }
+        });
     }
 }

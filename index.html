@@ -17,17 +17,7 @@
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="stylesheet" href="assets/css/nav.css">
   <style>
-    /* ==========================================================================
-       Official Ambo University Branding Palette & Motion Tokens
-       ========================================================================== */
     :root {
-      --ambo-brand-navy: #1e3a8a;
-      --ambo-brand-blue: #2563eb;
-      --ambo-brand-cobalt: #1e40af;
-      --ambo-brand-amber: #f59e0b;
-      --ambo-brand-amber-hover: #d97706;
-      --ambo-brand-amber-subtle: rgba(245, 158, 11, 0.15);
-      --ambo-brand-subtle: #eff6ff;
       --ease-cinematic: cubic-bezier(0.16, 1, 0.3, 1);
       --ease-fluid: cubic-bezier(0.25, 1, 0.5, 1);
     }
@@ -186,14 +176,6 @@
       text-transform: uppercase;
       margin-bottom: 14px;
       color: var(--ambo-brand-amber);
-    }
-    .kicker-dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--ambo-brand-amber);
-      box-shadow: 0 0 10px rgba(245, 158, 11, 0.9);
-      flex-shrink: 0;
     }
 
     /* Staggered Content Reveals on Active Slide */
@@ -666,8 +648,6 @@
       gap: 6px;
       transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
-    .btn-portal-entry:hover {
-    }
 
     /* ==========================================================================
        SECTION 3: 4 Trust Highlights (Bespoke SVG Vector Icons)
@@ -1135,37 +1115,11 @@
       border-top: 1px solid var(--border-color);
       display: block;
     }
-
-    /* ==========================================================================
-       Submission Guide & Admissibility Criteria Matrix
-       ========================================================================== */
     </style>
 </head>
 <body>
   
-  <nav class="main-nav">
-    <div class="nav-container">
-      <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
-        <div class="brand-info">
-          <span class="brand-title">Ambo University</span>
-          <span class="brand-subtitle">Complaint Management System</span>
-        </div>
-      </a>
-      <ul class="nav-menu" id="navLinks"></ul>
-      <div class="nav-actions">
-        <button class="theme-toggle-btn" aria-label="Toggle theme"><svg class="theme-switch-svg light" width="46" height="24" viewBox="0 0 46 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="0.5" y="0.5" width="45" height="23" rx="11.5" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="1"/><path d="M34.5 7.5a4.5 4.5 0 0 0 4.2 4.2 5 5 0 1 1-4.2-4.2z" fill="#94a3b8" opacity="0.45"/><circle cx="38" cy="8.5" r="0.8" fill="#94a3b8" opacity="0.45"/><g filter="drop-shadow(0 2px 4px rgba(0,0,0,0.18))"><circle cx="12" cy="12" r="9.5" fill="#ffffff" /><circle cx="12" cy="12" r="4.2" fill="#f59e0b" /><path d="M12 4.8v1.4M12 17.8v1.4M4.8 12h1.4M17.8 12h1.4M6.9 6.9l1 1M16.1 16.1l1 1M6.9 17.1l1-1M16.1 7.9l1-1" stroke="#f59e0b" stroke-width="1.3" stroke-linecap="round"/></g></svg></button>
-        <div id="navUserBadge"></div>
-        <button class="mobile-nav-toggle" id="mobileNavToggle" aria-label="Open menu">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-    </div>
-  </nav>
+  <nav class="main-nav"></nav>
 
   <main class="main-content">
     <div class="container">
@@ -1682,14 +1636,7 @@
       </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <p><strong>Ambo University Complaint Management System</strong></p>
-      <p>Better future through Knowledge and Wisdom!</p>
-      <p class="footer-contact">P.O. Box 19, Ambo, Oromia, Ethiopia &bull; Phone: +251 11 236 2017 &bull; info@ambou.edu.et</p>
-      <p style="margin-top: 10px; font-size: 0.78rem;">&copy; 2026 Ambo University. All rights reserved.</p>
-    </div>
-  </footer>
+  <footer class="site-footer" data-footer="full"></footer>
 
   <script src="assets/js/app.js"></script>
   <script>    document.addEventListener('DOMContentLoaded', async () => {
@@ -1811,412 +1758,203 @@
 
       function renderAuthenticatedHome(currentUser, complaints) {
         const avatarEl = document.getElementById('authAvatar');
-        const greetingEl = document.getElementById('authGreeting');
-        const idLineEl = document.getElementById('authIdLine');
-        const deptLineEl = document.getElementById('authDeptLine');
-        const roleTagEl = document.getElementById('authRoleTag');
+        if (avatarEl) avatarEl.textContent = (currentUser.name || 'U').charAt(0).toUpperCase();
+
+        const roles = {
+          student: () => {
+            const mine = complaints.filter(c =>
+              c.studentName === currentUser.name ||
+              (currentUser.studentId && c.studentId === currentUser.studentId) ||
+              (currentUser.name === 'Abebe Kebede' && (c.studentName || '').includes('Abebe'))
+            );
+            const active = mine.filter(c => ['pending', 'in_progress', 'escalated'].includes(cms.getDisplayStatus(c.status, 'student'))).length;
+            return {
+              greeting: `Welcome back, ${currentUser.name}`,
+              idLine: currentUser.studentId ? `Student ID: ${currentUser.studentId}` : '',
+              deptLine: currentUser.department ? `Department: ${currentUser.department}` : '',
+              roleTag: 'Student Portal',
+              metrics: [[mine.length, 'Total Complaints Submitted'], [active, 'Under Active Review', 'var(--warning)'], [mine.filter(c => c.status === 'resolved').length, 'Resolved Complaints', 'var(--success)']],
+              actionCard: ['submit_complaint.html', '+', 'File New Complaint', 'var(--primary)'],
+              recentTitle: 'Your Active Complaints',
+              viewAll: ['my_complaints.html', 'View All on Dashboard →'],
+              items: mine,
+              empty: 'You currently have no registered complaints. Use the button above to submit a new complaint if needed.',
+              meta: c => `${c.department} &bull; Course: <strong>${c.course}</strong> &bull; Filed: ${c.submittedDate || c.date || '-'}`,
+              badge: c => cms.statusBadge(c.status, 'student', true),
+              action: c => [`complaint_details.html?id=${c.id}`, 'Details &rarr;', 'btn-secondary'],
+              shortcutsLabel: 'Academic Shortcuts:',
+              shortcuts: [['submit_complaint.html', '+ File Academic Complaint', 'primary'], ['my_complaints.html', 'My Complaints Timeline'], ['student_dashboard.html', 'Student Dashboard'], ['submission_guide.html', 'Review Complaint SLAs &amp; Guide']],
+            };
+          },
+          teacher: () => {
+            const awaiting = complaints.filter(c => c.status === 'assigned' || c.status === 'in_progress').length;
+            return {
+              idLine: currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '',
+              deptLine: currentUser.department ? `Teacher • ${currentUser.department}` : 'Teacher',
+              roleTag: 'Faculty Portal',
+              metrics: [[complaints.length, 'Assigned In Queue'], [awaiting, 'Awaiting Your Reply', 'var(--warning)'], [complaints.filter(c => c.status === 'resolved').length, 'Resolved / Closed', 'var(--success)']],
+              actionCard: ['teacher_dashboard.html#assignedTable', '&rarr;', 'Open Assigned Queue', 'var(--primary)'],
+              recentTitle: 'Cases Requiring Your Faculty Clarification',
+              viewAll: ['teacher_dashboard.html', 'Go to Teacher Dashboard →'],
+              items: complaints,
+              empty: 'No complaints currently assigned to you.',
+              meta: c => `Student: ${(c.isIdentitySealed || c.isAnonymous || c.severity === 'serious') ? '<span class="badge-sealed">Sealed Identity</span>' : `<strong>${c.studentName}</strong>`} &bull; Course: ${c.course} &bull; Urgency: ${c.urgency}`,
+              badge: c => cms.statusBadge(c.status, 'teacher'),
+              action: c => [`teacher_respond.html?id=${c.id}`, 'Respond &rarr;', 'btn-primary'],
+              shortcutsLabel: 'Faculty Shortcuts:',
+              shortcuts: [['teacher_dashboard.html#assignedTable', `Assigned Queue (${complaints.length})`, 'primary'], ['teacher_dashboard.html', 'Faculty Dashboard'], ['submission_guide.html', 'How cases move']],
+            };
+          },
+          hod: () => {
+            const acad = complaints.filter(c => c.track !== 'disciplinary');
+            return {
+              idLine: currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '',
+              deptLine: `Head of Department${currentUser.department ? ' • ' + currentUser.department : ''}`,
+              roleTag: 'Department Head',
+              metrics: [
+                [acad.filter(c => c.status === 'pending').length, 'Pending Triage', 'var(--danger)'],
+                [acad.filter(c => c.status === 'needs_confirmation').length, 'Endorsements Waiting', 'var(--warning)'],
+                [acad.filter(c => c.status === 'withdrawn').length, 'Withdrawn by Student', 'var(--danger)'],
+              ],
+              actionCard: ['admin_all_complaints.html', '&rarr;', 'All Complaints Log', 'var(--primary)'],
+              recentTitle: 'Waiting for you',
+              viewAll: ['admin_dashboard.html', 'HoD Dashboard →'],
+              items: acad.filter(c => c.status === 'pending' || c.status === 'needs_confirmation'),
+              empty: 'No pending triage or confirmation tasks at this time.',
+              meta: c => `Student: ${c.studentName} &bull; Dept: ${c.department} &bull; Course: ${c.course}`,
+              badge: c => cms.statusBadge(c.status, 'hod'),
+              action: c => c.status === 'pending' ? [`admin_assign.html?id=${c.id}`, 'Assign &rarr;', 'btn-primary'] : [`admin_confirm.html?id=${c.id}`, 'Review &rarr;', 'btn-secondary'],
+              shortcutsLabel: 'Admin Shortcuts:',
+              shortcuts: [['admin_dashboard.html', 'My Dashboard', 'primary'], ['admin_all_complaints.html', 'All Complaints'], ['submission_guide.html', 'How cases move']],
+            };
+          },
+          gender: () => ({
+            idLine: currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '',
+            deptLine: 'Gender Directorate (read-only on gender-related cases)',
+            roleTag: 'Gender Directorate',
+            bannerClass: 'auth-welcome-banner committee-banner',
+            metrics: [
+              [complaints.filter(c => c.status === 'dc_intake').length, 'New at Disciplinary Committee', 'var(--danger)'],
+              [complaints.filter(c => c.status === 'dc_hearing').length, 'In Hearing', 'var(--link)'],
+              [complaints.filter(c => ['sanction_recommended', 'council_decided', 'president_review'].includes(c.status)).length, 'With the President', 'var(--danger)'],
+            ],
+            actionCard: ['admin_dashboard.html', '&rarr;', 'Open Case List', 'var(--primary)'],
+            recentTitle: 'Open Gender-Related Cases (read-only)',
+            viewAll: ['admin_dashboard.html', 'All Gender-Related Cases →'],
+            items: complaints.filter(c => !['resolved', 'declined'].includes(c.status)),
+            empty: 'No open gender-related cases.',
+            meta: c => `Complainant: ${c.studentName} &bull; Dept: ${c.department}`,
+            badge: c => cms.statusBadge(c.status, 'gender'),
+            action: c => [`complaint_details.html?id=${c.id}`, 'Read &rarr;', 'btn-primary'],
+            shortcutsLabel: 'Gender Office Shortcuts:',
+            shortcuts: [['admin_dashboard.html', 'Gender-Related Cases', 'primary']],
+          }),
+          dc: () => {
+            const activeDocket = complaints.filter(c => ['dc_intake', 'flagged_investigation', 'joint_docket', 'dc_hearing', 'escalated', 'committee_review'].includes(c.status));
+            return {
+              idLine: currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '',
+              deptLine: 'Disciplinary Committee',
+              roleTag: 'Disciplinary Committee',
+              bannerClass: 'auth-welcome-banner committee-banner',
+              metrics: [
+                [activeDocket.length, 'Waiting for a hearing', 'var(--danger)'],
+                [complaints.filter(c => c.status === 'sanction_recommended' || c.status === 'council_decided').length, 'With the Council or President', 'var(--warning)'],
+                [complaints.filter(c => c.status === 'resolved').length, 'Closed', 'var(--success)'],
+              ],
+              actionCard: ['committee_dashboard.html', '&rarr;', 'Open Conduct Cases', 'var(--danger)'],
+              recentTitle: 'Conduct cases waiting for a hearing',
+              viewAll: ['committee_dashboard.html', 'All conduct cases →'],
+              items: activeDocket,
+              empty: 'No cases currently pending a Disciplinary Committee hearing.',
+              meta: c => `Complainant: ${c.studentName} &bull; Dept: ${c.department} &bull; Severity: <strong>${(c.severity || 'serious').toUpperCase()}</strong>`,
+              badge: c => cms.statusBadge(c.status, 'dc'),
+              action: c => [`complaint_details.html?id=${c.id}`, 'Open Case &rarr;', 'btn-secondary'],
+              shortcutsLabel: 'Disciplinary Committee Shortcuts:',
+              shortcuts: [['committee_dashboard.html', 'Conduct Cases', 'primary', 'background:var(--danger-fill); border-color:var(--danger);'], ['submission_guide.html', 'How cases move']],
+            };
+          },
+          president: () => {
+            const pendingDecree = complaints.filter(c => c.status === 'sanction_recommended' || c.status === 'council_decided');
+            const pendingAppeals = complaints.filter(c => c.status === 'academic_appeal' || c.status === 'president_review');
+            return {
+              idLine: currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '',
+              deptLine: 'Office of the President (also acts as VPAA in this system)',
+              roleTag: 'Office of the President',
+              bannerClass: 'auth-welcome-banner committee-banner',
+              metrics: [
+                [pendingDecree.length, 'Council decision to record or endorse', 'var(--link)'],
+                [pendingAppeals.length, 'Appeals to decide', 'var(--link)'],
+                [complaints.filter(c => c.status === 'resolved').length, 'Closed', 'var(--success)'],
+              ],
+              actionCard: ['committee_dashboard.html?view=executive', '&rarr;', 'Open My Cases', 'var(--danger)'],
+              recentTitle: "Cases waiting for the President's office",
+              viewAll: ['committee_dashboard.html?view=executive', 'All my cases →'],
+              items: [...pendingDecree, ...pendingAppeals],
+              empty: 'Nothing waiting for you right now.',
+              meta: c => `Dept: ${c.department} &bull; Track: <strong>${(c.track || 'academic').toUpperCase()}</strong>`,
+              badge: c => cms.statusBadge(c.status, 'president'),
+              action: c => [`complaint_details.html?id=${c.id}`, 'Open Case &rarr;', 'btn-primary'],
+              shortcutsLabel: 'Shortcuts:',
+              shortcuts: [['committee_dashboard.html?view=executive', 'My Cases', 'primary'], ['admin_all_complaints.html', 'All Complaints']],
+            };
+          },
+        };
+
+        const build = roles[currentUser.role];
+        if (!build) return;
+        const cfg = build();
+
+        document.getElementById('authGreeting').textContent = cfg.greeting || `Welcome, ${currentUser.name}`;
+        document.getElementById('authIdLine').textContent = cfg.idLine;
+        document.getElementById('authDeptLine').textContent = cfg.deptLine;
+        document.getElementById('authRoleTag').textContent = cfg.roleTag;
         const bannerEl = document.getElementById('authWelcomeBanner');
-        const metricsGrid = document.getElementById('authMetricsGrid');
-        const recentTitle = document.getElementById('authRecentTitle');
+        if (bannerEl) bannerEl.className = cfg.bannerClass || 'auth-welcome-banner';
+
+        const [actHref, actIcon, actLabel, actColor] = cfg.actionCard;
+        document.getElementById('authMetricsGrid').innerHTML = cfg.metrics.map(([val, label, color]) => `
+          <div class="auth-metric-card">
+            <span class="auth-metric-val"${color ? ` style="color: ${color};"` : ''}>${val}</span>
+            <span class="auth-metric-label">${label}</span>
+          </div>
+        `).join('') + `
+          <a href="${actHref}" class="auth-metric-card action-card">
+            <span style="font-size: 1.5rem; color: ${actColor}; margin-bottom: 4px;">${actIcon}</span>
+            <span class="auth-metric-label" style="color: ${actColor};">${actLabel}</span>
+          </a>
+        `;
+
+        document.getElementById('authRecentTitle').textContent = cfg.recentTitle;
         const recentViewAllBtn = document.getElementById('authRecentViewAllBtn');
+        recentViewAllBtn.href = cfg.viewAll[0];
+        recentViewAllBtn.textContent = cfg.viewAll[1];
+
         const recentList = document.getElementById('authRecentList');
-        const shortcutsBar = document.getElementById('authShortcutsBar');
-
-        const initial = (currentUser.name || 'U').charAt(0).toUpperCase();
-        if (avatarEl) avatarEl.textContent = initial;
-
-        if (currentUser.role === 'student') {
-          greetingEl.textContent = `Welcome back, ${currentUser.name}`;
-          idLineEl.textContent = currentUser.studentId ? `Student ID: ${currentUser.studentId}` : '';
-          deptLineEl.textContent = currentUser.department ? `Department: ${currentUser.department}` : '';
-          roleTagEl.textContent = 'Student Portal';
-          if (bannerEl) bannerEl.className = 'auth-welcome-banner';
-
-          const myComplaints = complaints.filter(c => 
-            c.studentName === currentUser.name || 
-            (c.studentId && c.studentId === currentUser.studentId) ||
-            (currentUser.name === 'Abebe Kebede' && (c.studentName || '').includes('Abebe'))
-          );
-
-          const totalCount = myComplaints.length;
-          const activeCount = myComplaints.filter(c => {
-            const st = cms.getDisplayStatus(c.status, 'student');
-            return st === 'pending' || st === 'in_progress' || st === 'escalated';
-          }).length;
-          const resolvedCount = myComplaints.filter(c => c.status === 'resolved').length;
-
-          metricsGrid.innerHTML = `
-            <div class="auth-metric-card">
-              <span class="auth-metric-val">${totalCount}</span>
-              <span class="auth-metric-label">Total Complaints Submitted</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--warning);">${activeCount}</span>
-              <span class="auth-metric-label">Under Active Review</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--success);">${resolvedCount}</span>
-              <span class="auth-metric-label">Resolved Complaints</span>
-            </div>
-            <a href="submit_complaint.html" class="auth-metric-card action-card">
-              <span style="font-size: 1.5rem; color: var(--primary); margin-bottom: 4px;">+</span>
-              <span class="auth-metric-label" style="color: var(--primary);">File New Complaint</span>
-            </a>
-          `;
-
-          recentTitle.textContent = 'Your Active Complaints';
-          recentViewAllBtn.href = 'my_complaints.html';
-          recentViewAllBtn.textContent = 'View All on Dashboard →';
-
-          if (myComplaints.length === 0) {
-            recentList.innerHTML = `
-              <div style="text-align: center; padding: 24px; color: var(--text-muted); font-size: 0.92rem;">
-                You currently have no registered complaints. Use the button above to submit a new complaint if needed.
-              </div>
-            `;
-          } else {
-            recentList.innerHTML = myComplaints.slice(0, 4).map(c => {
-              const displayStatus = cms.getDisplayStatus(c.status, 'student');
-              const statusLabel = cms.getStatusLabel(c.status, 'student');
+        recentList.innerHTML = cfg.items.length === 0
+          ? `<div style="text-align:center; padding: 24px; color: var(--text-muted);${currentUser.role === 'student' ? ' font-size: 0.92rem;' : ''}">${cfg.empty}</div>`
+          : cfg.items.slice(0, 4).map(c => {
+              const [btnHref, btnLabel, btnCls] = cfg.action(c);
               return `
                 <div class="auth-complaint-item">
                   <div class="auth-complaint-info">
                     <span class="auth-complaint-id">${c.id}</span>
                     <div>
                       <h4 class="auth-complaint-title">${c.title}</h4>
-                      <p class="auth-complaint-meta">${c.department} &bull; Course: <strong>${c.course}</strong> &bull; Filed: ${c.submittedDate || c.date || '-'}</p>
+                      <p class="auth-complaint-meta">${cfg.meta(c)}</p>
                     </div>
                   </div>
                   <div class="auth-complaint-actions">
-                    <span class="status-badge status-${displayStatus}">${statusLabel}</span>
-                    <a href="complaint_details.html?id=${c.id}" class="btn btn-secondary btn-sm" style="font-size: 0.8rem; padding: 4px 10px;">Details &rarr;</a>
+                    ${cfg.badge(c)}
+                    <a href="${btnHref}" class="btn btn-sm ${btnCls}" style="font-size: 0.8rem; padding: 4px 10px;">${btnLabel}</a>
                   </div>
                 </div>
               `;
             }).join('');
-          }
 
-          shortcutsBar.innerHTML = `
-            <span class="auth-shortcuts-label">Academic Shortcuts:</span>
-            <a href="submit_complaint.html" class="auth-shortcut-pill primary">+ File Academic Complaint</a>
-            <a href="my_complaints.html" class="auth-shortcut-pill">My Complaints Timeline</a>
-            <a href="student_dashboard.html" class="auth-shortcut-pill">Student Dashboard</a>
-            <a href="submission_guide.html" class="auth-shortcut-pill">Review Complaint SLAs &amp; Guide</a>
-          `;
-
-        } else if (currentUser.role === 'teacher') {
-          greetingEl.textContent = `Welcome, ${currentUser.name}`;
-          idLineEl.textContent = currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '';
-          deptLineEl.textContent = currentUser.department ? `Teacher • ${currentUser.department}` : 'Teacher';
-          roleTagEl.textContent = 'Faculty Portal';
-          if (bannerEl) bannerEl.className = 'auth-welcome-banner';
-
-          const assigned = complaints;
-          const awaitingResponse = assigned.filter(c => c.status === 'assigned' || c.status === 'in_progress').length;
-          const resolved = complaints.filter(c => c.status === 'resolved').length;
-
-          metricsGrid.innerHTML = `
-            <div class="auth-metric-card">
-              <span class="auth-metric-val">${assigned.length}</span>
-              <span class="auth-metric-label">Assigned In Queue</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--warning);">${awaitingResponse}</span>
-              <span class="auth-metric-label">Awaiting Your Reply</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--success);">${resolved}</span>
-              <span class="auth-metric-label">Resolved / Closed</span>
-            </div>
-            <a href="teacher_dashboard.html#assignedTable" class="auth-metric-card action-card">
-              <span style="font-size: 1.5rem; color: var(--primary); margin-bottom: 4px;">&rarr;</span>
-              <span class="auth-metric-label" style="color: var(--primary);">Open Assigned Queue</span>
-            </a>
-          `;
-
-          recentTitle.textContent = 'Cases Requiring Your Faculty Clarification';
-          recentViewAllBtn.href = 'teacher_dashboard.html';
-          recentViewAllBtn.textContent = 'Go to Teacher Dashboard →';
-
-          if (assigned.length === 0) {
-            recentList.innerHTML = `<div style="text-align:center; padding: 24px; color: var(--text-muted);">No complaints currently assigned to you.</div>`;
-          } else {
-            recentList.innerHTML = assigned.slice(0, 4).map(c => {
-              const studentDisplay = (c.isIdentitySealed || c.isAnonymous || c.severity === 'serious')
-                ? '<span class="badge-sealed">Sealed Identity</span>'
-                : `<strong>${c.studentName}</strong>`;
-              return `
-              <div class="auth-complaint-item">
-                <div class="auth-complaint-info">
-                  <span class="auth-complaint-id">${c.id}</span>
-                  <div>
-                    <h4 class="auth-complaint-title">${c.title}</h4>
-                    <p class="auth-complaint-meta">Student: ${studentDisplay} &bull; Course: ${c.course} &bull; Urgency: ${c.urgency}</p>
-                  </div>
-                </div>
-                <div class="auth-complaint-actions">
-                  <span class="status-badge status-${c.status}">${cms.getStatusLabel(c.status, 'teacher')}</span>
-                  <a href="teacher_respond.html?id=${c.id}" class="btn btn-sm btn-primary" style="font-size: 0.8rem; padding: 4px 10px;">Respond &rarr;</a>
-                </div>
-              </div>
-            `;
-            }).join('');
-          }
-
-          shortcutsBar.innerHTML = `
-            <span class="auth-shortcuts-label">Faculty Shortcuts:</span>
-            <a href="teacher_dashboard.html#assignedTable" class="auth-shortcut-pill primary">Assigned Queue (${assigned.length})</a>
-            <a href="teacher_dashboard.html" class="auth-shortcut-pill">Faculty Dashboard</a>
-            <a href="submission_guide.html" class="auth-shortcut-pill">How cases move</a>
-          `;
-
-        } else if (currentUser.role === 'hod' || currentUser.role === 'hod') {
-          greetingEl.textContent = `Welcome, ${currentUser.name}`;
-          idLineEl.textContent = currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '';
-          deptLineEl.textContent = `Head of Department${currentUser.department ? ' • ' + currentUser.department : ''}`;
-          roleTagEl.textContent = 'Department Head';
-          if (bannerEl) bannerEl.className = 'auth-welcome-banner';
-
-          const acad = complaints.filter(c => c.track !== 'disciplinary');
-          const pendingTriage = acad.filter(c => c.status === 'pending').length;
-          const awaitingConfirm = acad.filter(c => c.status === 'needs_confirmation').length;
-          const escalated = acad.filter(c => c.status === 'withdrawn').length;
-
-          metricsGrid.innerHTML = `
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--danger);">${pendingTriage}</span>
-              <span class="auth-metric-label">Pending Triage</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--warning);">${awaitingConfirm}</span>
-              <span class="auth-metric-label">Endorsements Waiting</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--danger);">${escalated}</span>
-              <span class="auth-metric-label">Withdrawn by Student</span>
-            </div>
-            <a href="admin_all_complaints.html" class="auth-metric-card action-card">
-              <span style="font-size: 1.5rem; color: var(--primary); margin-bottom: 4px;">&rarr;</span>
-              <span class="auth-metric-label" style="color: var(--primary);">All Complaints Log</span>
-            </a>
-          `;
-
-          recentTitle.textContent = 'Waiting for you';
-          recentViewAllBtn.href = 'admin_dashboard.html';
-          recentViewAllBtn.textContent = 'HoD Dashboard →';
-
-          const actionable = acad.filter(c => c.status === 'pending' || c.status === 'needs_confirmation');
-          if (actionable.length === 0) {
-            recentList.innerHTML = `<div style="text-align:center; padding: 24px; color: var(--text-muted);">No pending triage or confirmation tasks at this time.</div>`;
-          } else {
-            recentList.innerHTML = actionable.slice(0, 4).map(c => `
-              <div class="auth-complaint-item">
-                <div class="auth-complaint-info">
-                  <span class="auth-complaint-id">${c.id}</span>
-                  <div>
-                    <h4 class="auth-complaint-title">${c.title}</h4>
-                    <p class="auth-complaint-meta">Student: ${c.studentName} &bull; Dept: ${c.department} &bull; Course: ${c.course}</p>
-                  </div>
-                </div>
-                <div class="auth-complaint-actions">
-                  <span class="status-badge status-${c.status}">${cms.getStatusLabel(c.status, 'hod')}</span>
-                  ${c.status === 'pending' 
-                    ? `<a href="admin_assign.html?id=${c.id}" class="btn btn-sm btn-primary" style="font-size:0.8rem; padding:4px 10px;">Assign &rarr;</a>` 
-                    : `<a href="admin_confirm.html?id=${c.id}" class="btn btn-sm btn-secondary" style="font-size:0.8rem; padding:4px 10px;">Review &rarr;</a>`}
-                </div>
-              </div>
-            `).join('');
-          }
-
-          shortcutsBar.innerHTML = `
-            <span class="auth-shortcuts-label">Admin Shortcuts:</span>
-            <a href="admin_dashboard.html" class="auth-shortcut-pill primary">My Dashboard</a>
-            <a href="admin_all_complaints.html" class="auth-shortcut-pill">All Complaints</a>
-            <a href="submission_guide.html" class="auth-shortcut-pill">How cases move</a>
-          `;
-
-        } else if (currentUser.role === 'gender') {
-          greetingEl.textContent = `Welcome, ${currentUser.name}`;
-          idLineEl.textContent = currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '';
-          deptLineEl.textContent = `Gender Directorate (read-only on gender-related cases)`;
-          roleTagEl.textContent = 'Gender Directorate';
-          if (bannerEl) bannerEl.className = 'auth-welcome-banner committee-banner';
-
-          const miscCases = complaints; // already limited to gender-related disciplinary cases
-          const awaitingOrder = miscCases.filter(c => c.status === 'dc_intake').length;
-          const activeSafe = miscCases.filter(c => c.status === 'dc_hearing').length;
-          const referred = miscCases.filter(c => ['sanction_recommended', 'council_decided', 'president_review'].includes(c.status)).length;
-
-          metricsGrid.innerHTML = `
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--danger);">${awaitingOrder}</span>
-              <span class="auth-metric-label">New at Disciplinary Committee</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--link);">${activeSafe}</span>
-              <span class="auth-metric-label">In Hearing</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--danger);">${referred}</span>
-              <span class="auth-metric-label">With the President</span>
-            </div>
-            <a href="admin_dashboard.html" class="auth-metric-card action-card">
-              <span style="font-size: 1.5rem; color: var(--primary); margin-bottom: 4px;">&rarr;</span>
-              <span class="auth-metric-label" style="color: var(--primary);">Open Case List</span>
-            </a>
-          `;
-
-          recentTitle.textContent = 'Open Gender-Related Cases (read-only)';
-          recentViewAllBtn.href = 'admin_dashboard.html';
-          recentViewAllBtn.textContent = 'All Gender-Related Cases →';
-
-          const actionable = miscCases.filter(c => !['resolved', 'declined'].includes(c.status));
-          if (actionable.length === 0) {
-            recentList.innerHTML = `<div style="text-align:center; padding: 24px; color: var(--text-muted);">No open gender-related cases.</div>`;
-          } else {
-            recentList.innerHTML = actionable.slice(0, 4).map(c => `
-              <div class="auth-complaint-item">
-                <div class="auth-complaint-info">
-                  <span class="auth-complaint-id">${c.id}</span>
-                  <div>
-                    <h4 class="auth-complaint-title">${c.title}</h4>
-                    <p class="auth-complaint-meta">Complainant: ${c.studentName} &bull; Dept: ${c.department}</p>
-                  </div>
-                </div>
-                <div class="auth-complaint-actions">
-                  <span class="status-badge status-${c.status}">${cms.getStatusLabel(c.status, 'gender')}</span>
-                  <a href="complaint_details.html?id=${c.id}" class="btn btn-sm btn-primary" style="font-size:0.8rem; padding:4px 10px;">Read &rarr;</a>
-                </div>
-              </div>
-            `).join('');
-          }
-
-          shortcutsBar.innerHTML = `
-            <span class="auth-shortcuts-label">Gender Office Shortcuts:</span>
-            <a href="admin_dashboard.html" class="auth-shortcut-pill primary">Gender-Related Cases</a>
-          `;
-
-        } else if (currentUser.role === 'dc' || currentUser.role === 'dc') {
-          greetingEl.textContent = `Welcome, ${currentUser.name}`;
-          idLineEl.textContent = currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '';
-          deptLineEl.textContent = `Disciplinary Committee`;
-          roleTagEl.textContent = 'Disciplinary Committee';
-          if (bannerEl) bannerEl.className = 'auth-welcome-banner committee-banner';
-
-          const activeDocket = complaints.filter(c => ['dc_intake', 'flagged_investigation', 'joint_docket', 'dc_hearing', 'escalated', 'committee_review'].includes(c.status));
-          const recommended = complaints.filter(c => c.status === 'sanction_recommended' || c.status === 'council_decided');
-          const resolved = complaints.filter(c => c.status === 'resolved');
-
-          metricsGrid.innerHTML = `
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--danger);">${activeDocket.length}</span>
-              <span class="auth-metric-label">Waiting for a hearing</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--warning);">${recommended.length}</span>
-              <span class="auth-metric-label">With the Council or President</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--success);">${resolved.length}</span>
-              <span class="auth-metric-label">Closed</span>
-            </div>
-            <a href="committee_dashboard.html" class="auth-metric-card action-card">
-              <span style="font-size: 1.5rem; color: var(--danger); margin-bottom: 4px;">&rarr;</span>
-              <span class="auth-metric-label" style="color: var(--danger);">Open Conduct Cases</span>
-            </a>
-          `;
-
-          recentTitle.textContent = 'Conduct cases waiting for a hearing';
-          recentViewAllBtn.href = 'committee_dashboard.html';
-          recentViewAllBtn.textContent = 'All conduct cases →';
-
-          if (activeDocket.length === 0) {
-            recentList.innerHTML = `<div style="text-align:center; padding: 24px; color: var(--text-muted);">No cases currently pending a Disciplinary Committee hearing.</div>`;
-          } else {
-            recentList.innerHTML = activeDocket.slice(0, 4).map(c => `
-              <div class="auth-complaint-item">
-                <div class="auth-complaint-info">
-                  <span class="auth-complaint-id">${c.id}</span>
-                  <div>
-                    <h4 class="auth-complaint-title">${c.title}</h4>
-                    <p class="auth-complaint-meta">Complainant: ${c.studentName} &bull; Dept: ${c.department} &bull; Severity: <strong>${(c.severity || 'serious').toUpperCase()}</strong></p>
-                  </div>
-                </div>
-                <div class="auth-complaint-actions">
-                  <span class="status-badge status-${c.status}">${cms.getStatusLabel(c.status, 'dc')}</span>
-                  <a href="complaint_details.html?id=${c.id}" class="btn btn-sm btn-secondary" style="font-size:0.8rem; padding:4px 10px;">Open Case &rarr;</a>
-                </div>
-              </div>
-            `).join('');
-          }
-
-          shortcutsBar.innerHTML = `
-            <span class="auth-shortcuts-label">Disciplinary Committee Shortcuts:</span>
-            <a href="committee_dashboard.html" class="auth-shortcut-pill primary" style="background:var(--danger-fill); border-color:var(--danger);">Conduct Cases</a>
-            <a href="submission_guide.html" class="auth-shortcut-pill">How cases move</a>
-          `;
-
-        } else if (currentUser.role === 'president') {
-          greetingEl.textContent = `Welcome, ${currentUser.name}`;
-          idLineEl.textContent = currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '';
-          deptLineEl.textContent = `Office of the President (also acts as VPAA in this system)`;
-          roleTagEl.textContent = 'Office of the President';
-          if (bannerEl) bannerEl.className = 'auth-welcome-banner committee-banner';
-
-          const pendingDecree = complaints.filter(c => c.status === 'sanction_recommended' || c.status === 'council_decided');
-          const pendingAppeals = complaints.filter(c => c.status === 'academic_appeal' || c.status === 'president_review');
-          const concluded = complaints.filter(c => c.status === 'resolved');
-
-          metricsGrid.innerHTML = `
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--link);">${pendingDecree.length}</span>
-              <span class="auth-metric-label">Council decision to record or endorse</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--link);">${pendingAppeals.length}</span>
-              <span class="auth-metric-label">Appeals to decide</span>
-            </div>
-            <div class="auth-metric-card">
-              <span class="auth-metric-val" style="color: var(--success);">${concluded.length}</span>
-              <span class="auth-metric-label">Closed</span>
-            </div>
-            <a href="committee_dashboard.html?view=executive" class="auth-metric-card action-card">
-              <span style="font-size: 1.5rem; color: var(--danger); margin-bottom: 4px;">&rarr;</span>
-              <span class="auth-metric-label" style="color: var(--danger);">Open My Cases</span>
-            </a>
-          `;
-
-          recentTitle.textContent = 'Cases waiting for the President\'s office';
-          recentViewAllBtn.href = 'committee_dashboard.html?view=executive';
-          recentViewAllBtn.textContent = 'All my cases →';
-
-          const execQueue = [...pendingDecree, ...pendingAppeals];
-          if (execQueue.length === 0) {
-            recentList.innerHTML = `<div style="text-align:center; padding: 24px; color: var(--text-muted);">Nothing waiting for you right now.</div>`;
-          } else {
-            recentList.innerHTML = execQueue.slice(0, 4).map(c => `
-              <div class="auth-complaint-item">
-                <div class="auth-complaint-info">
-                  <span class="auth-complaint-id">${c.id}</span>
-                  <div>
-                    <h4 class="auth-complaint-title">${c.title}</h4>
-                    <p class="auth-complaint-meta">Dept: ${c.department} &bull; Track: <strong>${(c.track || 'academic').toUpperCase()}</strong></p>
-                  </div>
-                </div>
-                <div class="auth-complaint-actions">
-                  <span class="status-badge status-${c.status}">${cms.getStatusLabel(c.status, 'president')}</span>
-                  <a href="complaint_details.html?id=${c.id}" class="btn btn-sm btn-primary" style="font-size:0.8rem; padding:4px 10px;">Open Case &rarr;</a>
-                </div>
-              </div>
-            `).join('');
-          }
-
-          shortcutsBar.innerHTML = `
-            <span class="auth-shortcuts-label">Shortcuts:</span>
-            <a href="committee_dashboard.html?view=executive" class="auth-shortcut-pill primary">My Cases</a>
-            <a href="admin_all_complaints.html" class="auth-shortcut-pill">All Complaints</a>
-          `;
-        }
+        document.getElementById('authShortcutsBar').innerHTML = `<span class="auth-shortcuts-label">${cfg.shortcutsLabel}</span>` +
+          cfg.shortcuts.map(([href, label, cls, style]) =>
+            `<a href="${href}" class="auth-shortcut-pill${cls ? ` ${cls}` : ''}"${style ? ` style="${style}"` : ''}>${label}</a>`
+          ).join('');
       }
     });
   </script>

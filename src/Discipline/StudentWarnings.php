@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace AmboCMS\Discipline;
 
-use AmboCMS\Admin\RoleManager;
+use AmboCMS\Database\SupabaseDb;
 use DomainException;
 use PDO;
 
@@ -33,14 +33,17 @@ final class StudentWarnings
     public function issue(string $complaintId, string $studentUuid, string $issuedBy, string $facts, string $proofAttachmentId, ?int $now = null): string
     {
         $now ??= time();
-        $id = RoleManager::uuid();
-        $stmt = $this->pdo->prepare(
-            "INSERT INTO student_warnings (id, student_uuid, complaint_id, facts, proof_attachment_id, issued_by, issued_at, appeal_deadline_at, status)
-             VALUES (:id, :s, :c, :f, :p, :by, :at, :deadline, 'pending_appeal')"
-        );
-        $stmt->execute([
-            'id' => $id, 's' => $studentUuid, 'c' => $complaintId, 'f' => $facts, 'p' => $proofAttachmentId, 'by' => $issuedBy,
-            'at' => self::iso($now), 'deadline' => self::iso($now + self::APPEAL_DAYS * 86400),
+        $id = SupabaseDb::uuid();
+        SupabaseDb::insert($this->pdo, 'student_warnings', [
+            'id' => $id,
+            'student_uuid' => $studentUuid,
+            'complaint_id' => $complaintId,
+            'facts' => $facts,
+            'proof_attachment_id' => $proofAttachmentId,
+            'issued_by' => $issuedBy,
+            'issued_at' => self::iso($now),
+            'appeal_deadline_at' => self::iso($now + self::APPEAL_DAYS * 86400),
+            'status' => 'pending_appeal',
         ]);
         return $id;
     }
@@ -48,16 +51,16 @@ final class StudentWarnings
     /** The student appealed the decision on this complaint: the warning waits for the VPAA. */
     public function onAppealFiled(string $complaintId): void
     {
-        $stmt = $this->pdo->prepare("UPDATE student_warnings SET status = 'under_appeal' WHERE complaint_id = :c AND status = 'pending_appeal'");
-        $stmt->execute(['c' => $complaintId]);
+        SupabaseDb::update($this->pdo, 'student_warnings', ['status' => 'under_appeal'], ['complaint_id' => $complaintId, 'status' => 'pending_appeal']);
     }
 
     public function warningUnderAppeal(string $complaintId): ?array
     {
-        $stmt = $this->pdo->prepare("SELECT * FROM student_warnings WHERE complaint_id = :c AND status = 'under_appeal' LIMIT 1");
-        $stmt->execute(['c' => $complaintId]);
-        $row = $stmt->fetch();
-        return is_array($row) ? $row : null;
+        return SupabaseDb::findOne(
+            $this->pdo,
+            "SELECT * FROM student_warnings WHERE complaint_id = :c AND status = 'under_appeal' LIMIT 1",
+            ['c' => $complaintId]
+        );
     }
 
     /**
@@ -71,8 +74,7 @@ final class StudentWarnings
             throw new DomainException('There is no warning under appeal on this complaint.', 422);
         }
         if (!$upholdWarning) {
-            $stmt = $this->pdo->prepare("UPDATE student_warnings SET status = 'overturned', decided_by = :by WHERE id = :id");
-            $stmt->execute(['by' => $decidedBy, 'id' => $w['id']]);
+            SupabaseDb::update($this->pdo, 'student_warnings', ['status' => 'overturned', 'decided_by' => $decidedBy], ['id' => $w['id']]);
             return null;
         }
         return $this->confirm($w, $decidedBy, $now);
@@ -86,10 +88,13 @@ final class StudentWarnings
     public function confirmExpiredAppealWindows(?int $now = null): array
     {
         $now ??= time();
-        $stmt = $this->pdo->prepare("SELECT * FROM student_warnings WHERE status = 'pending_appeal' AND appeal_deadline_at <= :now");
-        $stmt->execute(['now' => self::iso($now)]);
+        $rows = SupabaseDb::fetchAll(
+            $this->pdo,
+            "SELECT * FROM student_warnings WHERE status = 'pending_appeal' AND appeal_deadline_at <= :now",
+            ['now' => self::iso($now)]
+        );
         $reached = [];
-        foreach ($stmt->fetchAll() ?: [] as $w) {
+        foreach ($rows as $w) {
             $student = $this->confirm($w, null, $now);
             if ($student !== null) {
                 $reached[] = $student;
@@ -100,11 +105,12 @@ final class StudentWarnings
 
     public function activeCount(string $studentUuid, ?int $now = null): int
     {
-        $stmt = $this->pdo->prepare(
-            "SELECT COUNT(*) AS n FROM student_warnings WHERE student_uuid = :s AND status = 'confirmed' AND expires_at > :now"
+        $row = SupabaseDb::findOne(
+            $this->pdo,
+            "SELECT COUNT(*) AS n FROM student_warnings WHERE student_uuid = :s AND status = 'confirmed' AND expires_at > :now",
+            ['s' => $studentUuid, 'now' => self::iso($now ?? time())]
         );
-        $stmt->execute(['s' => $studentUuid, 'now' => self::iso($now ?? time())]);
-        return (int) ($stmt->fetch()['n'] ?? 0);
+        return (int) ($row['n'] ?? 0);
     }
 
     /**
@@ -112,9 +118,7 @@ final class StudentWarnings
      */
     public function historyFor(string $studentUuid): array
     {
-        $stmt = $this->pdo->prepare('SELECT * FROM student_warnings WHERE student_uuid = :s ORDER BY issued_at');
-        $stmt->execute(['s' => $studentUuid]);
-        return $stmt->fetchAll() ?: [];
+        return SupabaseDb::fetchAll($this->pdo, 'SELECT * FROM student_warnings WHERE student_uuid = :s ORDER BY issued_at', ['s' => $studentUuid]);
     }
 
     /**
@@ -123,10 +127,12 @@ final class StudentWarnings
     private function confirm(array $w, ?string $decidedBy, ?int $now): ?string
     {
         $now ??= time();
-        $stmt = $this->pdo->prepare(
-            "UPDATE student_warnings SET status = 'confirmed', decided_by = :by, confirmed_at = :at, expires_at = :exp WHERE id = :id"
-        );
-        $stmt->execute(['by' => $decidedBy, 'at' => self::iso($now), 'exp' => self::iso($now + self::ACTIVE_DAYS * 86400), 'id' => $w['id']]);
+        SupabaseDb::update($this->pdo, 'student_warnings', [
+            'status' => 'confirmed',
+            'decided_by' => $decidedBy,
+            'confirmed_at' => self::iso($now),
+            'expires_at' => self::iso($now + self::ACTIVE_DAYS * 86400),
+        ], ['id' => $w['id']]);
 
         $student = (string) $w['student_uuid'];
         if ($this->activeCount($student, $now) >= self::THRESHOLD) {
@@ -141,9 +147,14 @@ final class StudentWarnings
      */
     private function activeWarningIds(string $studentUuid, int $now): array
     {
-        $stmt = $this->pdo->prepare("SELECT id FROM student_warnings WHERE student_uuid = :s AND status = 'confirmed' AND expires_at > :now ORDER BY confirmed_at");
-        $stmt->execute(['s' => $studentUuid, 'now' => self::iso($now)]);
-        return array_column($stmt->fetchAll() ?: [], 'id');
+        return array_column(
+            SupabaseDb::fetchAll(
+                $this->pdo,
+                "SELECT id FROM student_warnings WHERE student_uuid = :s AND status = 'confirmed' AND expires_at > :now ORDER BY confirmed_at",
+                ['s' => $studentUuid, 'now' => self::iso($now)]
+            ),
+            'id'
+        );
     }
 
     public static function iso(int $ts): string

@@ -19,29 +19,7 @@
 </head>
 <body>
 
-  <nav class="main-nav">
-    <div class="nav-container">
-      <a href="index.html" class="nav-brand">
-        <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
-        <div class="brand-info">
-          <span class="brand-title">Ambo University</span>
-          <span class="brand-subtitle">Complaint Management System</span>
-        </div>
-      </a>
-      <ul class="nav-menu" id="navLinks"></ul>
-      <div class="nav-actions">
-        <button class="theme-toggle-btn" type="button" aria-label="Toggle theme"><svg class="theme-switch-svg light" width="46" height="24" viewBox="0 0 46 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><rect x="0.5" y="0.5" width="45" height="23" rx="11.5" fill="currentColor" opacity="0.15" stroke="currentColor" stroke-width="1"/><circle cx="12" cy="12" r="9.5" fill="currentColor" opacity="0.85"/></svg></button>
-        <div id="navUserBadge"></div>
-        <button class="mobile-nav-toggle" id="mobileNavToggle" type="button" aria-label="Open menu">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="3" y1="12" x2="21" y2="12"></line>
-            <line x1="3" y1="6" x2="21" y2="6"></line>
-            <line x1="3" y1="18" x2="21" y2="18"></line>
-          </svg>
-        </button>
-      </div>
-    </div>
-  </nav>
+  <nav class="main-nav"></nav>
 
   <main class="main-content">
     <div class="container">
@@ -184,11 +162,7 @@
     </div>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <p>&copy; 2026 Ambo University Complaint Management System. All rights reserved.</p>
-    </div>
-  </footer>
+  <footer class="site-footer"></footer>
 
   <script src="assets/js/app.js"></script>
   <script>
@@ -208,14 +182,27 @@
       const text = (tag, value, cls) => { const n = document.createElement(tag); n.textContent = value; if (cls) n.className = cls; return n; };
       const fail = (box, err) => { el(box).textContent = err.message || String(err); el(box).focus(); };
       const ok = (msg) => { A.showToast(msg, 'success'); render(); };
-
-      // Sleek 16px monochrome SVG icons (stroke 1.5, currentColor)
-      const ICON_EYE = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';
-      const ICON_EYE_OFF = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>';
-      const ICON_REFRESH = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>';
-      const ICON_COPY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
-      const ICON_MAIL = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>';
-      const ICON_CHEVRON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>';
+      const svgIcon = (body) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+      const mkBtn = (cls, label, onclick, html = false) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = cls;
+        if (html) { b.innerHTML = label; } else { b.textContent = label; }
+        b.onclick = () => onclick(b);
+        return b;
+      };
+      const mkIconBtn = (icon, label, onclick) => {
+        const b = mkBtn('icon-action-btn', icon, onclick, true);
+        b.setAttribute('aria-label', label);
+        b.title = label;
+        return b;
+      };
+      const ICON_EYE = svgIcon('<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>');
+      const ICON_EYE_OFF = svgIcon('<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/>');
+      const ICON_REFRESH = svgIcon('<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>');
+      const ICON_COPY = svgIcon('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>');
+      const ICON_MAIL = svgIcon('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>');
+      const ICON_CHEVRON = svgIcon('<polyline points="6 9 12 15 18 9"/>');
 
       // Accessible custom listbox select (replaces native select elements)
       const openSelects = new Set();
@@ -476,87 +463,43 @@
           .forEach(a => {
             const tr = document.createElement('tr');
 
-            const nameTd = document.createElement('td');
-            nameTd.dataset.label = 'Account';
-            const nameBox = document.createElement('div');
-            nameBox.className = 'acc-stack';
-            nameBox.appendChild(text('span', a.fullName + (a.staffId === me.staffId ? ' (you)' : ''), 'acc-primary'));
-            if (a.email) nameBox.appendChild(text('span', a.email, 'acc-subtext'));
-            nameTd.appendChild(nameBox);
-            tr.appendChild(nameTd);
-
-            const idTd = document.createElement('td');
-            idTd.dataset.label = 'ID';
-            idTd.appendChild(text('span', a.staffId, 'case-code cell-nowrap'));
-            tr.appendChild(idTd);
-
-            const roleTd = document.createElement('td');
-            roleTd.dataset.label = 'Role & Department';
-            const roleBox = document.createElement('div');
-            roleBox.className = 'acc-stack';
-            roleBox.appendChild(text('span', A.ROLE_NAMES[a.role] || a.role, 'acc-primary'));
-            roleBox.appendChild(text('span', a.department, 'acc-subtext'));
-            roleTd.appendChild(roleBox);
-            tr.appendChild(roleTd);
-
-            const stTd = document.createElement('td');
-            stTd.dataset.label = 'Status';
-            const stLine = text('span', '', 'status-line');
+            const mkCell = (label, node) => { const td = document.createElement('td'); td.dataset.label = label; td.appendChild(node); return td; };
+            const stack = (primary, sub) => {
+              const box = document.createElement('div');
+              box.className = 'acc-stack';
+              box.appendChild(text('span', primary, 'acc-primary'));
+              if (sub) box.appendChild(text('span', sub, 'acc-subtext'));
+              return box;
+            };
             const dotClass = !a.active ? 'status-dot-deactivated' : (a.pendingChange ? 'status-dot-pending' : 'status-dot-active');
             const stLabel = !a.active ? 'Deactivated' : (a.pendingChange ? 'Pending change' : 'Active');
-            stLine.appendChild(text('span', '', `status-dot ${dotClass}`));
-            stLine.appendChild(text('span', stLabel));
-            stTd.appendChild(stLine);
-            tr.appendChild(stTd);
+            const stLine = text('span', '', 'status-line');
+            stLine.append(text('span', '', `status-dot ${dotClass}`), text('span', stLabel));
 
-            const actTd = document.createElement('td');
-            actTd.dataset.label = 'Password & Actions';
             const group = document.createElement('div');
             group.className = 'row-btn-group';
-
             if (!a.active) {
-              if (a.staffId !== me.staffId) {
-                const reactBtn = text('button', 'Reactivate', 'btn-tbl btn-tbl-success btn-tbl-end');
-                reactBtn.type = 'button';
-                reactBtn.onclick = () => handleRowSetActive(a, true, reactBtn);
-                group.appendChild(reactBtn);
-              } else {
-                group.appendChild(text('span', '—', 'form-hint'));
-              }
+              group.appendChild(a.staffId !== me.staffId
+                ? mkBtn('btn-tbl btn-tbl-success btn-tbl-end', 'Reactivate', (b) => handleRowSetActive(a, true, b))
+                : text('span', '—', 'form-hint'));
             } else if (!serverLoaded) {
               group.appendChild(text('span', '—', 'form-hint'));
             } else if (a.pendingChange) {
-              // Unactivated account: sleek see/unsee + copy + regenerate icon controls
               const left = document.createElement('div');
               left.className = 'row-btn-main';
               const pwdBox = document.createElement('div');
               pwdBox.className = 'temp-pwd-row';
               const pwdText = text('span', a.tempPassword ? '••••••••' : 'Not issued', 'temp-pwd-value');
               pwdBox.appendChild(pwdText);
-
               if (a.tempPassword) {
                 let visible = false;
-                const eyeBtn = document.createElement('button');
-                eyeBtn.type = 'button';
-                eyeBtn.className = 'icon-action-btn';
-                eyeBtn.innerHTML = ICON_EYE;
-                eyeBtn.setAttribute('aria-label', 'Show temporary password');
-                eyeBtn.title = 'Show temporary password';
-                eyeBtn.onclick = () => {
+                pwdBox.appendChild(mkIconBtn(ICON_EYE, 'Show temporary password', (eyeBtn) => {
                   visible = !visible;
                   pwdText.textContent = visible ? a.tempPassword : '••••••••';
                   eyeBtn.innerHTML = visible ? ICON_EYE_OFF : ICON_EYE;
-                  eyeBtn.setAttribute('aria-label', visible ? 'Hide temporary password' : 'Show temporary password');
-                  eyeBtn.title = visible ? 'Hide temporary password' : 'Show temporary password';
-                };
-                pwdBox.appendChild(eyeBtn);
-
-                const copyBtn = document.createElement('button');
-                copyBtn.type = 'button';
-                copyBtn.className = 'icon-action-btn';
-                copyBtn.innerHTML = ICON_COPY;
-                copyBtn.setAttribute('aria-label', 'Copy temporary password');
-                copyBtn.title = 'Copy temporary password';
+                  eyeBtn.title = eyeBtn.setAttribute('aria-label', visible ? 'Hide temporary password' : 'Show temporary password') || (visible ? 'Hide temporary password' : 'Show temporary password');
+                }));
+                const copyBtn = mkIconBtn(ICON_COPY, 'Copy temporary password', () => {});
                 copyBtn.onclick = async (e) => {
                   e.preventDefault();
                   e.stopPropagation();
@@ -568,77 +511,38 @@
                       const ta = document.createElement('textarea');
                       ta.value = val;
                       ta.setAttribute('readonly', '');
-                      ta.style.position = 'fixed';
-                      ta.style.opacity = '0';
+                      ta.style.cssText = 'position:fixed;opacity:0';
                       document.body.appendChild(ta);
                       ta.select();
                       document.execCommand('copy');
                       ta.remove();
                     }
                     A.showToast('Temporary password copied.', 'success', 1800);
-                  } catch (_) {
-                    A.showToast(`Password: ${val}`, 'info', 3000);
-                  }
+                  } catch (_) { A.showToast(`Password: ${val}`, 'info', 3000); }
                 };
                 pwdBox.appendChild(copyBtn);
               }
-
-              const regenBtn = document.createElement('button');
-              regenBtn.type = 'button';
-              regenBtn.className = 'icon-action-btn';
-              regenBtn.innerHTML = ICON_REFRESH;
-              regenBtn.setAttribute('aria-label', a.tempPassword ? 'Regenerate temporary password' : 'Generate temporary password');
-              regenBtn.title = a.tempPassword ? 'Regenerate temporary password' : 'Generate temporary password';
-              regenBtn.onclick = () => handleRowTempPassword(a, 'screen', regenBtn);
-              pwdBox.appendChild(regenBtn);
-
-              if (a.email) {
-                const emailBtn = document.createElement('button');
-                emailBtn.type = 'button';
-                emailBtn.className = 'icon-action-btn';
-                emailBtn.innerHTML = ICON_MAIL;
-                emailBtn.setAttribute('aria-label', 'Send temporary password to email');
-                emailBtn.title = 'Send temporary password to email';
-                emailBtn.onclick = () => handleRowTempPassword(a, 'email', emailBtn);
-                pwdBox.appendChild(emailBtn);
-              }
-
+              pwdBox.appendChild(mkIconBtn(ICON_REFRESH, a.tempPassword ? 'Regenerate temporary password' : 'Generate temporary password', (b) => handleRowTempPassword(a, 'screen', b)));
+              if (a.email) pwdBox.appendChild(mkIconBtn(ICON_MAIL, 'Send temporary password to email', (b) => handleRowTempPassword(a, 'email', b)));
               left.appendChild(pwdBox);
               group.appendChild(left);
-
-              if (a.staffId !== me.staffId) {
-                const deactBtn = text('button', 'Deactivate', 'btn-tbl btn-tbl-danger btn-tbl-end');
-                deactBtn.type = 'button';
-                deactBtn.onclick = () => handleRowSetActive(a, false, deactBtn);
-                group.appendChild(deactBtn);
-              }
+              if (a.staffId !== me.staffId) group.appendChild(mkBtn('btn-tbl btn-tbl-danger btn-tbl-end', 'Deactivate', (b) => handleRowSetActive(a, false, b)));
             } else {
-              // Active account (already changed temp pass): Reset Password + Deactivate
               const left = document.createElement('div');
               left.className = 'row-btn-main';
-              const resetBtn = text('button', 'Reset Password', 'btn-tbl btn-tbl-primary');
-              resetBtn.type = 'button';
-              resetBtn.onclick = () => handleRowTempPassword(a, 'screen', resetBtn);
-              left.appendChild(resetBtn);
-
-              if (a.email) {
-                const emailBtn = text('button', 'Reset & Email', 'btn-tbl');
-                emailBtn.type = 'button';
-                emailBtn.onclick = () => handleRowTempPassword(a, 'email', emailBtn);
-                left.appendChild(emailBtn);
-              }
+              left.appendChild(mkBtn('btn-tbl btn-tbl-primary', 'Reset Password', (b) => handleRowTempPassword(a, 'screen', b)));
+              if (a.email) left.appendChild(mkBtn('btn-tbl', 'Reset & Email', (b) => handleRowTempPassword(a, 'email', b)));
               group.appendChild(left);
-
-              if (a.staffId !== me.staffId) {
-                const deactBtn = text('button', 'Deactivate', 'btn-tbl btn-tbl-danger btn-tbl-end');
-                deactBtn.type = 'button';
-                deactBtn.onclick = () => handleRowSetActive(a, false, deactBtn);
-                group.appendChild(deactBtn);
-              }
+              if (a.staffId !== me.staffId) group.appendChild(mkBtn('btn-tbl btn-tbl-danger btn-tbl-end', 'Deactivate', (b) => handleRowSetActive(a, false, b)));
             }
 
-            actTd.appendChild(group);
-            tr.appendChild(actTd);
+            tr.append(
+              mkCell('Account', stack(a.fullName + (a.staffId === me.staffId ? ' (you)' : ''), a.email)),
+              mkCell('ID', text('span', a.staffId, 'case-code cell-nowrap')),
+              mkCell('Role & Department', stack(A.ROLE_NAMES[a.role] || a.role, a.department)),
+              mkCell('Status', stLine),
+              mkCell('Password & Actions', group)
+            );
             body.appendChild(tr);
           });
       }

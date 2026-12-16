@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace AmboCMS\Notifications;
 
-use AmboCMS\Security\AccessPolicy;
 use AmboCMS\Config\Env;
+use AmboCMS\Database\SupabaseDb;
 use AmboCMS\Http\HttpClientInterface;
+use AmboCMS\Security\AccessPolicy;
 use AmboCMS\Workflow\ComplaintStateMachine;
 use PDO;
 
@@ -147,8 +148,7 @@ final class TelegramChannel
 
         if (preg_match('/^\/unlink/i', $text)) {
             if ($this->pdo instanceof PDO) {
-                $stmt = $this->pdo->prepare('UPDATE profiles SET telegram_chat_id = NULL, telegram_username = NULL WHERE telegram_chat_id = :cid');
-                $stmt->execute(['cid' => $chatId]);
+                SupabaseDb::update($this->pdo, 'profiles', ['telegram_chat_id' => null, 'telegram_username' => null], ['telegram_chat_id' => $chatId]);
             }
             $reply = "🔕 Your Telegram notifications have been unlinked from Ambo CMS.";
             $this->sendMessage($chatId, $reply);
@@ -169,35 +169,30 @@ final class TelegramChannel
             return null;
         }
 
-        $stmt = $this->pdo->prepare(
+        $row = SupabaseDb::findOne(
+            $this->pdo,
             'SELECT t.user_uuid, p.full_name, p.role
              FROM telegram_link_tokens t
              JOIN profiles p ON p.id = t.user_uuid
              WHERE t.token = :tok AND t.used_at IS NULL AND t.expires_at > now()
-             LIMIT 1'
+             LIMIT 1',
+            ['tok' => $token]
         );
-        $stmt->execute(['tok' => $token]);
-        $row = $stmt->fetch();
-        if (!is_array($row)) {
+        if ($row === null) {
             return null;
         }
 
-        $this->pdo->beginTransaction();
         try {
-            $upToken = $this->pdo->prepare('UPDATE telegram_link_tokens SET used_at = now() WHERE token = :tok');
-            $upToken->execute(['tok' => $token]);
-
-            $upProf = $this->pdo->prepare('UPDATE profiles SET telegram_chat_id = :cid, telegram_username = :uname WHERE id = :uid');
-            $upProf->execute([
-                'cid' => $chatId,
-                'uname' => $username !== '' ? $username : null,
-                'uid' => $row['user_uuid'],
-            ]);
-            $this->pdo->commit();
-        } catch (\Throwable $e) {
-            if ($this->pdo->inTransaction()) {
-                $this->pdo->rollBack();
-            }
+            SupabaseDb::transaction($this->pdo, function () use ($token, $chatId, $username, $row): void {
+                SupabaseDb::exec($this->pdo, 'UPDATE telegram_link_tokens SET used_at = now() WHERE token = :tok', ['tok' => $token]);
+                SupabaseDb::update(
+                    $this->pdo,
+                    'profiles',
+                    ['telegram_chat_id' => $chatId, 'telegram_username' => $username !== '' ? $username : null],
+                    ['id' => $row['user_uuid']]
+                );
+            });
+        } catch (\Throwable) {
             return null;
         }
 
