@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once dirname(__DIR__, 2) . '/src/autoload.php';
 
+use AmboCMS\Admin\RoleManager;
 use AmboCMS\Database\SupabaseDb;
 use AmboCMS\Http\Endpoint;
 use AmboCMS\Http\JsonResponse;
@@ -21,17 +22,37 @@ Endpoint::run(['GET', 'POST'], static function ($pdo, $user): array {
     }
 
     $body = JsonResponse::readJsonBody();
-    $email = isset($body['email']) ? trim((string) $body['email']) : null;
-    SupabaseDb::exec(
+    $current = SupabaseDb::findOne(
         $pdo,
-        'UPDATE profiles SET email = COALESCE(:email, email), notify_email = :ne, notify_telegram = :nt WHERE id = :id',
-        [
-            'email' => $email !== '' ? $email : null,
-            'ne' => !empty($body['notify_email']) ? 'true' : 'false',
-            'nt' => !empty($body['notify_telegram']) ? 'true' : 'false',
-            'id' => $user['id'],
-        ]
+        'SELECT email, notify_email, notify_telegram FROM profiles WHERE id = :id LIMIT 1',
+        ['id' => $user['id']]
     );
+    if ($current === null) {
+        JsonResponse::error('Account not found.', 404);
+    }
 
-    return ['message' => 'Notification preferences saved.'];
+    $nextEmail = array_key_exists('email', $body)
+        ? RoleManager::normalizeOptionalEmail((string) ($body['email'] ?? ''))
+        : ($current['email'] ?? null);
+    $nextNotifyEmail = array_key_exists('notify_email', $body)
+        ? !empty($body['notify_email'])
+        : SupabaseDb::isActiveFlag($current, 'notify_email');
+    $nextNotifyTelegram = array_key_exists('notify_telegram', $body)
+        ? !empty($body['notify_telegram'])
+        : SupabaseDb::isActiveFlag($current, 'notify_telegram');
+
+    SupabaseDb::update($pdo, 'profiles', [
+        'email' => $nextEmail,
+        'notify_email' => $nextNotifyEmail ? 'true' : 'false',
+        'notify_telegram' => $nextNotifyTelegram ? 'true' : 'false',
+    ], ['id' => $user['id']]);
+
+    return [
+        'message' => 'Notification preferences saved.',
+        'preferences' => [
+            'email' => $nextEmail,
+            'notify_email' => $nextNotifyEmail,
+            'notify_telegram' => $nextNotifyTelegram,
+        ],
+    ];
 });

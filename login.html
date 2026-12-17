@@ -27,11 +27,12 @@
         <div class="card">
           <div style="text-align: center; margin-bottom: var(--space-6);">
             <img src="assets/images/logo.png" alt="" width="64" height="64" style="width: 64px; height: 64px; border-radius: var(--radius-lg); margin-bottom: var(--space-3);">
-            <h1 style="font-size: 1.375rem; font-weight: 700; margin-bottom: var(--space-1);">Ambo University complaints</h1>
-            <p style="color: var(--text-muted); font-size: var(--text-label); margin: 0;">Sign in with the university ID and password from your paper.</p>
+            <h1 id="authCardTitle" style="font-size: 1.375rem; font-weight: 700; margin-bottom: var(--space-1);">Ambo University complaints</h1>
+            <p id="authCardDesc" style="color: var(--text-muted); font-size: var(--text-label); margin: 0;">Sign in with the university ID and password from your paper.</p>
           </div>
 
           <p class="auth-error" id="authError" role="alert"></p>
+          <p class="auth-success" id="authSuccess" role="status"></p>
 
           <form id="signInForm" novalidate>
             <div class="form-group">
@@ -42,7 +43,10 @@
             </div>
 
             <div class="form-group">
-              <label for="signInPassword">Password <span class="required" aria-hidden="true">*</span></label>
+              <div class="auth-field-header">
+                <label for="signInPassword">Password <span class="required" aria-hidden="true">*</span></label>
+                <button type="button" id="openForgotBtn" class="link-button auth-forgot-link">Forgot password?</button>
+              </div>
               <div class="pwd-wrapper">
                 <input type="password" id="signInPassword" name="password" required autocomplete="current-password">
                 <button type="button" class="pwd-toggle-btn" data-toggles="signInPassword" aria-label="Show password"></button>
@@ -52,8 +56,73 @@
             <button type="submit" class="btn" style="width: 100%;">Sign in</button>
             <p class="auth-note" style="margin: var(--space-4) 0 0;">
               First time signing in? Use the ID and password on your paper — a popup will ask you to set a new personal password.
-              Forgotten your password? Ask your department or ICT for a temporary password.
+              No registered email on file? Ask your department or ICT for a temporary password.
             </p>
+          </form>
+
+          <form id="forgotRequestForm" hidden novalidate>
+            <div class="form-group">
+              <label for="forgotId">Student or staff ID <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="forgotId" name="institutional_id" required autocomplete="username"
+                     autocapitalize="none" spellcheck="false" placeholder="ugr/12345/16"
+                     style="font-family: var(--font-mono);">
+            </div>
+
+            <button type="submit" class="btn" style="width: 100%;">Send reset code</button>
+
+            <div class="auth-secondary-actions">
+              <button type="button" id="alreadyHaveCodeBtn" class="link-button">I already have a reset code</button>
+              <button type="button" id="backFromForgotBtn" class="link-button">Back to sign in</button>
+            </div>
+            <p class="auth-note" style="margin: var(--space-4) 0 0;">
+              We only send reset codes to the email address previously saved on your account. If you never registered an email, ask your department or ICT for a temporary password.
+            </p>
+          </form>
+
+          <form id="resetPasswordForm" hidden novalidate>
+            <div class="form-group">
+              <label for="resetId">Student or staff ID <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="resetId" name="institutional_id" required autocomplete="username"
+                     autocapitalize="none" spellcheck="false" placeholder="ugr/12345/16"
+                     style="font-family: var(--font-mono);">
+            </div>
+
+            <div class="form-group">
+              <label for="resetCode">Reset code from email <span class="required" aria-hidden="true">*</span></label>
+              <input type="text" id="resetCode" name="code" required autocomplete="one-time-code"
+                     autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHIJ"
+                     style="font-family: var(--font-mono); letter-spacing: 0.05em;">
+            </div>
+
+            <div class="form-group">
+              <label for="resetNewPwd">New password <span class="required" aria-hidden="true">*</span></label>
+              <div class="pwd-wrapper">
+                <input type="password" id="resetNewPwd" name="new_password" required autocomplete="new-password" minlength="8">
+                <button type="button" class="pwd-toggle-btn" data-toggles="resetNewPwd" aria-label="Show password"></button>
+              </div>
+            </div>
+
+            <ul class="pwd-rules-list" id="resetPwdRules" aria-live="polite">
+              <li data-rule="length">Minimum 8 characters</li>
+              <li data-rule="number">At least 1 number (0-9)</li>
+              <li data-rule="upper">At least 1 capital letter (A-Z)</li>
+              <li data-rule="special">At least 1 special character (!@#$%^&amp;* etc.)</li>
+            </ul>
+
+            <div class="form-group">
+              <label for="resetConfirmPwd">Confirm new password <span class="required" aria-hidden="true">*</span></label>
+              <div class="pwd-wrapper">
+                <input type="password" id="resetConfirmPwd" name="confirm_password" required autocomplete="new-password" minlength="8">
+                <button type="button" class="pwd-toggle-btn" data-toggles="resetConfirmPwd" aria-label="Show password"></button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn" style="width: 100%;">Reset password &amp; sign in</button>
+
+            <div class="auth-secondary-actions">
+              <button type="button" id="resendCodeViewBtn" class="link-button">Send a new code</button>
+              <button type="button" id="backFromResetBtn" class="link-button">Back to sign in</button>
+            </div>
           </form>
 
           <div class="demo-accounts">
@@ -82,7 +151,14 @@
   <script>
     document.addEventListener('DOMContentLoaded', () => {
       const signInForm = document.getElementById('signInForm');
+      const forgotRequestForm = document.getElementById('forgotRequestForm');
+      const resetPasswordForm = document.getElementById('resetPasswordForm');
+      const cardTitle = document.getElementById('authCardTitle');
+      const cardDesc = document.getElementById('authCardDesc');
       const errorBox = document.getElementById('authError');
+      const successBox = document.getElementById('authSuccess');
+      const resetNewPwd = document.getElementById('resetNewPwd');
+      const resetRules = document.getElementById('resetPwdRules');
 
       const eyeOpen = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
       const eyeOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
@@ -99,6 +175,7 @@
       });
 
       function showError(message) {
+        clearSuccess();
         errorBox.textContent = message;
         errorBox.classList.add('is-shown');
         errorBox.scrollIntoView({ block: 'nearest' });
@@ -109,6 +186,71 @@
         errorBox.classList.remove('is-shown');
       }
 
+      function showSuccess(message) {
+        clearError();
+        successBox.textContent = message;
+        successBox.classList.add('is-shown');
+        successBox.scrollIntoView({ block: 'nearest' });
+      }
+
+      function clearSuccess() {
+        successBox.textContent = '';
+        successBox.classList.remove('is-shown');
+      }
+
+      function setAuthView(mode, { keepNotice = false } = {}) {
+        if (!keepNotice) {
+          clearError();
+          clearSuccess();
+        }
+        signInForm.hidden = mode !== 'signin';
+        forgotRequestForm.hidden = mode !== 'forgot';
+        resetPasswordForm.hidden = mode !== 'reset';
+
+        if (mode === 'forgot') {
+          cardTitle.textContent = 'Reset your password';
+          cardDesc.textContent = 'Enter your university ID to send a reset code to your registered email.';
+          const typedId = document.getElementById('signInId').value.trim();
+          const forgotId = document.getElementById('forgotId');
+          if (typedId && !forgotId.value.trim()) forgotId.value = typedId;
+          forgotId.focus();
+        } else if (mode === 'reset') {
+          cardTitle.textContent = 'Choose a new password';
+          cardDesc.textContent = 'Enter the 10-character code from your email and pick a new password.';
+          const idVal = document.getElementById('resetId').value.trim();
+          const codeVal = document.getElementById('resetCode').value.trim();
+          if (!idVal) document.getElementById('resetId').focus();
+          else if (!codeVal) document.getElementById('resetCode').focus();
+          else resetNewPwd.focus();
+        } else {
+          cardTitle.textContent = 'Ambo University complaints';
+          cardDesc.textContent = 'Sign in with the university ID and password from your paper.';
+          document.getElementById('signInId').focus();
+        }
+      }
+
+      document.getElementById('openForgotBtn').addEventListener('click', () => setAuthView('forgot'));
+      document.getElementById('backFromForgotBtn').addEventListener('click', () => setAuthView('signin'));
+      document.getElementById('backFromResetBtn').addEventListener('click', () => setAuthView('signin'));
+      document.getElementById('resendCodeViewBtn').addEventListener('click', () => {
+        const rid = document.getElementById('resetId').value.trim();
+        if (rid) document.getElementById('forgotId').value = rid;
+        setAuthView('forgot');
+      });
+      document.getElementById('alreadyHaveCodeBtn').addEventListener('click', () => {
+        const fid = document.getElementById('forgotId').value.trim();
+        if (fid) document.getElementById('resetId').value = fid;
+        setAuthView('reset');
+      });
+
+      resetNewPwd.addEventListener('input', () => {
+        const { checks } = window.AmboCMS.validatePasswordPolicy(resetNewPwd.value);
+        Object.keys(checks).forEach(key => {
+          const li = resetRules.querySelector('[data-rule="' + key + '"]');
+          if (li) li.classList.toggle('is-met', checks[key]);
+        });
+      });
+
       // Keep the button honest about what is happening, and stop a second submit.
       async function submitting(form, label, work) {
         const button = form.querySelector('button[type="submit"]');
@@ -118,7 +260,7 @@
         try {
           await work();
         } catch (err) {
-          showError(err && err.message ? err.message : 'We could not sign you in. Please try again.');
+          showError(err && err.message ? err.message : 'Something went wrong. Please try again.');
         } finally {
           button.disabled = false;
           button.textContent = original;
@@ -133,6 +275,7 @@
       signInForm.addEventListener('submit', (e) => {
         e.preventDefault();
         clearError();
+        clearSuccess();
         const id = document.getElementById('signInId').value.trim();
         const password = document.getElementById('signInPassword').value;
         if (!id || !password) {
@@ -157,11 +300,83 @@
         });
       });
 
+      forgotRequestForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearError();
+        clearSuccess();
+        const id = document.getElementById('forgotId').value.trim();
+        if (!id) {
+          showError('Enter your student or staff ID.');
+          return;
+        }
+
+        submitting(forgotRequestForm, 'Sending code...', async () => {
+          const res = await window.AmboCMS.forgotPassword(id);
+          if (res.ok) {
+            document.getElementById('resetId').value = id;
+            setAuthView('reset', { keepNotice: true });
+            showSuccess(res.message || 'If this account has a registered email address, a password reset code has been sent to it.');
+          } else {
+            showError(res.error || 'Could not send reset code right now. Please try again.');
+          }
+        });
+      });
+
+      resetPasswordForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        clearError();
+        clearSuccess();
+        const id = document.getElementById('resetId').value.trim();
+        const code = document.getElementById('resetCode').value.trim();
+        const pwd = resetNewPwd.value;
+        const confirm = document.getElementById('resetConfirmPwd').value;
+
+        if (!id || !code) {
+          showError('Enter your student or staff ID and the reset code from your email.');
+          return;
+        }
+        const policy = window.AmboCMS.validatePasswordPolicy(pwd);
+        if (!policy.valid) {
+          showError('Password must be at least 8 characters with a number, a capital letter, and a special character.');
+          return;
+        }
+        if (pwd !== confirm) {
+          showError('The two passwords do not match.');
+          return;
+        }
+
+        submitting(resetPasswordForm, 'Resetting password...', async () => {
+          const res = await window.AmboCMS.resetPassword(id, code, pwd);
+          if (res.ok && res.user) {
+            goToDashboard(res.user);
+          } else {
+            showError(res.error || 'Could not reset password. Check your ID and code, or request a new code.');
+          }
+        });
+      });
+
       // The demo roles, until real accounts are in use.
       document.querySelectorAll('[data-demo-role]').forEach(btn => {
         btn.addEventListener('click', () => window.AmboCMS.switchDemoRole(btn.dataset.demoRole));
       });
-      const preRole = new URLSearchParams(window.location.search).get('role');
+
+      const params = new URLSearchParams(window.location.search);
+      const resetParam = params.get('reset');
+      const idParam = params.get('id');
+      const modeParam = params.get('mode');
+      if (resetParam) {
+        document.getElementById('resetId').value = idParam ? idParam.trim() : '';
+        document.getElementById('resetCode').value = resetParam.trim();
+        setAuthView('reset');
+        if (window.history && window.history.replaceState) {
+          window.history.replaceState({}, '', window.location.pathname);
+        }
+      } else if (modeParam === 'forgot') {
+        if (idParam) document.getElementById('forgotId').value = idParam.trim();
+        setAuthView('forgot');
+      }
+
+      const preRole = params.get('role');
       if (preRole) {
         const legacy = { admin: 'hod', committee: 'dc', asdc: 'dc' };
         const wanted = legacy[preRole] || preRole;

@@ -722,12 +722,21 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $deactivatedLogin = AmboCMS\Security\AuthMiddleware::loadProfileById('u-t-old', [], $adb);
     assertSame(null, $deactivatedLogin, 'A deactivated account cannot sign in');
 
+    // Sysadmin email updates and validation
+    $expect(fn () => $rm->updateEmail($hodIT, 'u-t-1', 'x@ambou.edu.et'), 403, 'Only sysadmin can update account email');
+    $expect(fn () => $rm->updateEmail($sysA, 'u-t-1', 'not-an-email'), 422, 'Invalid email rejected');
+    $expect(fn () => $rm->updateEmail($sysA, 'u-t-1', 'user@users.ambo-cms.invalid'), 422, 'Internal .invalid email rejected');
+    $updatedEmail = $rm->updateEmail($sysA, 'u-t-1', 'eyuel.new@ambou.edu.et');
+    assertSame('eyuel.new@ambou.edu.et', $updatedEmail['email'] ?? null, 'Sysadmin updates existing account email');
+    $clearedEmail = $rm->updateEmail($sysA, 'u-t-1', '');
+    assertSame(null, $clearedEmail['email'] ?? null, 'Sysadmin can clear account email');
+
     $adb->exec("INSERT INTO role_change_requests (id, target_uuid, from_role, to_role, reason, status, requested_by, requested_at) VALUES ('req-legacy-1', 'u-t-1', 'teacher', 'dc', 'Legacy request', 'pending', 'u-sys-a', '2026-12-01T10:00:00Z')");
     $rejected = $rm->decideRequest($sysB, 'req-legacy-1', false, 'Superseded by single-admin policy');
     assertSame('rejected', $rejected['status'], 'Legacy pending role request can still be rejected');
 
     $actions = array_column($adb->query('SELECT action FROM admin_audit_log ORDER BY id')->fetchAll(), 'action');
-    foreach (['role_changed', 'role_change_rejected', 'account_created', 'account_deactivated', 'account_reactivated'] as $a) {
+    foreach (['role_changed', 'role_change_rejected', 'account_created', 'account_deactivated', 'account_reactivated', 'account_email_updated'] as $a) {
         assertTrue(in_array($a, $actions, true), "Admin log records {$a}");
     }
 
@@ -890,9 +899,11 @@ putenv('SUPABASE_URL=');
 if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $adb2 = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
     $adb2->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT,
-        telegram_chat_id TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, must_change_password INTEGER DEFAULT 1, temp_password TEXT, is_active INTEGER DEFAULT 1)');
+        email TEXT, telegram_chat_id TEXT, auth_email TEXT, auth_user_id TEXT, activated_at TEXT, must_change_password INTEGER DEFAULT 1, temp_password TEXT, is_active INTEGER DEFAULT 1)');
     $adb2->exec('CREATE TABLE activation_codes (id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id TEXT, code_hash TEXT, issued_by TEXT,
         issued_at TEXT, expires_at TEXT, used_at TEXT, attempts INTEGER DEFAULT 0, delivered_to TEXT)');
+    $adb2->exec('CREATE TABLE password_reset_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, profile_id TEXT, code_hash TEXT,
+        requested_at TEXT, expires_at TEXT, used_at TEXT, attempts INTEGER DEFAULT 0, delivered_to TEXT)');
     $adb2->exec('CREATE TABLE auth_attempts (id INTEGER PRIMARY KEY AUTOINCREMENT, identifier TEXT, kind TEXT, succeeded INTEGER, attempted_at TEXT)');
     $adb2->exec('CREATE TABLE admin_audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_uuid TEXT, actor_role TEXT, action TEXT,
         target_type TEXT, target_id TEXT, details TEXT, created_at TEXT)');
@@ -1049,6 +1060,70 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
         'Two IDs differing only in punctuation get different login addresses'
     );
     assertTrue(str_ends_with(AmboCMS\Auth\SupabaseAuthAdmin::authEmailFor('ugr/12345/16'), '.invalid'), 'Login addresses sit in reserved space, so no mail can ever go there');
+
+    // Self-service forgot/reset password via registered email + voluntary changePassword guard
+    $adb2->exec("DELETE FROM auth_attempts");
+    $adb2->exec("UPDATE profiles SET email = 'abebe.k@student.ambou.edu.et', must_change_password = 0 WHERE id = 'p-stu'");
+
+    // Voluntary changePassword requires current_password once must_change_password is false
+    $expect(fn () => $activation->changePassword(['id' => 'p-stu', 'role' => 'student'], 'Student#99', null), 422, 'Voluntary password change requires current password');
+    $expect(fn () => $activation->changePassword(['id' => 'p-stu', 'role' => 'student'], 'Student#99', 'WrongOld#1'), 401, 'Voluntary password change verifies current password');
+    $voluntary = $activation->changePassword(['id' => 'p-stu', 'role' => 'student'], 'Student#99', 'Strong@1');
+    assertTrue($voluntary['must_change_password'] === false, 'Voluntary password change succeeds with current password');
+
+    // Forgot password: unknown / no-email accounts return sent=false without throwing or minting tokens
+    $expect(fn () => $activation->requestPasswordReset('   ', '10.0.0.9'), 422, 'Empty ID rejected on forgot password');
+    $unknownReq = $activation->requestPasswordReset('ugr/99999/16', '10.0.0.9');
+    assertSame(false, $unknownReq['sent'], 'Unknown ID does not mint a reset token');
+    $noEmailReq = $activation->requestPasswordReset('ugr/77777/16', '10.0.0.9');
+    assertSame(false, $noEmailReq['sent'], 'Account without registered email does not mint a reset token');
+
+    // Registered email account gets a 10-char code hashed in password_reset_tokens
+    $resetReq1 = $activation->requestPasswordReset('UGR/12345/16', '10.0.0.9');
+    assertSame(true, $resetReq1['sent'], 'Registered email account mints reset token');
+    assertSame('ab***@student.ambou.edu.et', $resetReq1['delivered_to'], 'Audit destination masks email address');
+    assertTrue(preg_match('/^[0-9A-HJKMNP-TV-Z]{5}-[0-9A-HJKMNP-TV-Z]{5}$/', (string) $resetReq1['code']) === 1, 'Reset code uses 10-char readable alphabet');
+    $storedReset = $adb2->query('SELECT code_hash FROM password_reset_tokens WHERE used_at IS NULL')->fetch();
+    assertTrue($storedReset && $storedReset['code_hash'] !== $resetReq1['code'], 'Only hash of reset code is stored');
+
+    // Second request retires the first one
+    $resetReq2 = $activation->requestPasswordReset('ugr/12345/16', '10.0.0.9');
+    assertSame(1, (int) $adb2->query("SELECT COUNT(*) AS n FROM password_reset_tokens WHERE profile_id = 'p-stu' AND used_at IS NULL")->fetch()['n'], 'Only one live reset token per profile');
+    $expect(fn () => $activation->resetPassword('ugr/12345/16', (string) $resetReq1['code'], 'ResetPass#1', '10.0.0.9'), 401, 'Superseded reset code is rejected');
+
+    // Policy failure with valid code returns 422 without burning the code
+    $expect(fn () => $activation->resetPassword('ugr/12345/16', (string) $resetReq2['code'], 'weak', '10.0.0.9'), 422, 'Reset enforces password complexity');
+    $resetDone = $activation->resetPassword('ugr/12345/16', strtolower(str_replace('-', ' ', (string) $resetReq2['code'])), 'ResetPass#1', '10.0.0.9');
+    assertSame('student', $resetDone['user']['role'], 'Password reset signs user in');
+    assertTrue($resetDone['user']['must_change_password'] === false, 'Password reset clears must_change_password');
+    $expect(fn () => $activation->resetPassword('ugr/12345/16', (string) $resetReq2['code'], 'ResetPass#2', '10.0.0.9'), 401, 'Reset code is single-use');
+    assertTrue(!empty($activation->login('ugr/12345/16', 'ResetPass#1', '10.0.0.9')['session']['access_token']), 'User can sign in with reset password');
+
+    // 3rd request within 15 minutes works, 4th is throttled (429)
+    $resetReq3 = $activation->requestPasswordReset('ugr/12345/16', '10.0.0.9');
+    assertSame(true, $resetReq3['sent'], '3rd forgot-password request within window allowed');
+    $expect(fn () => $activation->requestPasswordReset('ugr/12345/16', '10.0.0.9'), 429, '4th forgot-password request within 15 minutes is throttled');
+
+    // 5 wrong code guesses burn the live reset token
+    $adb2->exec("DELETE FROM auth_attempts WHERE kind = 'reset'");
+    for ($i = 0; $i < 5; $i++) {
+        try { $activation->resetPassword('ugr/12345/16', 'ZZZZZ-ZZZZ' . $i, 'ResetPass#9', '10.0.0.9'); } catch (DomainException $e) { /* expected */ }
+    }
+    $expect(fn () => $activation->resetPassword('ugr/12345/16', (string) $resetReq3['code'], 'ResetPass#9', '10.0.0.9'), 401, 'Reset token burns after 5 wrong guesses');
+    $expect(fn () => $activation->resetPassword('ugr/12345/16', (string) $resetReq3['code'], 'ResetPass#9', '10.0.0.9'), 429, '6+ failed reset attempts trigger 15-minute throttle');
+
+    // Password reset email renders cleanly in HTML and plain text
+    $resetMail = [
+        'subject' => 'Reset your Ambo CMS password',
+        'heading' => 'Reset your password',
+        'lead' => 'Hello Person p-stu, someone asked to reset the password for your Ambo University CMS account (ugr/12345/16).',
+        'body' => ["Your one-time reset code is: {$resetReq3['code']}", 'This code works once and expires in 30 minutes.'],
+        'details' => ['Institutional ID' => 'ugr/12345/16', 'Reset code' => $resetReq3['code']],
+        'next' => 'Use the button below to choose a new password.',
+        'action' => ['label' => 'Choose a new password', 'url' => 'https://ambo-cms.vercel.app/login.html?reset=' . rawurlencode((string) $resetReq3['code']) . '&id=ugr%2F12345%2F16'],
+        'footer' => 'Ignore this email if you did not ask for it.',
+    ];
+    assertTrue(str_contains(NotificationRenderer::emailHtml($resetMail), (string) $resetReq3['code']) && str_contains(NotificationRenderer::emailText($resetMail), (string) $resetReq3['code']), 'Password reset email renders reset code in HTML and text');
 }
 
 

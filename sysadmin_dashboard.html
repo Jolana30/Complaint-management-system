@@ -202,6 +202,7 @@
       const ICON_REFRESH = svgIcon('<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>');
       const ICON_COPY = svgIcon('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>');
       const ICON_MAIL = svgIcon('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>');
+      const ICON_EDIT = svgIcon('<path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>');
       const ICON_CHEVRON = svgIcon('<polyline points="6 9 12 15 18 9"/>');
 
       // Accessible custom listbox select (replaces native select elements)
@@ -411,6 +412,41 @@
         }
       }
 
+      async function handleRowEditEmail(acc) {
+        const nextEmail = await A.promptDialog({
+          title: 'Update account email',
+          message: `${acc.fullName} (${acc.staffId})`,
+          label: 'Email address (leave blank to clear)',
+          inputType: 'email',
+          defaultValue: acc.email || '',
+          placeholder: 'name@ambou.edu.et',
+          required: false,
+          confirmLabel: 'Save Email'
+        });
+        if (nextEmail === null) return;
+        const clean = String(nextEmail).trim();
+        if (clean && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+          A.showToast('Enter a valid email address, or leave it blank.', 'danger');
+          return;
+        }
+        try {
+          if (serverLoaded) {
+            const res = await A.updateAccountEmailOnServer(acc.id, clean);
+            if (!res.ok) {
+              A.showToast(res.error || 'Could not update email address.', 'danger');
+              return;
+            }
+            A.showToast(clean ? 'Email address saved.' : 'Email address cleared.', 'success');
+            await loadServerAccounts();
+          } else {
+            A.adminUpdateEmail(acc.id, clean);
+            ok(clean ? 'Email address saved.' : 'Email address cleared.');
+          }
+        } catch (err) {
+          A.showToast(err.message || 'Could not update email address.', 'danger');
+        }
+      }
+
       async function handleRowSetActive(acc, makeActive, btn) {
         const cleanReason = await A.promptDialog({
           title: makeActive ? 'Reactivate account' : 'Deactivate account',
@@ -464,11 +500,25 @@
             const tr = document.createElement('tr');
 
             const mkCell = (label, node) => { const td = document.createElement('td'); td.dataset.label = label; td.appendChild(node); return td; };
-            const stack = (primary, sub) => {
+            const stack = (primary, sub, editAcc) => {
               const box = document.createElement('div');
               box.className = 'acc-stack';
               box.appendChild(text('span', primary, 'acc-primary'));
-              if (sub) box.appendChild(text('span', sub, 'acc-subtext'));
+              if (editAcc) {
+                const subRow = document.createElement('span');
+                subRow.className = 'acc-subtext';
+                subRow.style.display = 'flex';
+                subRow.style.alignItems = 'center';
+                subRow.style.gap = '6px';
+                subRow.appendChild(text('span', sub || 'No email'));
+                const editBtn = mkIconBtn(ICON_EDIT, sub ? 'Edit email address' : 'Add email address', () => handleRowEditEmail(editAcc));
+                editBtn.style.width = '24px';
+                editBtn.style.height = '24px';
+                subRow.appendChild(editBtn);
+                box.appendChild(subRow);
+              } else if (sub) {
+                box.appendChild(text('span', sub, 'acc-subtext'));
+              }
               return box;
             };
             const dotClass = !a.active ? 'status-dot-deactivated' : (a.pendingChange ? 'status-dot-pending' : 'status-dot-active');
@@ -537,7 +587,7 @@
             }
 
             tr.append(
-              mkCell('Account', stack(a.fullName + (a.staffId === me.staffId ? ' (you)' : ''), a.email)),
+              mkCell('Account', stack(a.fullName + (a.staffId === me.staffId ? ' (you)' : ''), a.email, a)),
               mkCell('ID', text('span', a.staffId, 'case-code cell-nowrap')),
               mkCell('Role & Department', stack(A.ROLE_NAMES[a.role] || a.role, a.department)),
               mkCell('Status', stLine),

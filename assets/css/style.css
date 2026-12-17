@@ -2658,6 +2658,80 @@ p.form-hint:has(+ .penalty-readout) {
 
 .auth-error.is-shown { display: block; }
 
+.auth-success {
+  display: none;
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+  font-size: var(--text-label);
+  color: var(--success);
+  background: var(--success-tint);
+  border-left: 3px solid var(--success);
+  border-radius: var(--radius-sm);
+}
+
+.auth-success.is-shown { display: block; }
+
+.auth-field-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.auth-forgot-link {
+  font-size: var(--text-caption);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-forgot-link:hover {
+  text-decoration: underline;
+}
+
+.auth-secondary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  font-size: var(--text-caption);
+}
+
+.pwd-rules-list {
+  list-style: none;
+  padding: 10px 12px;
+  margin: 10px 0 16px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  font-size: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.pwd-rules-list li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+}
+
+.pwd-rules-list li.is-met {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.pwd-rules-list li::before {
+  content: '○';
+  font-size: 0.85em;
+}
+
+.pwd-rules-list li.is-met::before {
+  content: '✓';
+}
+
 .demo-accounts {
   margin-top: 24px;
   padding-top: 20px;

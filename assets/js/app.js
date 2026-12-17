@@ -839,6 +839,19 @@
     return req;
   }
 
+  function adminUpdateEmail(accountId, email) {
+    requireSysadmin();
+    const target = getAccounts().find(a => a.id === accountId);
+    if (!target) throw new Error('Account not found.');
+    const clean = String(email || '').trim();
+    if (clean && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
+      throw new Error('Enter a valid email address, or leave it blank.');
+    }
+    const updated = updateAccount(target.id, { email: clean });
+    adminLog('Account email updated', `${updated.fullName} (${updated.staffId})`, clean ? 'Email saved.' : 'Email cleared.');
+    return updated;
+  }
+
   function adminSetActive(accountId, active, reason) {
     const me = requireSysadmin();
     const target = getAccounts().find(a => a.id === accountId);
@@ -2233,6 +2246,7 @@
   }
   const changeRoleOnServer = (id, role, reason) => postJson('api/admin/accounts.php', { action: 'change_role', id, role, reason });
   const setActiveOnServer = (id, active, reason) => postJson('api/admin/accounts.php', { action: 'set_active', id, active: !!active, reason });
+  const updateAccountEmailOnServer = (id, email) => postJson('api/admin/accounts.php', { action: 'update_email', id, email });
   const issueActivationCode = (profileId, delivery) => postJson('api/auth/issue_code.php', { profile_id: profileId, delivery });
   const issueTemporaryPassword = (profileId, delivery) => postJson('api/auth/issue_password.php', { profile_id: profileId, delivery });
 
@@ -2280,6 +2294,22 @@
     const res = await apiRequest('api/auth/activate.php', {
       method: 'POST',
       body: JSON.stringify({ institutional_id: institutionalId, code, password })
+    });
+    if (res.ok && res.session) setSession(res.session, res.user);
+    return res;
+  }
+
+  async function forgotPassword(institutionalId) {
+    return apiRequest('api/auth/forgot_password.php', {
+      method: 'POST',
+      body: JSON.stringify({ institutional_id: institutionalId })
+    });
+  }
+
+  async function resetPassword(institutionalId, code, newPassword) {
+    const res = await apiRequest('api/auth/reset_password.php', {
+      method: 'POST',
+      body: JSON.stringify({ institutional_id: institutionalId, code, new_password: newPassword })
     });
     if (res.ok && res.session) setSession(res.session, res.user);
     return res;
@@ -2483,7 +2513,7 @@
     });
   }
 
-  function showForcePasswordChangeModal({ currentPassword = '', onSuccess } = {}) {
+  function showPasswordChangeModal({ forced = true, currentPassword = '', onSuccess } = {}) {
     if (document.getElementById('forcePwdModalOverlay')) return;
 
     if (!document.getElementById('forcePwdModalStyles')) {
@@ -2506,6 +2536,9 @@
           width: 100%; max-width: 440px;
           padding: 28px;
           max-height: 92vh; overflow-y: auto;
+        }
+        .force-pwd-header {
+          display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
         }
         .force-pwd-dialog h2 {
           margin: 0 0 6px; font-size: 1.25rem; font-family: var(--font-serif, serif);
@@ -2542,16 +2575,35 @@
 
     const eyeOpen = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>';
     const eyeOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line></svg>';
+    const closeSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>';
+
+    const titleText = forced ? 'Change your temporary password' : 'Change your password';
+    const descText = forced
+      ? 'For better security, you must replace your temporary password before continuing.'
+      : 'Enter your current password and choose a strong new password.';
+    const currentFieldHtml = forced ? '' : `
+      <div class="form-group">
+        <label for="forceCurrentPwd">Current password <span class="required" aria-hidden="true">*</span></label>
+        <div class="force-pwd-pwd-wrap">
+          <input type="password" id="forceCurrentPwd" autocomplete="current-password" required>
+          <button type="button" class="force-pwd-eye" data-pwd-target="forceCurrentPwd" aria-label="Show password">${eyeOpen}</button>
+        </div>
+      </div>
+    `;
 
     overlay.innerHTML = `
       <div class="force-pwd-dialog">
-        <h2 id="forcePwdTitle">Change your temporary password</h2>
+        <div class="force-pwd-header">
+          <h2 id="forcePwdTitle">${titleText}</h2>
+          ${forced ? '' : `<button type="button" class="cms-dialog-close" id="forcePwdCloseBtn" aria-label="Close dialog">${closeSvg}</button>`}
+        </div>
         <p style="margin: 0 0 14px; color: var(--text-muted, #64748b); font-size: 0.92rem;">
-          ${user ? `Signed in as <strong>${escapeHtml(user.name)}</strong> (${escapeHtml(user.institutional_id || '')}). ` : ''}
-          For better security, you must replace your temporary password before continuing.
+          ${user ? `Signed in as <strong>${escapeHtml(user.name)}</strong> (${escapeHtml(user.institutional_id || user.staffId || user.studentId || '')}). ` : ''}
+          ${descText}
         </p>
         <p class="auth-error" id="forcePwdError" role="alert" style="margin-bottom: 12px;"></p>
         <form id="forcePwdForm" novalidate>
+          ${currentFieldHtml}
           <div class="form-group">
             <label for="forceNewPwd">New password <span class="required" aria-hidden="true">*</span></label>
             <div class="force-pwd-pwd-wrap">
@@ -2572,20 +2624,44 @@
               <button type="button" class="force-pwd-eye" data-pwd-target="forceConfirmPwd" aria-label="Show password">${eyeOpen}</button>
             </div>
           </div>
-          <button type="submit" class="btn btn-primary" id="forcePwdSubmit" style="width: 100%; margin-top: 6px;">Save new password &amp; continue</button>
+          <button type="submit" class="btn btn-primary" id="forcePwdSubmit" style="width: 100%; margin-top: 6px;">${forced ? 'Save new password &amp; continue' : 'Update password'}</button>
         </form>
         <div style="text-align: center; margin-top: 14px;">
-          <button type="button" class="link-button" id="forcePwdLogout" style="font-size: 0.85rem;">Sign out and use another account</button>
+          ${forced
+            ? '<button type="button" class="link-button" id="forcePwdLogout" style="font-size: 0.85rem;">Sign out and use another account</button>'
+            : '<button type="button" class="link-button" id="forcePwdCancelBtn" style="font-size: 0.85rem;">Cancel</button>'}
         </div>
       </div>
     `;
     document.body.appendChild(overlay);
 
+    const currentInput = document.getElementById('forceCurrentPwd');
     const newInput = document.getElementById('forceNewPwd');
     const confirmInput = document.getElementById('forceConfirmPwd');
     const errEl = document.getElementById('forcePwdError');
     const submitBtn = document.getElementById('forcePwdSubmit');
     const rulesList = document.getElementById('forcePwdRules');
+
+    function closeModal() {
+      document.removeEventListener('keydown', onEscape, true);
+      overlay.remove();
+    }
+    function onEscape(e) {
+      if (!forced && e.key === 'Escape') {
+        e.preventDefault();
+        closeModal();
+      }
+    }
+    if (!forced) {
+      document.addEventListener('keydown', onEscape, true);
+      overlay.addEventListener('click', (e) => {
+        if (e.target === overlay) closeModal();
+      });
+      const closeBtn = document.getElementById('forcePwdCloseBtn');
+      const cancelBtn = document.getElementById('forcePwdCancelBtn');
+      if (closeBtn) closeBtn.addEventListener('click', closeModal);
+      if (cancelBtn) cancelBtn.addEventListener('click', closeModal);
+    }
 
     overlay.querySelectorAll('.force-pwd-eye').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2606,18 +2682,29 @@
     }
     newInput.addEventListener('input', updateRules);
 
-    document.getElementById('forcePwdLogout').addEventListener('click', () => {
-      overlay.remove();
-      logout();
-    });
+    const logoutBtn = document.getElementById('forcePwdLogout');
+    if (logoutBtn) {
+      logoutBtn.addEventListener('click', () => {
+        closeModal();
+        logout();
+      });
+    }
 
     document.getElementById('forcePwdForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       errEl.textContent = '';
       errEl.classList.remove('is-shown');
 
+      const curPwd = forced ? currentPassword : (currentInput ? currentInput.value : '');
       const pwd = newInput.value;
       const confirm = confirmInput.value;
+
+      if (!forced && !curPwd) {
+        errEl.textContent = 'Enter your current password.';
+        errEl.classList.add('is-shown');
+        if (currentInput) currentInput.focus();
+        return;
+      }
       const policy = validatePasswordPolicy(pwd);
       if (!policy.valid) {
         errEl.textContent = 'Password must be at least 8 characters with a number, a capital letter, and a special character.';
@@ -2629,8 +2716,10 @@
         errEl.classList.add('is-shown');
         return;
       }
-      if (currentPassword && pwd === currentPassword) {
-        errEl.textContent = 'Choose a new password different from your temporary password.';
+      if (curPwd && pwd === curPwd) {
+        errEl.textContent = forced
+          ? 'Choose a new password different from your temporary password.'
+          : 'Choose a new password different from your current password.';
         errEl.classList.add('is-shown');
         return;
       }
@@ -2639,9 +2728,9 @@
       const orig = submitBtn.textContent;
       submitBtn.textContent = 'Saving password...';
       try {
-        const res = await changePassword(pwd, currentPassword);
+        const res = await changePassword(pwd, curPwd);
         if (res.ok) {
-          overlay.remove();
+          closeModal();
           showToast('Password updated successfully.', 'success', 2000);
           if (typeof onSuccess === 'function') onSuccess(res.user || getCurrentUser());
         } else {
@@ -2657,7 +2746,11 @@
       }
     });
 
-    setTimeout(() => newInput.focus(), 50);
+    setTimeout(() => (currentInput || newInput).focus(), 50);
+  }
+
+  function showForcePasswordChangeModal(opts = {}) {
+    return showPasswordChangeModal({ ...opts, forced: true });
   }
 
   const HOME_PAGES = {
@@ -2807,23 +2900,27 @@
       teacher: { roleName: 'Course Instructor / Faculty', idLabel: 'Faculty ID', fallbackId: 'FAC/4891/08', deptLabel: 'Department', fallbackDept: 'Information Technology' },
       hod: { roleName: 'Department Head (HoD)', idLabel: 'Administrator ID', fallbackId: 'HOD/1022/02', deptLabel: 'Academic Department', fallbackDept: 'Department of Information Technology' },
       gender: { roleName: 'Gender Directorate (read-only)', idLabel: 'Directorate ID', fallbackId: 'DIR/5512/03', deptLabel: 'Access', fixedDept: 'Reads gender-related disciplinary cases; Disciplinary Committee decides them' },
-      dc: { roleName: 'Disciplinary Committee Chair ', idLabel: 'Committee ID', fallbackId: 'UDC/7710/05', deptLabel: 'Statutory Authority', fixedDept: 'Disciplinary Committee' },
+      dc: { roleName: 'Disciplinary Committee Chair', idLabel: 'Committee ID', fallbackId: 'UDC/7710/05', deptLabel: 'Statutory Authority', fixedDept: 'Disciplinary Committee' },
+      vpaa: { roleName: 'Vice President for Academic Affairs', idLabel: 'Executive ID', fallbackId: 'VPAA/0002/03', deptLabel: 'Academic Affairs', fixedDept: 'Office of the Vice President for Academic Affairs' },
       president: { roleName: 'University President & Executive', idLabel: 'Executive ID', fallbackId: 'EXEC/0001/01', deptLabel: 'Executive Authority', fixedDept: 'Office of the President & Vice President for Academic Affairs' },
+      sysadmin: { roleName: 'System Administrator (ICT)', idLabel: 'Staff ID', fallbackId: 'ICT/0007/10', deptLabel: 'Office', fallbackDept: 'ICT Directorate' },
     };
     const meta = roleCardMeta[active.role];
     const roleName = meta ? meta.roleName : 'Undergraduate Student';
     const idLabel = meta ? meta.idLabel : 'Student ID';
-    const idVal = meta ? (active.staffId || meta.fallbackId) : (active.studentId || 'ugr/12345/16');
+    const idVal = active.institutional_id || (meta ? (active.staffId || meta.fallbackId) : (active.studentId || 'ugr/12345/16'));
     const deptLabel = meta ? meta.deptLabel : 'Department';
     const deptName = meta ? (meta.fixedDept || active.department || meta.fallbackDept) : (active.department || 'Information Technology');
+    const signedIn = isSignedIn();
+    const initialEmail = active.email || '';
 
     popover.innerHTML = `
       <div class="telegram-card-header">
         <div class="telegram-user-info">
-          <div class="telegram-avatar-badge">${initial}</div>
+          <div class="telegram-avatar-badge">${escapeHtml(initial)}</div>
           <div class="telegram-meta">
-            <h3>${active.name}</h3>
-            <p>${idVal}</p>
+            <h3>${escapeHtml(active.name || '')}</h3>
+            <p>${escapeHtml(idVal)}</p>
           </div>
         </div>
         <button type="button" id="teleCloseBtn" class="telegram-close-btn" aria-label="Close profile popover">
@@ -2836,30 +2933,116 @@
       <div class="telegram-card-body">
         <div class="telegram-detail-row">
           <span class="telegram-label">Full Name</span>
-          <span class="telegram-value">${active.name}</span>
+          <span class="telegram-value">${escapeHtml(active.name || '')}</span>
         </div>
         <div class="telegram-detail-row">
-          <span class="telegram-label">${idLabel}</span>
-          <span class="telegram-value" style="font-variant-numeric: tabular-nums;">${idVal}</span>
+          <span class="telegram-label">${escapeHtml(idLabel)}</span>
+          <span class="telegram-value" style="font-variant-numeric: tabular-nums;">${escapeHtml(idVal)}</span>
         </div>
         <div class="telegram-detail-row">
           <span class="telegram-label">Institutional Role</span>
-          <span class="telegram-value">${roleName}</span>
+          <span class="telegram-value">${escapeHtml(roleName)}</span>
         </div>
         <div class="telegram-detail-row">
-          <span class="telegram-label">${deptLabel}</span>
-          <span class="telegram-value">${deptName}</span>
+          <span class="telegram-label">${escapeHtml(deptLabel)}</span>
+          <span class="telegram-value">${escapeHtml(deptName)}</span>
         </div>
         <div class="popover-notif-box">
           <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">
             Alerts by Telegram and email
           </div>
+          <form id="popoverEmailForm" class="popover-email-form" novalidate>
+            <label class="telegram-label" for="popoverEmailInput">Email for password resets &amp; alerts</label>
+            <div class="popover-email-row">
+              <input type="email" id="popoverEmailInput" value="${escapeHtml(initialEmail)}" placeholder="name@ambou.edu.et" autocomplete="email" spellcheck="false">
+              <button type="submit" id="popoverSaveEmailBtn" class="btn btn-secondary btn-sm">Save</button>
+            </div>
+            <label class="popover-email-check">
+              <input type="checkbox" id="popoverNotifyEmail" checked>
+              <span>Receive case updates by email</span>
+            </label>
+          </form>
           <button type="button" id="popoverConnectTgBtn" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;font-size:0.8rem;">
             Connect Telegram
           </button>
         </div>
+        ${signedIn ? `
+        <div class="popover-security-box">
+          <button type="button" id="popoverChangePwdBtn" class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;font-size:0.8rem;">
+            Change Password
+          </button>
+        </div>
+        ` : ''}
       </div>
     `;
+
+    let prefsLoaded = false;
+    async function loadPopoverPrefs() {
+      if (!signedIn || prefsLoaded) return;
+      prefsLoaded = true;
+      const res = await fetchNotificationPrefs();
+      if (!res.ok || !res.preferences) return;
+      const prefs = res.preferences;
+      const emailEl = document.getElementById('popoverEmailInput');
+      const notifyEl = document.getElementById('popoverNotifyEmail');
+      const tgBtn = document.getElementById('popoverConnectTgBtn');
+      if (emailEl && prefs.email !== undefined) emailEl.value = prefs.email || '';
+      if (notifyEl && prefs.notify_email !== undefined) notifyEl.checked = isFlagActive(prefs.notify_email);
+      if (tgBtn && (prefs.telegram_linked === true || prefs.telegram_linked === 't' || prefs.telegram_linked === 'true' || prefs.telegram_linked === 1)) {
+        tgBtn.textContent = prefs.telegram_username ? `Telegram linked (@${prefs.telegram_username})` : 'Telegram linked (Reconnect)';
+      }
+    }
+
+    const emailForm = document.getElementById('popoverEmailForm');
+    if (emailForm) {
+      emailForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        const emailInput = document.getElementById('popoverEmailInput');
+        const notifyCheck = document.getElementById('popoverNotifyEmail');
+        const saveBtn = document.getElementById('popoverSaveEmailBtn');
+        const email = String(emailInput ? emailInput.value : '').trim();
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          showToast('Enter a valid email address, or leave it blank.', 'danger');
+          if (emailInput) emailInput.focus();
+          return;
+        }
+        if (!signedIn) {
+          const cur = getCurrentUser();
+          if (cur) setCurrentUser({ ...cur, email });
+          showToast('Demo preview: email saved for this session.', 'info');
+          return;
+        }
+        const orig = saveBtn.textContent;
+        saveBtn.disabled = true;
+        saveBtn.textContent = '...';
+        try {
+          const res = await saveNotificationPrefs({
+            email,
+            notify_email: notifyCheck ? !!notifyCheck.checked : true,
+          });
+          if (res.ok) {
+            const cur = getCurrentUser();
+            if (cur) setCurrentUser({ ...cur, email });
+            showToast('Email and notification settings saved.', 'success');
+          } else {
+            showToast(res.error || 'Could not save email settings.', 'danger');
+          }
+        } finally {
+          saveBtn.disabled = false;
+          saveBtn.textContent = orig;
+        }
+      });
+    }
+
+    const changePwdBtn = document.getElementById('popoverChangePwdBtn');
+    if (changePwdBtn) {
+      changePwdBtn.onclick = (e) => {
+        e.stopPropagation();
+        closePopover();
+        showPasswordChangeModal({ forced: false });
+      };
+    }
 
     const closeBtn = document.getElementById('teleCloseBtn');
     if (closeBtn) {
@@ -2893,6 +3076,7 @@
       popover.classList.add('open');
       const trig = document.getElementById('navProfileTrigger');
       if (trig) trig.classList.add('active');
+      loadPopoverPrefs();
     }
 
     function closePopover() {
@@ -3535,6 +3719,10 @@
     return apiRequest('api/telegram/link.php', { method: 'POST', body: '{}' });
   }
 
+  async function fetchNotificationPrefs() {
+    return apiRequest('api/notifications/preferences.php', { method: 'GET' });
+  }
+
   async function saveNotificationPrefs(prefs) {
     return apiRequest('api/notifications/preferences.php', {
       method: 'POST',
@@ -3859,6 +4047,7 @@
     adminChangeRole,
     adminDecideRequest,
     adminSetActive,
+    adminUpdateEmail,
     getPendingRoleRequests,
     getAdminLog,
     getCurrentSemester,
@@ -3894,13 +4083,17 @@
     signIn,
     changePassword,
     activateAccount,
+    forgotPassword,
+    resetPassword,
     fetchAccounts,
     createAccountOnServer,
     changeRoleOnServer,
     setActiveOnServer,
+    updateAccountEmailOnServer,
     issueActivationCode,
     issueTemporaryPassword,
     validatePasswordPolicy,
+    showPasswordChangeModal,
     showForcePasswordChangeModal,
     alertDialog,
     confirmDialog,
@@ -3910,6 +4103,7 @@
     getSession,
     homePageFor,
     requestTelegramLink,
+    fetchNotificationPrefs,
     saveNotificationPrefs,
     fetchConductData,
     submitConductAction,

@@ -20,11 +20,16 @@ final class AccountActivation
     private const CODE_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
     private const CODE_LENGTH = 10;
     private const CODE_LIFETIME = '+7 days';
+    private const RESET_LIFETIME = '+30 minutes';
     private const MAX_CODE_ATTEMPTS = 5;
     private const MAX_LOGIN_ATTEMPTS = 3;
     private const LOGIN_WINDOW_MINUTES = 5;
     private const MAX_ACTIVATE_ATTEMPTS = 6;
     private const ACTIVATE_WINDOW_MINUTES = 15;
+    private const MAX_FORGOT_ATTEMPTS = 3;
+    private const FORGOT_WINDOW_MINUTES = 15;
+    private const MAX_RESET_ATTEMPTS = 6;
+    private const RESET_WINDOW_MINUTES = 15;
     private const MAX_IP_ATTEMPTS_PER_WINDOW = 15;
     private const MIN_PASSWORD_LENGTH = 8;
 
@@ -112,23 +117,14 @@ final class AccountActivation
 
         $this->assertPasswordIsUsable($newPassword, $profile);
 
-        $row = $this->liveCodeFor((string) $profile['id']);
+        $row = $this->liveTokenFor('activation_codes', (string) $profile['id'], 'issued_at');
         if ($row === null) {
             $this->recordAttempt($identifier, 'activate', false, $clientIp);
             throw new DomainException($wrongPair, 401);
         }
 
         if (!hash_equals((string) $row['code_hash'], self::hashCode(self::normalizeCode($code)))) {
-            $attempts = (int) $row['attempts'] + 1;
-            $this->pdo->prepare(
-                'UPDATE activation_codes SET attempts = :n, used_at = CASE WHEN :n2 >= :max THEN :now ELSE used_at END WHERE id = :id'
-            )->execute([
-                'n' => $attempts,
-                'n2' => $attempts,
-                'max' => self::MAX_CODE_ATTEMPTS,
-                'now' => self::stamp(),
-                'id' => $row['id'],
-            ]);
+            $this->recordWrongCodeGuess('activation_codes', $row);
             $this->recordAttempt($identifier, 'activate', false, $clientIp);
             throw new DomainException($wrongPair, 401);
         }
@@ -192,7 +188,11 @@ final class AccountActivation
         if ($authEmail === '' || $authUserId === '') {
             throw new DomainException('This account is not configured for login yet.', 409);
         }
-        if ($currentPassword !== null && $currentPassword !== '') {
+        if ($currentPassword === null || $currentPassword === '') {
+            if (!self::requiresPasswordChange($profile)) {
+                throw new DomainException('Enter your current password to set a new one.', 422);
+            }
+        } else {
             if ($newPassword === $currentPassword) {
                 throw new DomainException('Choose a new password that is different from your current password.', 422);
             }
@@ -220,6 +220,121 @@ final class AccountActivation
     }
 
     /**
+     * Request a self-service password reset code sent strictly to the user's previously
+     * registered email address (profiles.email). Never reveals whether the ID or email exists.
+     *
+     * @return array{sent: bool, code: ?string, expires_at: ?string, delivered_to: ?string, profile: ?array<string, string>}
+     */
+    public function requestPasswordReset(string $institutionalId, string $clientIp = ''): array
+    {
+        $identifier = strtolower(trim($institutionalId));
+        if ($identifier === '') {
+            throw new DomainException('Enter your student or staff ID.', 422);
+        }
+        $this->assertNotThrottled($identifier, 'forgot', $clientIp);
+        $this->recordAttempt($identifier, 'forgot', true, $clientIp);
+
+        $profile = $this->profileByInstitutionalId($identifier);
+        $email = $profile !== null ? trim((string) ($profile['email'] ?? '')) : '';
+        $domain = strtolower((string) substr(strrchr($email, '@') ?: '', 1));
+        if ($profile === null
+            || !$this->isActive($profile)
+            || $email === ''
+            || filter_var($email, FILTER_VALIDATE_EMAIL) === false
+            || $domain === 'invalid'
+            || str_ends_with($domain, '.invalid')) {
+            return ['sent' => false, 'code' => null, 'expires_at' => null, 'delivered_to' => null, 'profile' => null];
+        }
+
+        $code = $this->generateCode();
+        $expiresAt = self::stamp(strtotime(self::RESET_LIFETIME) ?: time());
+        $masked = self::maskEmail($email);
+
+        SupabaseDb::transaction($this->pdo, function () use ($profile, $code, $expiresAt, $masked): void {
+            SupabaseDb::update($this->pdo, 'password_reset_tokens', ['used_at' => self::stamp()], ['profile_id' => $profile['id'], 'used_at' => null]);
+            SupabaseDb::insert($this->pdo, 'password_reset_tokens', [
+                'profile_id' => $profile['id'],
+                'code_hash' => self::hashCode($code),
+                'requested_at' => self::stamp(),
+                'expires_at' => $expiresAt,
+                'delivered_to' => $masked,
+            ]);
+            AdminLog::append($this->pdo, ['id' => $profile['id'], 'role' => $profile['role']], 'password_reset_requested', 'profile', (string) $profile['id'], [
+                'institutional_id' => $profile['institutional_id'],
+                'sent_to' => $masked,
+            ]);
+        });
+
+        return [
+            'sent' => true,
+            'code' => $code,
+            'expires_at' => $expiresAt,
+            'delivered_to' => $masked,
+            'profile' => self::profileSummary($profile),
+        ];
+    }
+
+    /**
+     * Redeem a password reset code sent to the user's registered email and set a new password.
+     *
+     * @return array{session: array<string, mixed>, user: array<string, mixed>}
+     */
+    public function resetPassword(string $institutionalId, string $code, string $newPassword, string $clientIp = ''): array
+    {
+        $identifier = strtolower(trim($institutionalId));
+        $this->assertNotThrottled($identifier, 'reset', $clientIp);
+
+        $profile = $this->profileByInstitutionalId($identifier);
+        $wrongPair = 'That ID and reset code do not match or have expired. Request a new reset code if needed.';
+        if ($profile === null || !$this->isActive($profile)) {
+            $this->recordAttempt($identifier, 'reset', false, $clientIp);
+            throw new DomainException($wrongPair, 401);
+        }
+
+        $row = $this->liveTokenFor('password_reset_tokens', (string) $profile['id'], 'requested_at');
+        if ($row === null) {
+            $this->recordAttempt($identifier, 'reset', false, $clientIp);
+            throw new DomainException($wrongPair, 401);
+        }
+
+        if (!hash_equals((string) $row['code_hash'], self::hashCode(self::normalizeCode($code)))) {
+            $this->recordWrongCodeGuess('password_reset_tokens', $row);
+            $this->recordAttempt($identifier, 'reset', false, $clientIp);
+            throw new DomainException($wrongPair, 401);
+        }
+
+        $this->assertPasswordIsUsable($newPassword, $profile);
+        $synced = $this->syncDirectoryPassword($profile, $newPassword);
+        $now = self::stamp();
+
+        SupabaseDb::transaction($this->pdo, function () use ($row, $profile, $synced, $now): void {
+            SupabaseDb::update($this->pdo, 'password_reset_tokens', ['used_at' => $now], ['id' => $row['id']]);
+            if ($synced['created']) {
+                SupabaseDb::update($this->pdo, 'profiles', [
+                    'auth_email' => $synced['auth_email'],
+                    'auth_user_id' => $synced['auth_user_id'],
+                ], ['id' => $profile['id']]);
+            }
+            SupabaseDb::exec(
+                $this->pdo,
+                'UPDATE profiles SET must_change_password = false, temp_password = NULL, activated_at = COALESCE(activated_at, :now) WHERE id = :id',
+                ['now' => $now, 'id' => $profile['id']]
+            );
+            AdminLog::append($this->pdo, ['id' => $profile['id'], 'role' => $profile['role']], 'password_reset_self', 'profile', (string) $profile['id'], [
+                'institutional_id' => $profile['institutional_id'],
+            ]);
+        });
+
+        $this->recordAttempt($identifier, 'reset', true, $clientIp);
+        $session = $this->auth->signIn($synced['auth_email'], $newPassword);
+        if ($session === null) {
+            throw new DomainException('Your password was reset. Please sign in with it now.', 409);
+        }
+
+        return ['session' => $session, 'user' => self::publicUser($this->profileById((string) $profile['id']))];
+    }
+
+    /**
      * @param array<string, mixed> $actor
      * @return array{password: string, delivered_to: string, profile: array<string, mixed>}
      */
@@ -240,20 +355,13 @@ final class AccountActivation
     private function mintTemporaryPassword(array $target, array $actor, string $destination): array
     {
         $tempPassword = self::generateTemporaryPassword();
-        $authUserId = (string) ($target['auth_user_id'] ?? '');
-        $authEmail = (string) ($target['auth_email'] ?? '');
-
-        if ($authUserId === '') {
-            if ($authEmail === '') {
-                $authEmail = SupabaseAuthAdmin::authEmailFor((string) $target['institutional_id']);
-            }
-            $authUserId = $this->auth->createUser($authEmail, $tempPassword, ['full_name' => (string) $target['full_name']]);
-            $patch = ['auth_email' => $authEmail, 'auth_user_id' => $authUserId, 'temp_password' => $tempPassword];
-        } else {
-            $this->auth->setPassword($authUserId, $tempPassword);
-            $patch = ['temp_password' => $tempPassword];
+        $synced = $this->syncDirectoryPassword($target, $tempPassword);
+        $patch = ['temp_password' => $tempPassword, 'must_change_password' => 'true'];
+        if ($synced['created']) {
+            $patch['auth_email'] = $synced['auth_email'];
+            $patch['auth_user_id'] = $synced['auth_user_id'];
         }
-        SupabaseDb::update($this->pdo, 'profiles', $patch + ['must_change_password' => 'true'], ['id' => $target['id']]);
+        SupabaseDb::update($this->pdo, 'profiles', $patch, ['id' => $target['id']]);
 
         AdminLog::append($this->pdo, $actor, 'temporary_password_issued', 'profile', (string) $target['id'], [
             'institutional_id' => $target['institutional_id'],
@@ -266,6 +374,26 @@ final class AccountActivation
             'delivered_to' => $destination,
             'profile' => self::profileSummary($target),
         ];
+    }
+
+    /**
+     * Update the Supabase Auth password for a profile, provisioning the login first if missing.
+     *
+     * @return array{auth_email: string, auth_user_id: string, created: bool}
+     */
+    private function syncDirectoryPassword(array $target, string $password): array
+    {
+        $authUserId = (string) ($target['auth_user_id'] ?? '');
+        $authEmail = (string) ($target['auth_email'] ?? '');
+        if ($authEmail === '') {
+            $authEmail = SupabaseAuthAdmin::authEmailFor((string) $target['institutional_id']);
+        }
+        if ($authUserId === '') {
+            $authUserId = $this->auth->createUser($authEmail, $password, ['full_name' => (string) $target['full_name']]);
+            return ['auth_email' => $authEmail, 'auth_user_id' => $authUserId, 'created' => true];
+        }
+        $this->auth->setPassword($authUserId, $password);
+        return ['auth_email' => $authEmail, 'auth_user_id' => $authUserId, 'created' => false];
     }
 
     /** @return array<string, mixed> */
@@ -357,18 +485,22 @@ final class AccountActivation
 
     private function assertNotThrottled(string $identifier, string $kind, string $clientIp): void
     {
-        $windowMinutes = $kind === 'login' ? self::LOGIN_WINDOW_MINUTES : self::ACTIVATE_WINDOW_MINUTES;
-        $maxAccount = $kind === 'login' ? self::MAX_LOGIN_ATTEMPTS : self::MAX_ACTIVATE_ATTEMPTS;
+        [$windowMinutes, $maxAccount, $resetOnSuccess, $onlyFailures] = match ($kind) {
+            'login' => [self::LOGIN_WINDOW_MINUTES, self::MAX_LOGIN_ATTEMPTS, true, true],
+            'forgot' => [self::FORGOT_WINDOW_MINUTES, self::MAX_FORGOT_ATTEMPTS, false, false],
+            'reset' => [self::RESET_WINDOW_MINUTES, self::MAX_RESET_ATTEMPTS, true, true],
+            default => [self::ACTIVATE_WINDOW_MINUTES, self::MAX_ACTIVATE_ATTEMPTS, false, true],
+        };
 
-        if ($this->countRecentFailures($identifier, $kind, $windowMinutes, resetOnSuccess: $kind === 'login') >= $maxAccount) {
+        if ($this->countRecentFailures($identifier, $kind, $windowMinutes, $resetOnSuccess, $onlyFailures) >= $maxAccount) {
             throw new DomainException("Too many attempts. Wait {$windowMinutes} minutes and try again.", 429);
         }
-        if ($clientIp !== '' && $this->countRecentFailures('ip:' . $clientIp, $kind, $windowMinutes, resetOnSuccess: false) >= self::MAX_IP_ATTEMPTS_PER_WINDOW) {
+        if ($clientIp !== '' && $this->countRecentFailures('ip:' . $clientIp, $kind, $windowMinutes, false, $onlyFailures) >= self::MAX_IP_ATTEMPTS_PER_WINDOW) {
             throw new DomainException("Too many attempts from this network. Wait {$windowMinutes} minutes and try again.", 429);
         }
     }
 
-    private function countRecentFailures(string $identifier, string $kind, int $windowMinutes, bool $resetOnSuccess): int
+    private function countRecentFailures(string $identifier, string $kind, int $windowMinutes, bool $resetOnSuccess, bool $onlyFailures = true): int
     {
         $since = self::stamp(time() - ($windowMinutes * 60));
         $lastOkId = 0;
@@ -382,10 +514,11 @@ final class AccountActivation
             $lastOkId = (int) ($okRow['last_ok_id'] ?? 0);
         }
 
+        $failureClause = $onlyFailures ? 'AND NOT succeeded ' : '';
         $row = SupabaseDb::findOne(
             $this->pdo,
-            'SELECT COUNT(*) AS n FROM auth_attempts
-             WHERE kind = :kind AND NOT succeeded AND attempted_at > :since AND identifier = :id AND id > :last_ok_id',
+            "SELECT COUNT(*) AS n FROM auth_attempts
+             WHERE kind = :kind {$failureClause}AND attempted_at > :since AND identifier = :id AND id > :last_ok_id",
             ['kind' => $kind, 'since' => $since, 'id' => $identifier, 'last_ok_id' => $lastOkId]
         );
         return (int) ($row['n'] ?? 0);
@@ -418,15 +551,48 @@ final class AccountActivation
     }
 
     /** @return array<string, mixed>|null */
-    private function liveCodeFor(string $profileId): ?array
+    private function liveTokenFor(string $table, string $profileId, string $orderColumn): ?array
     {
+        if (!in_array($table, ['activation_codes', 'password_reset_tokens'], true)
+            || !in_array($orderColumn, ['issued_at', 'requested_at'], true)) {
+            throw new \InvalidArgumentException('Unsupported token table.');
+        }
         return SupabaseDb::findOne(
             $this->pdo,
-            'SELECT * FROM activation_codes
+            "SELECT * FROM {$table}
              WHERE profile_id = :pid AND used_at IS NULL AND expires_at > :now AND attempts < :max
-             ORDER BY issued_at DESC LIMIT 1',
+             ORDER BY {$orderColumn} DESC LIMIT 1",
             ['pid' => $profileId, 'now' => self::stamp(), 'max' => self::MAX_CODE_ATTEMPTS]
         );
+    }
+
+    /** @param array<string, mixed> $row */
+    private function recordWrongCodeGuess(string $table, array $row): void
+    {
+        if (!in_array($table, ['activation_codes', 'password_reset_tokens'], true)) {
+            throw new \InvalidArgumentException('Unsupported token table.');
+        }
+        $attempts = (int) $row['attempts'] + 1;
+        $this->pdo->prepare(
+            "UPDATE {$table} SET attempts = :n, used_at = CASE WHEN :n2 >= :max THEN :now ELSE used_at END WHERE id = :id"
+        )->execute([
+            'n' => $attempts,
+            'n2' => $attempts,
+            'max' => self::MAX_CODE_ATTEMPTS,
+            'now' => self::stamp(),
+            'id' => $row['id'],
+        ]);
+    }
+
+    public static function maskEmail(string $email): string
+    {
+        $parts = explode('@', trim($email), 2);
+        if (count($parts) !== 2) {
+            return '***';
+        }
+        [$local, $domain] = $parts;
+        $prefix = mb_substr($local, 0, min(2, mb_strlen($local)));
+        return $prefix . '***@' . $domain;
     }
 
     private function isActive(array $profile): bool

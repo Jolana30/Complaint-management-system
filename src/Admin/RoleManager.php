@@ -48,7 +48,7 @@ final class RoleManager
         self::requireSysadmin($actor);
         $name = trim((string) ($input['full_name'] ?? ''));
         $staffId = trim((string) ($input['institutional_id'] ?? ''));
-        $email = trim((string) ($input['email'] ?? ''));
+        $email = self::normalizeOptionalEmail((string) ($input['email'] ?? ''));
         $role = AuthMiddleware::normalizeRole((string) ($input['role'] ?? ''));
         $department = trim((string) ($input['department'] ?? ''));
 
@@ -62,9 +62,6 @@ final class RoleManager
             throw new DomainException('Choose a valid role.', 422);
         }
         $staffId = self::validateInstitutionalId($staffId, $role);
-        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
-            throw new DomainException('That email address does not look right. You can also leave it blank.', 422);
-        }
         if ($department === '') {
             throw new DomainException('Enter the department.', 422);
         }
@@ -84,7 +81,7 @@ final class RoleManager
                 'institutional_id' => $staffId,
                 'role' => $role,
                 'department' => $department,
-                'email' => $email !== '' ? $email : null,
+                'email' => $email,
                 'auth_email' => $authEmail,
                 'auth_user_id' => $authUserId,
                 'temp_password' => $tempPassword,
@@ -216,6 +213,44 @@ final class RoleManager
             AdminLog::append($this->pdo, $actor, $active ? 'account_reactivated' : 'account_deactivated', 'profile', $targetId, ['reason' => trim($reason)]);
         });
         return $this->profile($targetId);
+    }
+
+    /**
+     * Update or clear an existing account's registered email address.
+     *
+     * @return array<string, mixed>
+     */
+    public function updateEmail(array $actor, string $targetId, string $rawEmail): array
+    {
+        self::requireSysadmin($actor);
+        $target = $this->profile($targetId);
+        $email = self::normalizeOptionalEmail($rawEmail);
+
+        SupabaseDb::transaction($this->pdo, function () use ($targetId, $target, $email, $actor): void {
+            SupabaseDb::update($this->pdo, 'profiles', ['email' => $email], ['id' => $targetId]);
+            AdminLog::append($this->pdo, $actor, 'account_email_updated', 'profile', $targetId, [
+                'institutional_id' => $target['institutional_id'],
+                'has_email' => $email !== null,
+            ]);
+        });
+
+        return $this->profile($targetId);
+    }
+
+    public static function normalizeOptionalEmail(string $rawEmail): ?string
+    {
+        $email = trim($rawEmail);
+        if ($email === '') {
+            return null;
+        }
+        if (mb_strlen($email) > 254 || filter_var($email, FILTER_VALIDATE_EMAIL) === false) {
+            throw new DomainException('That email address does not look right. You can also leave it blank.', 422);
+        }
+        $domain = strtolower((string) substr(strrchr($email, '@') ?: '', 1));
+        if ($domain === 'invalid' || str_ends_with($domain, '.invalid')) {
+            throw new DomainException('Enter a real email address, not an internal .invalid address.', 422);
+        }
+        return $email;
     }
 
     private function applyRoleInTx(array $actor, string $targetId, string $from, string $to, string $reason, ?string $requestId): void

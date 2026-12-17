@@ -22,6 +22,7 @@ Endpoint::run(['GET', 'POST'], static function ($pdo, $user): array {
         'create' => ['account' => $roles->createAccount($user, $body, new SupabaseAuthAdmin(new CurlHttpClient()))],
         'change_role' => $roles->changeRole($user, (string) ($body['id'] ?? ''), (string) ($body['role'] ?? ''), (string) ($body['reason'] ?? '')),
         'set_active' => ['account' => $roles->setActive($user, (string) ($body['id'] ?? ''), (bool) ($body['active'] ?? false), (string) ($body['reason'] ?? ''))],
+        'update_email' => ['account' => $roles->updateEmail($user, (string) ($body['id'] ?? ''), (string) ($body['email'] ?? ''))],
         default => JsonResponse::error('Unknown action.', 400),
     };
 });

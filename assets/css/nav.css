@@ -325,14 +325,15 @@
   position: fixed;
   top: 68px;
   right: 20px;
-  width: 320px;
+  width: 340px;
   max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 84px);
+  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border-color);
   border-radius: 16px;
   box-shadow: 0 16px 36px -4px rgba(0, 0, 0, 0.18), 0 4px 14px -2px rgba(0, 0, 0, 0.08);
   z-index: 1050;
-  overflow: hidden;
   transform-origin: top right;
   transform: scale(0.92) translateY(-8px);
   opacity: 0;
@@ -442,6 +443,58 @@
   font-size: 0.9rem;
   font-weight: 600;
   color: var(--text-main);
+}
+
+.popover-email-form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.popover-email-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.popover-email-row input {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 36px;
+  padding: 6px 10px;
+  font-size: 0.84rem;
+}
+
+.popover-email-row .btn {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 12px;
+  flex-shrink: 0;
+}
+
+.popover-email-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.popover-email-check input {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary);
+}
+
+.popover-security-box {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--border-color);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 /* Keep the bar on one line: drop the least important parts as the screen narrows,
