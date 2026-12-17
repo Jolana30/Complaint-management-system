@@ -727,9 +727,15 @@
         setBack('committee_dashboard.html', 'Back to Dashboard');
         if (complaint.status === 'dc_intake' || complaint.status === 'flagged_investigation') {
           addAction('button', 'btn btn-danger', 'Schedule Hearing', '', async () => {
+            const minDate = window.AmboCMS.minHearingDate();
             const result = await window.AmboCMS.formDialog({
-              title: 'Schedule disciplinary hearing', label: 'Hearing date', inputType: 'date',
-              defaultValue: new Date().toISOString().split('T')[0], required: true,
+              title: 'Schedule disciplinary hearing',
+              message: 'Give at least 2 days (48 hours) notice. Scheduling posts a redacted in-person hearing notice on the teacher\'s Notice Board (without student identity).',
+              label: 'Hearing date',
+              inputType: 'date',
+              min: minDate,
+              defaultValue: minDate,
+              required: true,
               checkboxLabel: linkedChildren.length > 0 ? `Also schedule this hearing date for ${linkedChildren.length} linked companion case(s)` : '',
               confirmLabel: 'Schedule hearing', tone: 'danger'
             });
@@ -749,9 +755,16 @@
         // Sent back by the President: 48 hours to set the new hearing date, which becomes the deadline.
         if (complaint.status === 'dc_hearing' && complaint.remandCount && !complaint.hearingDate) {
           addAction('button', 'btn btn-primary', 'Set New Hearing Date', '', async () => {
+            const minDate = window.AmboCMS.minHearingDate();
             const when = await window.AmboCMS.promptDialog({
-              title: 'Set new hearing date', message: 'Give the teacher and witnesses enough notice.', label: 'New hearing date',
-              inputType: 'date', defaultValue: new Date().toISOString().split('T')[0], confirmLabel: 'Save hearing date', required: true
+              title: 'Set new hearing date',
+              message: 'Give at least 2 days (48 hours) notice to the teacher and witnesses. The new date is posted on the teacher\'s Notice Board for in-person defense.',
+              label: 'New hearing date',
+              inputType: 'date',
+              min: minDate,
+              defaultValue: minDate,
+              confirmLabel: 'Save hearing date',
+              required: true
             });
             if (when) await tryReload(() => window.AmboCMS.scheduleHearing(complaint.id, when), 'New hearing date set. It is now the deadline for this case.');
           });

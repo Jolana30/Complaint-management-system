@@ -48,6 +48,14 @@
         </div>
       </div>
 
+      <div class="conduct-notice-banner" id="studentConductBanner" hidden>
+        <div class="conduct-notice-copy">
+          <strong id="studentConductBannerTitle">Student Conduct Cases (False-Complaint Warnings)</strong>
+          <p id="studentConductBannerText">Review conduct cases opened automatically after two confirmed false-complaint warnings.</p>
+        </div>
+        <a href="student_conduct.html" class="btn btn-secondary btn-sm">Open Student Conduct</a>
+      </div>
+
       <div class="card" id="docketTable">
         <div class="card-title">
           <h3 id="docketTitle">Conduct Cases</h3>
@@ -120,6 +128,26 @@
       }
 
       await window.AmboCMS.syncComplaints();
+      if (user.role === 'dc' || user.role === 'president') {
+        window.AmboCMS.fetchConductData().then(data => {
+          const banner = document.getElementById('studentConductBanner');
+          if (!banner) return;
+          const cases = Array.isArray(data.cases) ? data.cases : [];
+          const actionable = user.role === 'dc'
+            ? cases.filter(c => c.status === 'open').length
+            : cases.filter(c => c.status === 'appealed').length;
+          if (cases.length > 0 || actionable > 0) {
+            const textEl = document.getElementById('studentConductBannerText');
+            if (textEl) {
+              textEl.textContent = user.role === 'dc'
+                ? `${actionable} open student conduct case(s) waiting for a Committee penalty (${cases.length} total).`
+                : `${actionable} student conduct appeal(s) waiting for the President's decision (${cases.length} total).`;
+            }
+            if (actionable > 0) banner.classList.add('is-warning');
+            banner.hidden = false;
+          }
+        }).catch(() => {});
+      }
       const all = window.AmboCMS.getComplaintsForUser(window.AmboCMS.getCurrentUser());
       // Complaints that name a department's Head: the VPAA handles them in the Head's place.
       const vpaaTriage = c => isVpaa && (c.handlerRole || 'hod') === 'vpaa' && c.track !== 'disciplinary'

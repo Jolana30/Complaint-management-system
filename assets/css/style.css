@@ -524,10 +524,19 @@ a:hover {
 /* Neutral: waiting, withdrawn, declined, closed */
 .status-pending,
 .status-withdrawn,
-.status-closed {
+.status-closed,
+.status-expired {
   background-color: var(--surface-alt);
   color: var(--text-muted);
   border-color: var(--border-color);
+}
+
+.status-open,
+.status-pending_appeal,
+.status-under_appeal {
+  background-color: var(--warning-subtle);
+  color: var(--warning);
+  border-color: var(--warning-tint);
 }
 
 .status-declined {
@@ -539,7 +548,9 @@ a:hover {
 /* Academic review: bright blue */
 .status-assigned,
 .status-in_progress,
-.status-academic_appeal {
+.status-academic_appeal,
+.status-upheld,
+.status-changed {
   background-color: var(--primary-subtle);
   color: var(--primary);
   border-color: rgba(37, 99, 235, 0.25);
@@ -548,13 +559,16 @@ a:hover {
 /* Needs approval / sent to admin: purple */
 .status-needs_confirmation,
 .status-sent_to_admin,
-.status-decree_issued {
+.status-decree_issued,
+.status-appealed {
   background-color: var(--purple-subtle);
   color: var(--purple);
   border-color: rgba(124, 58, 237, 0.25);
 }
 
 /* Misconduct track: oxblood */
+.status-dc_intake,
+.status-dc_hearing,
 .status-asdc_intake,
 .status-gender_triaged,
 .status-joint_docket,
@@ -564,14 +578,17 @@ a:hover {
 .status-president_review,
 .status-escalated,
 .status-committee_review,
-.status-flagged_investigation {
+.status-flagged_investigation,
+.status-decided,
+.status-confirmed {
   background-color: var(--misconduct-tint);
   color: var(--misconduct);
   border-color: rgba(122, 43, 38, 0.24);
 }
 
 /* Outcome recorded */
-.status-resolved {
+.status-resolved,
+.status-overturned {
   background-color: var(--success-subtle);
   color: var(--success);
   border-color: rgba(31, 107, 70, 0.24);
@@ -595,6 +612,8 @@ a:hover {
   border-color: rgba(240, 138, 128, 0.32);
 }
 
+[data-theme="dark"] .status-dc_intake,
+[data-theme="dark"] .status-dc_hearing,
 [data-theme="dark"] .status-asdc_intake,
 [data-theme="dark"] .status-gender_triaged,
 [data-theme="dark"] .status-joint_docket,
@@ -2334,26 +2353,65 @@ textarea[aria-invalid="true"] {
   display: none !important;
 }
 
-/* Final decisions shown to the teacher a disciplinary case names (teacher_dashboard.html). */
+/* Disciplinary hearing notices and final decisions shown to the named teacher (teacher_dashboard.html). */
 .notice-list {
   list-style: none;
   margin: 0 0 var(--space-4);
   padding: 0;
+  display: grid;
+  gap: var(--space-3);
 }
 
 .notice-item {
-  display: grid;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
   background: var(--purple-subtle);
-  border: 1px solid rgba(124, 58, 237, 0.22);
-  border-radius: var(--radius-sm);
-  margin-bottom: var(--space-2);
+  border: 1px solid var(--purple);
+  border-radius: var(--radius-md);
   overflow-wrap: anywhere;
 }
 
-.notice-item:last-child {
-  margin-bottom: 0;
+.notice-item.is-hearing {
+  background: var(--misconduct-tint);
+  border-color: var(--misconduct);
+}
+
+.notice-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.notice-title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.notice-meta-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  font-size: var(--text-label);
+  color: var(--ink-muted);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--rule);
+}
+
+.notice-meta-grid strong {
+  color: var(--ink);
+}
+
+.notice-body-copy {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--ink-muted);
+  line-height: 1.5;
 }
 
 /* ---- Accounts & Roles (sysadmin_dashboard.html) and Course List (roster.html) ---- */
@@ -3785,5 +3843,410 @@ p.form-hint:has(+ .penalty-readout) {
   .cms-dialog-backdrop,
   .cms-dialog {
     animation: none;
+  }
+}
+
+/* ---- Student Conduct Cases & Warnings (student_conduct.html) ---- */
+.conduct-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.conduct-filter-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.conduct-search {
+  min-width: 220px;
+  flex: 1 1 240px;
+  max-width: 320px;
+  min-height: 44px;
+  padding: 10px 14px;
+  font-family: inherit;
+  font-size: 0.92rem;
+  background-color: var(--surface);
+  color: var(--text-main);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-sm);
+  outline: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.conduct-notice-banner {
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--rule);
+  background: var(--ambo-navy-tint);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-6);
+}
+
+.conduct-notice-banner.is-warning {
+  background: var(--warning-tint);
+  border-color: var(--warning);
+}
+
+.dashboard-wrapper .conduct-notice-banner {
+  margin-bottom: 0;
+}
+
+.conduct-notice-copy strong {
+  display: block;
+  font-size: var(--text-label);
+  color: var(--ink);
+  margin-bottom: var(--space-1);
+}
+
+.conduct-notice-copy p {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+.conduct-case-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.conduct-case-card {
+  margin-bottom: 0;
+}
+
+.conduct-case-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-3);
+}
+
+.conduct-case-title {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.conduct-case-title h3 {
+  margin: 0;
+  font-size: var(--text-subtitle);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.conduct-case-sub {
+  font-size: var(--text-label);
+  color: var(--ink-muted);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.conduct-warning-list {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.conduct-warning-item {
+  padding: var(--space-3) var(--space-4);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-md);
+}
+
+.conduct-warning-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+
+.conduct-warning-facts {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.conduct-warning-meta {
+  margin-top: var(--space-2);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  font-size: var(--text-caption);
+  color: var(--ink-muted);
+}
+
+.conduct-section-label {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.conduct-form-panel {
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+}
+
+.conduct-outcome-box {
+  margin-top: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--rule);
+  background: var(--surface-alt);
+}
+
+.conduct-outcome-box p {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-label);
+  color: var(--ink);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.conduct-recusal-box {
+  margin-top: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  border: 1px solid var(--warning);
+  background: var(--warning-tint);
+  color: var(--warning);
+  font-size: var(--text-label);
+  line-height: 1.5;
+}
+
+/* ---- Floating Expandable Disciplinary Notice Pill & Enlarged Modal (teacher_dashboard.html) ---- */
+.notice-fab {
+  position: fixed;
+  right: 24px;
+  bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+  z-index: 950;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  max-width: calc(100vw - 32px);
+  padding: 8px 16px 8px 10px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1.5px solid var(--misconduct);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-lg);
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.18s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.18s ease, border-color 0.18s ease;
+}
+
+.notice-fab:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 28px -6px rgba(15, 23, 42, 0.22);
+}
+
+.notice-fab:active {
+  transform: scale(0.98);
+}
+
+.notice-fab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.notice-fab.is-decree-only {
+  border-color: var(--purple);
+}
+
+.notice-fab-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--misconduct-tint);
+  color: var(--misconduct);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.notice-fab.is-decree-only .notice-fab-icon {
+  background: var(--purple-subtle);
+  color: var(--purple);
+}
+
+.notice-fab-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notice-fab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-pill);
+  background: var(--misconduct);
+  color: var(--text-inverse);
+  font-size: 0.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.notice-fab.is-decree-only .notice-fab-count {
+  background: var(--purple);
+}
+
+body:has(.notice-fab:not([hidden])) #toastContainer {
+  bottom: 84px !important;
+}
+
+.notice-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1080;
+  background: rgba(15, 23, 42, 0.52);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.notice-modal-backdrop.is-open {
+  opacity: 1;
+  visibility: visible;
+}
+
+.notice-modal-card {
+  width: 100%;
+  max-width: 640px;
+  max-height: 86vh;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  transform: scale(0.93) translateY(14px);
+  opacity: 0;
+  transition: transform 0.24s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.2s ease;
+}
+
+.notice-modal-backdrop.is-open .notice-modal-card {
+  transform: scale(1) translateY(0);
+  opacity: 1;
+}
+
+.notice-modal-head {
+  padding: 18px 22px;
+  border-bottom: 1px solid var(--border-color);
+  background: var(--surface-alt);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.notice-modal-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.notice-modal-head h2 {
+  margin: 0;
+  font-size: 1.12rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.notice-modal-close {
+  appearance: none;
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--radius-sm);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.notice-modal-close:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+
+.notice-modal-body {
+  padding: 20px 22px;
+  overflow-y: auto;
+  flex: 1 1 auto;
+}
+
+.notice-modal-foot {
+  padding: 14px 22px;
+  border-top: 1px solid var(--border-color);
+  background: var(--surface-alt);
+  font-size: var(--text-caption);
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+@media (max-width: 640px) {
+  .notice-fab {
+    right: 14px;
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    max-width: calc(100vw - 28px);
+  }
+  .notice-modal-head,
+  .notice-modal-body,
+  .notice-modal-foot {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .notice-fab,
+  .notice-modal-backdrop,
+  .notice-modal-card {
+    transition: none;
   }
 }

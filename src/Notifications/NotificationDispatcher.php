@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace AmboCMS\Notifications;
 
+use AmboCMS\Config\Env;
 use AmboCMS\Database\SupabaseDb;
 use AmboCMS\Http\HttpClientInterface;
 use AmboCMS\Workflow\ComplaintStateMachine;
@@ -24,8 +25,9 @@ use PDO;
  * decision starts the 7-day appeal window; every other step reaches them on Telegram and
  * in the portal (decided 6 Dec 2026). Staff get every notice by email.
  * Deactivated accounts and the person who took the action are never told. On a
- * disciplinary case the teacher concerned is never told anything except the final
- * decision, even if they also hold a staff role.
+ * disciplinary case the teacher concerned is notified only when a hearing is scheduled
+ * (redacted in-person defense notice) and when the final decision is issued, even if
+ * they also hold a staff role.
  *
  * The complaint is always re-read from the database here, unredacted. Endpoints pass the
  * copy redacted for the person who acted; a teacher's copy of a sealed complaint has no
@@ -120,24 +122,148 @@ final class NotificationDispatcher
      */
     public function dispatchConductCaseOpened(string $studentUuid): array
     {
+        return $this->notifyConductProfiles(
+            $this->profilesWithRole('dc'),
+            'conduct_case_opened',
+            [
+                'subject' => 'Ambo University: a student conduct case needs a decision',
+                'heading' => 'A student conduct case needs a decision',
+                'lead' => 'A student now has two confirmed warnings for false complaints, so a student conduct case has opened.',
+                'next' => 'The Disciplinary Committee decides the penalty under the university\'s rules and the Higher Education Proclamation, naming the rule it applies. Sign in to see the case.',
+                'action' => $this->conductButton('Open Conduct Cases'),
+                'discreet' => true,
+                'short' => 'A student conduct case needs the Disciplinary Committee.',
+            ],
+            excludeId: $studentUuid
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $case
+     * @return array<int, array<string, mixed>>
+     */
+    public function dispatchConductPenaltyRecorded(array $case): array
+    {
+        $studentUuid = (string) ($case['student_uuid'] ?? '');
+        if ($studentUuid === '') {
+            return [];
+        }
+        $deadline = StatusText::deadline((string) ($case['appeal_deadline_at'] ?? ''));
+        $next = 'If you disagree, you can appeal to the President'
+            . ($deadline !== null ? " until {$deadline}" : ' within 7 days')
+            . '. Sign in and open Conduct & Warnings to read the decision or file an appeal.';
+        return $this->notifyConductProfiles(
+            $this->profileById($studentUuid, ['student']),
+            'conduct_penalty_recorded',
+            [
+                'subject' => 'Ambo University: update on your student conduct record',
+                'heading' => 'A student conduct decision has been recorded',
+                'lead' => 'The Disciplinary Committee has recorded a decision following two confirmed false-complaint warnings.',
+                'details' => array_filter([
+                    'Penalty' => (string) ($case['penalty'] ?? ''),
+                    'Legal basis' => (string) ($case['legal_basis'] ?? ''),
+                    'Appeal deadline' => $deadline ?? '',
+                ]),
+                'next' => $next,
+                'action' => $this->conductButton('View Conduct & Warnings'),
+                'authority' => true,
+                'discreet' => true,
+                'short' => 'There is an update on your student conduct record.',
+            ]
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $case
+     * @return array<int, array<string, mixed>>
+     */
+    public function dispatchConductAppealFiled(array $case): array
+    {
+        return $this->notifyConductProfiles(
+            $this->profilesWithRole('president'),
+            'conduct_appeal_filed',
+            [
+                'subject' => 'Ambo University: a student conduct appeal needs your decision',
+                'heading' => 'A student conduct appeal needs the President\'s decision',
+                'lead' => 'A student has appealed a Disciplinary Committee penalty on a student conduct case.',
+                'next' => 'Sign in to review the underlying warnings, the Committee\'s penalty, and the student\'s grounds of appeal.',
+                'action' => $this->conductButton('Open Conduct Appeals'),
+                'discreet' => true,
+                'short' => 'A student conduct appeal needs the President\'s decision.',
+            ],
+            excludeId: (string) ($case['student_uuid'] ?? '')
+        );
+    }
+
+    /**
+     * @param array<string, mixed> $case
+     * @return array<int, array<string, mixed>>
+     */
+    public function dispatchConductAppealDecided(array $case, string $actorId = ''): array
+    {
+        $outcomeLabel = match ((string) ($case['status'] ?? '')) {
+            'upheld' => 'Penalty upheld',
+            'changed' => 'Penalty changed',
+            'overturned' => 'Penalty overturned',
+            default => 'Appeal decided',
+        };
         $msg = [
-            'subject' => 'Ambo University: a student conduct case needs a decision',
-            'heading' => 'A student conduct case needs a decision',
-            'lead' => 'A student now has two confirmed warnings for false complaints, so a student conduct case has opened.',
-            'next' => 'The Disciplinary Committee decides the penalty under the university\'s rules and the Higher Education Proclamation, naming the rule it applies. Sign in to see the case.',
-            'action' => null,
+            'subject' => 'Ambo University: decision on student conduct appeal',
+            'heading' => 'Final decision on a student conduct appeal',
+            'lead' => "The President has decided the student conduct appeal ({$outcomeLabel}).",
+            'details' => array_filter([
+                'Outcome' => $outcomeLabel,
+                'Final penalty' => (string) ($case['penalty'] ?? ''),
+                'Legal basis' => (string) ($case['legal_basis'] ?? ''),
+            ]),
+            'next' => 'Sign in to read the full reasons recorded on the conduct case.',
+            'action' => $this->conductButton('View Conduct Decision'),
+            'authority' => true,
             'discreet' => true,
-            'short' => 'A student conduct case needs the Disciplinary Committee.',
+            'short' => 'A student conduct appeal has been decided.',
         ];
+        $studentUuid = (string) ($case['student_uuid'] ?? '');
+        $results = $this->notifyConductProfiles(
+            $this->profileById($studentUuid, ['student']),
+            'conduct_appeal_decided',
+            $msg,
+            excludeId: $actorId
+        );
+        return array_merge(
+            $results,
+            $this->notifyConductProfiles(
+                $this->profilesWithRole('dc'),
+                'conduct_appeal_decided',
+                $msg,
+                excludeId: $actorId
+            )
+        );
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $profiles
+     * @param array<string, mixed> $msg
+     * @return array<int, array<string, mixed>>
+     */
+    private function notifyConductProfiles(array $profiles, string $eventType, array $msg, string $excludeId = ''): array
+    {
         $content = NotificationRenderer::render($msg, '');
         $results = [];
-        foreach ($this->profilesWithRole('dc') as $dc) {
-            if ((string) ($dc['id'] ?? '') === $studentUuid) {
+        foreach ($profiles as $profile) {
+            $pid = (string) ($profile['id'] ?? '');
+            if ($pid === '' || ($excludeId !== '' && hash_equals($excludeId, $pid))) {
                 continue;
             }
-            $results[] = $this->notifyWithContent($dc, '', 'conduct_case_opened', $content);
+            $results[] = $this->notifyWithContent($profile, '', $eventType, $content);
         }
         return $results;
+    }
+
+    /** @return array{label: string, url: string} */
+    private function conductButton(string $label): array
+    {
+        $appUrl = rtrim(Env::get('APP_URL', 'https://ambo-cms.vercel.app'), '/');
+        return ['label' => $label, 'url' => "{$appUrl}/student_conduct.html"];
     }
 
     /**

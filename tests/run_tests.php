@@ -505,9 +505,16 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $due = strtotime((string) $remanded['sla_due_at']);
     assertTrue($due > time() + 47 * 3600 && $due <= time() + 48 * 3600 + 5, 'The Committee has 48 hours to set the new hearing date');
     assertSame(422, $sendBack(fn () => $repo->transition('CMP-202', $committee, 'schedule_hearing', ['hearing_date' => '2020-01-01'])), 'A hearing date cannot be in the past');
+    assertSame(422, $sendBack(fn () => $repo->transition('CMP-202', $committee, 'schedule_hearing', ['hearing_date' => gmdate('Y-m-d', time() + 86400)])), 'A hearing date must give at least 2 days (48 hours) notice');
     $hearingDay = gmdate('Y-m-d', time() + 6 * 86400);
     $scheduled = $repo->transition('CMP-202', $committee, 'schedule_hearing', ['hearing_date' => $hearingDay]);
     assertSame($hearingDay . 'T20:59:59Z', $scheduled['sla_due_at'] ?? null, 'Once set, the hearing date is the deadline');
+    assertTrue(!AccessPolicy::canView($teacher, $scheduled), 'Teacher still cannot open the disciplinary case file when a hearing is scheduled');
+    $hearingNotices = $repo->listDisciplinaryDecisionsForTeacher($teacher);
+    assertSame(['CMP-202'], array_column($hearingNotices, 'id'), 'Teacher sees redacted hearing notice on Notice Board once hearing is scheduled');
+    assertSame($hearingDay, $hearingNotices[0]['hearing_date'] ?? null, 'Hearing notice includes the scheduled hearing date');
+    assertSame(null, $hearingNotices[0]['final_penalty'] ?? null, 'Hearing notice never leaks pre-decree penalty info');
+    assertTrue(!array_key_exists('student_name', $hearingNotices[0] ?? []), 'Hearing notice never exposes student identity');
     $db->exec("UPDATE complaints SET status = 'council_decided' WHERE id = 'CMP-202'");
     $remanded = $repo->transition('CMP-202', $president, 'remand_dc', ['reason_code' => 'other', 'reason_text' => 'The Council asked for the bribery evidence to be re-examined.']);
     assertSame('dc_hearing', $remanded['status'] ?? null, 'Remand returns the case to Disciplinary Committee');
@@ -1056,14 +1063,41 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $cdb->exec('CREATE TABLE student_warnings (id TEXT PRIMARY KEY, student_uuid TEXT, complaint_id TEXT, facts TEXT,
         proof_attachment_id TEXT, issued_by TEXT, issued_at TEXT, appeal_deadline_at TEXT, status TEXT, decided_by TEXT,
         confirmed_at TEXT, expires_at TEXT)');
-    $cdb->exec("INSERT INTO student_warnings (id, student_uuid, complaint_id, status, decided_by) VALUES
-        ('w-1', 'u-stu-1', 'CMP-401', 'confirmed', 'u-vpa-1'),
-        ('w-2', 'u-stu-1', 'CMP-402', 'confirmed', 'u-pre-1')");
-    $cdb->exec("INSERT INTO student_conduct_cases (id, student_uuid, warning_ids, status, penalty, legal_basis, appeal_grounds)
-        VALUES ('cc-1', 'u-stu-1', 'w-1,w-2', 'appealed', 'Written warning', 'Senate Legislation art. 12', 'I did not lie.')");
+    $cdb->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, department TEXT)');
+    $cdb->exec("INSERT INTO profiles VALUES
+        ('u-stu-1', 'Abebe Kebede', 'ugr/12345/16', 'Information Technology'),
+        ('u-stu-2', 'Bontu Tadesse', 'ugr/18102/16', 'Information Technology'),
+        ('u-pre-1', 'Prof. Bayisa', 'EXEC/0001/01', 'Office of the President'),
+        ('u-pre-2', 'Prof. Tesfaye', 'EXEC/0002/01', 'Office of the President')");
+    $cdb->exec("INSERT INTO student_warnings (id, student_uuid, complaint_id, facts, issued_at, status, decided_by, confirmed_at, expires_at) VALUES
+        ('w-1', 'u-stu-1', 'CMP-401', 'Verified register contradicted claim.', '2026-11-01T10:00:00Z', 'confirmed', 'u-vpa-1', '2026-11-08T10:00:00Z', '2099-11-08T10:00:00Z'),
+        ('w-2', 'u-stu-1', 'CMP-402', 'Exam booklet was blank on item 3.', '2026-11-15T10:00:00Z', 'confirmed', 'u-pre-1', '2026-11-22T10:00:00Z', '2099-11-22T10:00:00Z')");
+    $cdb->exec("INSERT INTO student_conduct_cases (id, student_uuid, warning_ids, status, opened_at, penalty, legal_basis, appeal_grounds)
+        VALUES ('cc-1', 'u-stu-1', 'w-1,w-2', 'appealed', '2026-11-23T10:00:00Z', 'Written warning', 'Senate Legislation art. 12', 'I did not lie.')");
 
     $conduct = new AmboCMS\Discipline\StudentConduct($cdb);
     $reasons = str_repeat('The committee weighed the evidence. ', 2);
+
+    // Listing & isolation for StudentConduct UI endpoints
+    foreach (['hod', 'teacher', 'vpaa', 'gender', 'sysadmin'] as $badRole) {
+        $expectCode(fn () => $conduct->listForUser(['id' => 'u-x', 'role' => $badRole]), 403, "{$badRole} cannot view student conduct cases");
+    }
+    $pre1List = $conduct->listForUser(['id' => 'u-pre-1', 'role' => 'president']);
+    assertSame(1, count($pre1List), 'President sees student conduct cases');
+    assertSame('Abebe Kebede', $pre1List[0]['student_name'] ?? null, 'Hydrated conduct case includes student name');
+    assertSame(2, count($pre1List[0]['warnings'] ?? []), 'Hydrated conduct case embeds linked warnings');
+    assertSame(false, $pre1List[0]['can_president_decide'] ?? null, 'can_president_decide is false when President confirmed an underlying warning');
+
+    $pre2List = $conduct->listForUser(['id' => 'u-pre-2', 'role' => 'president']);
+    assertSame(true, $pre2List[0]['can_president_decide'] ?? null, 'can_president_decide is true when President had no part in warnings');
+
+    assertSame(0, count($conduct->listForUser(['id' => 'u-stu-2', 'role' => 'student'])), 'Another student sees no conduct cases');
+    assertSame(null, $conduct->findForUser('cc-1', ['id' => 'u-stu-2', 'role' => 'student']), 'Another student cannot open cc-1 directly');
+    $stuList = $conduct->listForUser(['id' => 'u-stu-1', 'role' => 'student']);
+    assertSame('cc-1', $stuList[0]['id'] ?? null, 'Target student sees their own conduct case');
+    $stuWarnings = $conduct->warningsForStudent('u-stu-1');
+    assertSame(2, count($stuWarnings), 'Student warning ledger returns both warnings');
+    assertTrue(!empty($stuWarnings[0]['is_active']), 'Unexpired confirmed warning is marked active');
 
     // The President confirmed warning w-2, so this appeal is not theirs to hear.
     $expectCode(
@@ -1276,7 +1310,7 @@ foreach (['academic', 'disciplinary'] as $trk) {
                             assertTrue(!str_contains($lock, $secret), "{$where}: lock-screen text gives away nothing ({$secret})");
                         }
                         if ($aud === 'teacher') {
-                            assertTrue(in_array($ev, ['promulgate_decree', 'file_appeal'], true), "{$where}: the teacher named in a disciplinary case hears only the decision and their own appeal");
+                            assertTrue(in_array($ev, ['schedule_hearing', 'promulgate_decree', 'file_appeal'], true), "{$where}: the teacher named in a disciplinary case receives only hearing notices, the final decision, and their own appeal receipt");
                         }
                     }
                     if ($aud === 'teacher' && $trk === 'academic' && isset($m['details']['Student'])) {
@@ -1290,6 +1324,8 @@ foreach (['academic', 'disciplinary'] as $trk) {
 assertTrue($rendered > 150, "Every situation has its own message ({$rendered} checked)");
 $hearing = NotificationMessages::build('schedule_hearing', 'student', ['track' => 'disciplinary'] + $sample);
 assertTrue(str_contains(NotificationRenderer::emailHtml($hearing), 'Tuesday 15 December 2026'), 'The hearing date is in the email body');
+$teacherHearing = NotificationMessages::build('schedule_hearing', 'teacher', ['track' => 'disciplinary'] + $sample);
+assertTrue($teacherHearing !== null && str_contains(NotificationRenderer::emailHtml($teacherHearing), 'Tuesday 15 December 2026') && str_contains(NotificationRenderer::emailHtml($teacherHearing), 'In person before the Disciplinary Committee'), 'Teacher hearing notice includes date and in-person defense mode');
 $declined = NotificationRenderer::render(NotificationMessages::build('decline_complaint', 'student', ['status' => 'declined'] + $sample), $sample['id']);
 assertTrue(str_contains($declined['email_html'], 'published key') && str_contains($declined['email_html'], 'appeal'), 'A decline gives the student the facts and how to appeal');
 $false = NotificationMessages::build('mark_false_complaint', 'student', $sample);
@@ -1389,6 +1425,27 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     assertSame(0, $studentEmails($ndb, 'refer_to_dc'), 'A referral is a step: no email to the student');
     $teacherSubj = json_decode((string) $ndb->query("SELECT payload_json FROM notification_outbox WHERE event_type = 'promulgate_decree' AND recipient_uuid = 'u-t1'")->fetch()['payload_json'], true)['subject'];
     assertSame('Ambo University: final decision on case AMB-7K3Q-X9PD', $teacherSubj, 'The teacher\'s subject names no penalty');
+
+    $nd->dispatchConductPenaltyRecorded([
+        'id' => 'cc-n-1',
+        'student_uuid' => 'u-s1',
+        'penalty' => 'Written Reprimand',
+        'legal_basis' => 'Ambo University Senate Legislation Art. 142',
+        'appeal_deadline_at' => '2099-12-20T12:00:00Z',
+    ]);
+    assertSame(['u-s1'], $toldFor($ndb, 'conduct_penalty_recorded'), 'Conduct penalty notice goes to the student');
+
+    $nd->dispatchConductAppealFiled(['id' => 'cc-n-1', 'student_uuid' => 'u-s1']);
+    assertSame(['u-p1'], $toldFor($ndb, 'conduct_appeal_filed'), 'Conduct appeal notice goes to the President');
+
+    $nd->dispatchConductAppealDecided([
+        'id' => 'cc-n-1',
+        'student_uuid' => 'u-s1',
+        'status' => 'changed',
+        'penalty' => 'Oral Warning',
+        'legal_basis' => 'Ambo University Senate Legislation Art. 142',
+    ], 'u-p1');
+    assertSame(['u-d1', 'u-s1'], $toldFor($ndb, 'conduct_appeal_decided'), 'Conduct appeal outcome goes to the student and Disciplinary Committee');
 
     foreach ($ndb->query('SELECT payload_json FROM notification_outbox')->fetchAll() as $row) {
         assertTrue(!str_contains($row['payload_json'], 'Seladin'), 'No logged notice names the student');

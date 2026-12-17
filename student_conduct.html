@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1e3a8a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Ambo CMS">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
+  <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
+  <title>Student Conduct Cases - Ambo University CMS</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/css/nav.css">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+
+  <nav class="main-nav"></nav>
+
+  <main class="main-content">
+    <div class="container">
+      <div class="page-header" id="conductHeader">
+        <span class="header-badge" id="conductRoleTag">Student Conduct</span>
+        <h1 id="conductTitle">Student Conduct Cases</h1>
+        <p id="conductSubtitle">Opened automatically when a student receives two confirmed false-complaint warnings within 365 days.</p>
+      </div>
+
+      <div class="stats-row" id="conductStats">
+        <div class="stat-card">
+          <h2 id="statVal1">—</h2>
+          <p id="statLbl1">Total Cases</p>
+        </div>
+        <div class="stat-card">
+          <h2 id="statVal2">—</h2>
+          <p id="statLbl2">Open for Penalty</p>
+        </div>
+        <div class="stat-card">
+          <h2 id="statVal3">—</h2>
+          <p id="statLbl3">Appealed</p>
+        </div>
+        <div class="stat-card">
+          <h2 id="statVal4">—</h2>
+          <p id="statLbl4">Closed</p>
+        </div>
+      </div>
+
+      <section class="card" id="warningsCard" hidden aria-labelledby="warningsTitle">
+        <div class="card-title">
+          <h2 id="warningsTitle">Your False-Complaint Warnings</h2>
+          <span class="status-badge status-pending_appeal" id="warningsThresholdBadge">0 / 2 active</span>
+        </div>
+        <p class="form-hint">A false-complaint warning counts only after the 7-day appeal period expires or an appeal is refused, and expires 365 days after confirmation. Two active warnings open a student conduct case.</p>
+        <div class="conduct-warning-list" id="warningsList"></div>
+      </section>
+
+      <section class="card" aria-labelledby="toolbarTitle">
+        <h2 class="sr-only" id="toolbarTitle">Filter student conduct cases</h2>
+        <div class="conduct-toolbar">
+          <div class="conduct-filter-group" id="statusFilterGroup">
+            <button type="button" class="btn btn-sm active-filter" data-filter="all">All</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-filter="needs_action">Needs Action</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-filter="open">Open</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-filter="decided">Decided</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-filter="appealed">Appealed</button>
+            <button type="button" class="btn btn-sm btn-secondary" data-filter="closed">Final Outcome</button>
+          </div>
+          <input type="search" id="conductSearch" class="conduct-search" aria-label="Search conduct cases" placeholder="Search case ID, student, or complaint ref…">
+        </div>
+      </section>
+
+      <div class="error-summary" id="loadError" role="alert" tabindex="-1"></div>
+
+      <section id="conductCasesRegion" aria-live="polite">
+        <div class="conduct-case-list" id="conductCaseList">
+          <div class="card">
+            <p class="form-hint">Loading student conduct cases…</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="card">
+        <h3 style="font-size: 1.05rem; margin-bottom: 8px; color: var(--text-main);">How Student Conduct Cases Work</h3>
+        <p style="font-size: 0.92rem; color: var(--text-muted); line-height: 1.6; margin-bottom: 0;">
+          When two false-complaint warnings are confirmed within 365 days, a conduct case opens automatically. The <strong>Disciplinary Committee</strong> records the penalty and the exact rule it rests on under Ambo University's rules and the Ethiopian Higher Education Proclamation. The <strong>student</strong> has 7 days to appeal to the <strong>President</strong>, who may uphold, change, or overturn the penalty—unless the President confirmed one of the underlying warnings, in which case another authority must hear the appeal.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer"></footer>
+
+  <script src="assets/js/app.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const A = window.AmboCMS;
+      const user = A.getCurrentUser();
+      if (!user) {
+        window.location.href = 'login.html';
+        return;
+      }
+      if (!['student', 'dc', 'president'].includes(user.role)) {
+        window.location.replace(A.homePageFor(user.role));
+        return;
+      }
+
+      const esc = A.escapeHtml;
+      const el = (id) => document.getElementById(id);
+      const isStudent = user.role === 'student';
+      const isDc = user.role === 'dc';
+      const isPresident = user.role === 'president';
+      const targetId = new URLSearchParams(window.location.search).get('id') || '';
+
+      const headerEl = el('conductHeader');
+      if (isDc || isPresident) headerEl.classList.add('committee-header');
+
+      if (isStudent) {
+        el('conductRoleTag').textContent = 'Student Record';
+        el('conductTitle').textContent = 'Your Warnings & Conduct Record';
+        el('conductSubtitle').textContent = 'Review any false-complaint warnings (active for 365 days), read conduct decisions, and submit an appeal within 7 days.';
+        el('statLbl1').textContent = 'Active Warnings (of 2)';
+        el('statLbl2').textContent = 'Total Warning History';
+        el('statLbl3').textContent = 'Conduct Cases';
+        el('statLbl4').textContent = 'Open to Appeal';
+      } else if (isPresident) {
+        el('conductRoleTag').textContent = 'Office of the President';
+        el('conductTitle').textContent = 'Student Conduct Appeals';
+        el('conductSubtitle').textContent = 'Review student appeals against Disciplinary Committee conduct penalties. An appeal cannot be heard by anyone who confirmed the underlying warnings.';
+        el('statLbl1').textContent = 'Total Conduct Cases';
+        el('statLbl2').textContent = 'Appeals Waiting Decision';
+        el('statLbl3').textContent = 'With Committee (Open)';
+        el('statLbl4').textContent = 'Closed Outcomes';
+      } else {
+        el('conductRoleTag').textContent = 'Disciplinary Committee';
+        el('conductTitle').textContent = 'Student Conduct Cases';
+        el('conductSubtitle').textContent = 'Opened automatically when a student accumulates two confirmed false-complaint warnings within 365 days. Decide the penalty and name the university rule or proclamation.';
+        el('statLbl1').textContent = 'Total Conduct Cases';
+        el('statLbl2').textContent = 'Needs DC Penalty';
+        el('statLbl3').textContent = 'Appealed to President';
+        el('statLbl4').textContent = 'Decided / Closed';
+      }
+
+      let state = { cases: [], warnings: [], active_warning_count: 0, warning_threshold: 2 };
+      let activeFilter = 'all';
+      let searchQuery = '';
+
+      function fmtDate(iso) {
+        if (!iso) return '—';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso).slice(0, 10);
+        return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+      }
+
+      function isWithinAppealWindow(c) {
+        if (!c || c.status !== 'decided') return false;
+        if (!c.appeal_deadline_at) return true;
+        const ts = new Date(c.appeal_deadline_at).getTime();
+        return Number.isNaN(ts) || ts >= Date.now();
+      }
+
+      function needsMyAction(c) {
+        if (isDc) return c.status === 'open';
+        if (isStudent) return isWithinAppealWindow(c);
+        if (isPresident) return c.status === 'appealed' && c.can_president_decide !== false;
+        return false;
+      }
+
+      function renderStats() {
+        const cases = state.cases;
+        if (isStudent) {
+          const threshold = state.warning_threshold || 2;
+          el('statVal1').textContent = `${state.active_warning_count} / ${threshold}`;
+          el('statVal2').textContent = state.warnings.length;
+          el('statVal3').textContent = cases.length;
+          el('statVal4').textContent = cases.filter(isWithinAppealWindow).length;
+          return;
+        }
+        if (isPresident) {
+          el('statVal1').textContent = cases.length;
+          el('statVal2').textContent = cases.filter(c => c.status === 'appealed').length;
+          el('statVal3').textContent = cases.filter(c => c.status === 'open').length;
+          el('statVal4').textContent = cases.filter(c => ['upheld', 'changed', 'overturned'].includes(c.status)).length;
+          return;
+        }
+        el('statVal1').textContent = cases.length;
+        el('statVal2').textContent = cases.filter(c => c.status === 'open').length;
+        el('statVal3').textContent = cases.filter(c => c.status === 'appealed').length;
+        el('statVal4').textContent = cases.filter(c => ['decided', 'upheld', 'changed', 'overturned'].includes(c.status)).length;
+      }
+
+      function renderWarningItem(w) {
+        const effectiveStatus = (w.status === 'confirmed' && w.is_active === false) ? 'expired' : w.status;
+        const canDownloadProof = w.proof_attachment_id && (isStudent || isPresident);
+        const complaintHref = `complaint_details.html?id=${encodeURIComponent(w.complaint_id || '')}`;
+        return `
+          <div class="conduct-warning-item">
+            <div class="conduct-warning-head">
+              <div>
+                <strong>Complaint <a href="${complaintHref}" class="case-code">${esc(w.complaint_id || '—')}</a></strong>
+              </div>
+              ${A.statusBadge(effectiveStatus, user.role)}
+            </div>
+            <p class="conduct-warning-facts">${esc(w.facts || 'No written facts recorded.')}</p>
+            <div class="conduct-warning-meta">
+              <span>Issued: ${esc(fmtDate(w.issued_at))}</span>
+              ${w.confirmed_at ? `<span>Confirmed: ${esc(fmtDate(w.confirmed_at))}</span>` : ''}
+              ${w.expires_at ? `<span>${w.is_active ? 'Expires' : 'Expired'}: ${esc(fmtDate(w.expires_at))}</span>` : ''}
+              ${canDownloadProof ? `<button type="button" class="btn btn-sm btn-secondary js-download-proof" data-attachment-id="${esc(w.proof_attachment_id)}">Download Proof</button>` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderStudentWarnings() {
+        const card = el('warningsCard');
+        if (!isStudent) {
+          card.hidden = true;
+          return;
+        }
+        card.hidden = false;
+        const active = state.active_warning_count || 0;
+        const threshold = state.warning_threshold || 2;
+        const badge = el('warningsThresholdBadge');
+        badge.textContent = `${active} / ${threshold} active`;
+        badge.className = `status-badge ${active >= threshold ? 'status-confirmed' : (active > 0 ? 'status-pending_appeal' : 'status-resolved')}`;
+
+        const listEl = el('warningsList');
+        if (!state.warnings.length) {
+          listEl.innerHTML = '<p class="form-hint">You have no false-complaint warnings on record.</p>';
+          return;
+        }
+        listEl.innerHTML = state.warnings.map(renderWarningItem).join('');
+      }
+
+      function renderActionSection(c) {
+        const idAttr = esc(c.id);
+        if (isDc && c.status === 'open') {
+          return `
+            <div class="conduct-form-panel">
+              <h4 style="margin:0 0 8px;">Decide Student Conduct Penalty</h4>
+              <p class="form-hint" style="margin-bottom:12px;">State the penalty and cite the exact article of Ambo University's rules or the Ethiopian Higher Education Proclamation.</p>
+              <div class="error-summary js-form-error" role="alert" tabindex="-1"></div>
+              <form class="js-penalty-form" data-case-id="${idAttr}" novalidate>
+                <div class="form-group">
+                  <label for="penalty-${idAttr}">Penalty decided <span class="required" aria-hidden="true">*</span></label>
+                  <input type="text" id="penalty-${idAttr}" name="penalty" maxlength="300" list="conductPenaltyList" required placeholder="e.g. Formal Written Reprimand on Student Academic File">
+                  <datalist id="conductPenaltyList">
+                    <option value="Formal Written Reprimand on Student Academic File"></option>
+                    <option value="Mandatory Academic Integrity Counseling &amp; Warning"></option>
+                    <option value="1-Semester Disciplinary Probation"></option>
+                    <option value="1-Semester Academic Suspension"></option>
+                    <option value="Dismissal / Expulsion from University"></option>
+                  </datalist>
+                </div>
+                <div class="form-group">
+                  <label for="legal-${idAttr}">Rule or legal basis <span class="required" aria-hidden="true">*</span></label>
+                  <textarea id="legal-${idAttr}" name="legal_basis" rows="3" minlength="10" required placeholder="e.g. Ambo University Senate Legislation, Student Code of Conduct Art. 142 &amp; Higher Education Proclamation No. 1152/2019"></textarea>
+                  <span class="form-hint">At least 10 characters naming the rule or proclamation article.</span>
+                </div>
+                <div class="form-actions-split">
+                  <button type="submit" class="btn btn-danger">Record Penalty &amp; Notify Student</button>
+                </div>
+              </form>
+            </div>
+          `;
+        }
+
+        if (isStudent && c.status === 'decided') {
+          if (!isWithinAppealWindow(c)) {
+            return `
+              <div class="conduct-outcome-box">
+                <strong>Appeal window closed</strong>
+                <p>The 7-day period to appeal this decision ended on ${esc(fmtDate(c.appeal_deadline_at))}.</p>
+              </div>
+            `;
+          }
+          return `
+            <div class="conduct-form-panel">
+              <h4 style="margin:0 0 8px;">Appeal This Decision to the President</h4>
+              <p class="form-hint" style="margin-bottom:12px;">You may appeal until ${esc(fmtDate(c.appeal_deadline_at))}. Explain clearly why the penalty should be reconsidered.</p>
+              <div class="error-summary js-form-error" role="alert" tabindex="-1"></div>
+              <form class="js-appeal-form" data-case-id="${idAttr}" novalidate>
+                <div class="form-group">
+                  <label for="grounds-${idAttr}">Grounds for appeal <span class="required" aria-hidden="true">*</span></label>
+                  <textarea id="grounds-${idAttr}" name="grounds" rows="4" minlength="20" required placeholder="Explain the facts or procedural mistake in at least 20 characters…"></textarea>
+                </div>
+                <div class="form-actions-split">
+                  <button type="submit" class="btn btn-primary">Submit Appeal to President</button>
+                </div>
+              </form>
+            </div>
+          `;
+        }
+
+        if (isPresident && c.status === 'appealed') {
+          if (c.can_president_decide === false) {
+            return `
+              <div class="conduct-recusal-box">
+                <strong>Conflict-of-interest recusal:</strong> You decided the warning appeal that led to this conduct case, so this appeal has to be heard by another office.
+              </div>
+            `;
+          }
+          return `
+            <div class="conduct-form-panel">
+              <h4 style="margin:0 0 10px;">Decide Student Conduct Appeal</h4>
+              <div class="error-summary js-form-error" role="alert" tabindex="-1"></div>
+              <form class="js-decide-appeal-form" data-case-id="${idAttr}" novalidate>
+                <fieldset class="form-fieldset">
+                  <legend>Appeal outcome <span class="required" aria-hidden="true">*</span></legend>
+                  <div class="choice-list">
+                    <label class="choice-option"><input type="radio" name="outcome" value="upheld"> Uphold penalty</label>
+                    <label class="choice-option"><input type="radio" name="outcome" value="changed"> Change penalty</label>
+                    <label class="choice-option"><input type="radio" name="outcome" value="overturned"> Overturn penalty</label>
+                  </div>
+                </fieldset>
+                <div class="form-group js-new-penalty-wrap" hidden>
+                  <label for="newPenalty-${idAttr}">New penalty <span class="required" aria-hidden="true">*</span></label>
+                  <input type="text" id="newPenalty-${idAttr}" name="new_penalty" maxlength="300" placeholder="Write the revised penalty…">
+                </div>
+                <div class="form-group">
+                  <label for="reason-${idAttr}">Reasons for decision <span class="required" aria-hidden="true">*</span></label>
+                  <textarea id="reason-${idAttr}" name="reason" rows="4" minlength="20" required placeholder="State the reasons for your ruling (at least 20 characters)…"></textarea>
+                </div>
+                <div class="form-actions-split">
+                  <button type="submit" class="btn btn-primary">Save Final Appeal Decision</button>
+                </div>
+              </form>
+            </div>
+          `;
+        }
+
+        return '';
+      }
+
+      function renderCaseCard(c) {
+        const warningsHtml = (Array.isArray(c.warnings) && c.warnings.length)
+          ? c.warnings.map(renderWarningItem).join('')
+          : `<p class="form-hint">Linked warnings: ${esc((c.warning_ids || []).join(', ') || 'None')}</p>`;
+
+        const studentLine = isStudent
+          ? `<span>Opened ${esc(fmtDate(c.opened_at))}</span>`
+          : `<span><strong>${esc(c.student_name || 'Student')}</strong></span>
+             ${c.student_id ? `<span class="case-code">${esc(c.student_id)}</span>` : ''}
+             ${c.department ? `<span>${esc(c.department)}</span>` : ''}
+             <span>Opened ${esc(fmtDate(c.opened_at))}</span>`;
+
+        const rulingHtml = c.penalty ? `
+          <div class="conduct-section-label">Disciplinary Committee Decision</div>
+          <p class="penalty-readout">${esc(c.penalty)}</p>
+          <div class="conduct-outcome-box">
+            <strong>Rule / Legal Basis</strong>
+            <p>${esc(c.legal_basis || '—')}</p>
+            <div class="conduct-warning-meta">
+              ${c.decided_by_name ? `<span>Decided by: ${esc(c.decided_by_name)}</span>` : ''}
+              ${c.decided_at ? `<span>Decided: ${esc(fmtDate(c.decided_at))}</span>` : ''}
+              ${c.appeal_deadline_at ? `<span>Appeal deadline: ${esc(fmtDate(c.appeal_deadline_at))}</span>` : ''}
+            </div>
+          </div>
+        ` : '';
+
+        const appealHtml = c.appeal_grounds ? `
+          <div class="conduct-outcome-box">
+            <strong>Student Appeal Grounds</strong>
+            <p>${esc(c.appeal_grounds)}</p>
+          </div>
+        ` : '';
+
+        const finalAppealHtml = c.appeal_decision ? `
+          <div class="conduct-outcome-box">
+            <strong>Presidential Appeal Decision (${esc(A.getStatusLabel(c.status, user.role))})</strong>
+            <p>${esc(c.appeal_decision)}</p>
+            <div class="conduct-warning-meta">
+              ${c.appeal_decided_by_name ? `<span>Decided by: ${esc(c.appeal_decided_by_name)}</span>` : ''}
+              ${c.appeal_decided_at ? `<span>Decided: ${esc(fmtDate(c.appeal_decided_at))}</span>` : ''}
+            </div>
+          </div>
+        ` : '';
+
+        const highlight = targetId && c.id === targetId ? ' style="border-color: var(--primary);"' : '';
+
+        return `
+          <article class="card conduct-case-card"${highlight}>
+            <div class="conduct-case-head">
+              <div class="conduct-case-title">
+                <h3>Conduct Case <span class="case-code">${esc(c.id)}</span></h3>
+                <div class="conduct-case-sub">${studentLine}</div>
+              </div>
+              ${A.statusBadge(c.status, user.role)}
+            </div>
+
+            <div class="conduct-section-label">Underlying Confirmed False-Complaint Warnings</div>
+            <div class="conduct-warning-list">${warningsHtml}</div>
+
+            ${rulingHtml}
+            ${appealHtml}
+            ${finalAppealHtml}
+            ${renderActionSection(c)}
+          </article>
+        `;
+      }
+
+      function filteredCases() {
+        let items = state.cases.slice();
+        if (targetId) {
+          const exact = items.filter(c => c.id === targetId);
+          if (exact.length) items = exact;
+        }
+        if (activeFilter === 'needs_action') {
+          items = items.filter(needsMyAction);
+        } else if (activeFilter === 'closed') {
+          items = items.filter(c => ['upheld', 'changed', 'overturned'].includes(c.status));
+        } else if (activeFilter !== 'all') {
+          items = items.filter(c => c.status === activeFilter);
+        }
+
+        const q = searchQuery.trim().toLowerCase();
+        if (q) {
+          items = items.filter(c => {
+            const hay = [
+              c.id,
+              c.student_name,
+              c.student_id,
+              c.department,
+              c.penalty,
+              c.legal_basis,
+              ...(c.warnings || []).map(w => `${w.complaint_id} ${w.facts}`),
+            ].join(' ').toLowerCase();
+            return hay.includes(q);
+          });
+        }
+        return items;
+      }
+
+      function wireHandlers() {
+        document.querySelectorAll('.js-download-proof').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const aid = btn.getAttribute('data-attachment-id') || '';
+            try {
+              const res = await A.downloadAttachment(aid);
+              window.open(res.signed_download_url, '_blank', 'noopener');
+            } catch (err) {
+              A.showToast(err.message || 'Could not download proof.', 'danger');
+            }
+          });
+        });
+
+        document.querySelectorAll('.js-penalty-form').forEach(form => {
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errBox = form.previousElementSibling;
+            errBox.textContent = '';
+            const penalty = form.penalty.value.trim();
+            const legalBasis = form.legal_basis.value.trim();
+            if (!penalty || penalty.length > 300) {
+              errBox.textContent = 'Write the penalty decided (up to 300 characters).';
+              errBox.focus();
+              return;
+            }
+            if (legalBasis.length < 10) {
+              errBox.textContent = "Name the rule the penalty rests on (at least 10 characters).";
+              errBox.focus();
+              return;
+            }
+            const btn = form.querySelector('button[type="submit"]');
+            btn.disabled = true;
+            try {
+              await A.submitConductAction(form.dataset.caseId, 'record_penalty', { penalty, legal_basis: legalBasis });
+              A.showToast('Conduct penalty recorded and student notified.', 'success');
+              await loadAndRender();
+            } catch (err) {
+              errBox.textContent = err.message || 'Could not save decision.';
+              errBox.focus();
+            } finally {
+              btn.disabled = false;
+            }
+          });
+        });
+
+        document.querySelectorAll('.js-appeal-form').forEach(form => {
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errBox = form.previousElementSibling;
+            errBox.textContent = '';
+            const grounds = form.grounds.value.trim();
+            if (grounds.length < 20) {
+              errBox.textContent = 'Explain why you are appealing (at least 20 characters).';
+              errBox.focus();
+              return;
+            }
+            const btn = form.querySelector('button[type="submit"]');
+            btn.disabled = true;
+            try {
+              await A.submitConductAction(form.dataset.caseId, 'appeal', { grounds });
+              A.showToast('Appeal submitted to the Office of the President.', 'success');
+              await loadAndRender();
+            } catch (err) {
+              errBox.textContent = err.message || 'Could not submit appeal.';
+              errBox.focus();
+            } finally {
+              btn.disabled = false;
+            }
+          });
+        });
+
+        document.querySelectorAll('.js-decide-appeal-form').forEach(form => {
+          const newWrap = form.querySelector('.js-new-penalty-wrap');
+          form.querySelectorAll('input[name="outcome"]').forEach(r => {
+            r.addEventListener('change', () => {
+              newWrap.hidden = r.value !== 'changed' || !r.checked;
+            });
+          });
+          form.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const errBox = form.previousElementSibling;
+            errBox.textContent = '';
+            const checked = form.querySelector('input[name="outcome"]:checked');
+            const outcome = checked ? checked.value : '';
+            const newPenalty = form.new_penalty ? form.new_penalty.value.trim() : '';
+            const reason = form.reason.value.trim();
+            if (!outcome) {
+              errBox.textContent = 'Choose whether to uphold, change, or overturn the penalty.';
+              errBox.focus();
+              return;
+            }
+            if (outcome === 'changed' && !newPenalty) {
+              errBox.textContent = 'Write the new penalty.';
+              errBox.focus();
+              return;
+            }
+            if (reason.length < 20) {
+              errBox.textContent = 'State the reasons for the decision (at least 20 characters).';
+              errBox.focus();
+              return;
+            }
+            const btn = form.querySelector('button[type="submit"]');
+            btn.disabled = true;
+            try {
+              await A.submitConductAction(form.dataset.caseId, 'decide_appeal', {
+                outcome,
+                reason,
+                new_penalty: newPenalty,
+              });
+              A.showToast('Final conduct appeal decision saved.', 'success');
+              await loadAndRender();
+            } catch (err) {
+              errBox.textContent = err.message || 'Could not save appeal decision.';
+              errBox.focus();
+            } finally {
+              btn.disabled = false;
+            }
+          });
+        });
+      }
+
+      function renderList() {
+        renderStats();
+        renderStudentWarnings();
+        const items = filteredCases();
+        const listEl = el('conductCaseList');
+        if (!items.length) {
+          listEl.innerHTML = `
+            <div class="card">
+              <p style="margin:0; font-weight:600; color:var(--ink);">No student conduct cases match this view.</p>
+              <p class="form-hint" style="margin-top:8px;">Conduct cases appear here only when a student reaches two confirmed false-complaint warnings within 365 days.</p>
+            </div>
+          `;
+          return;
+        }
+        listEl.innerHTML = items.map(renderCaseCard).join('');
+        wireHandlers();
+      }
+
+      async function loadAndRender() {
+        el('loadError').textContent = '';
+        try {
+          state = await A.fetchConductData();
+          renderList();
+        } catch (err) {
+          el('loadError').textContent = err.message || 'Could not load student conduct cases.';
+          el('conductCaseList').innerHTML = '';
+        }
+      }
+
+      el('statusFilterGroup').addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-filter]');
+        if (!btn) return;
+        activeFilter = btn.dataset.filter;
+        el('statusFilterGroup').querySelectorAll('button').forEach(b => {
+          b.classList.toggle('active-filter', b === btn);
+          b.classList.toggle('btn-secondary', b !== btn);
+        });
+        renderList();
+      });
+
+      el('conductSearch').addEventListener('input', A.debounce((e) => {
+        searchQuery = e.target.value || '';
+        renderList();
+      }, 150));
+
+      await loadAndRender();
+    });
+  </script>
+</body>
+</html>

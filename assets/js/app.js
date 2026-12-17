@@ -5,6 +5,8 @@
     THEME: 'ambo_cms_theme',
     USER: 'ambo_cms_user',
     COMPLAINTS: 'ambo_cms_complaints',
+    CONDUCT_CASES: 'ambo_cms_conduct_cases',
+    WARNINGS: 'ambo_cms_student_warnings',
     DATA_VERSION: 'ambo_cms_data_version',
     DATA_SOURCE: 'ambo_cms_data_source',
     TEACHER_NOTICES: 'ambo_cms_teacher_notices',
@@ -12,7 +14,14 @@
   };
 
   // Bump when the demo records change shape, so browsers drop their old copy.
-  const DATA_VERSION = '2026-12-09-linked-cases';
+  const DATA_VERSION = '2026-12-17-teacher-notice-board';
+
+  function isoDateOffset(days) {
+    return new Date(Date.now() + days * 86400000).toISOString().split('T')[0];
+  }
+  function minHearingDate() {
+    return isoDateOffset(2);
+  }
 
   // Teachers per course. A course can have more than one teacher, so the student
   // names the teacher concerned when filing and the HoD checks the name in triage.
@@ -154,7 +163,8 @@
       status: 'dc_hearing',
       isGenderRelated: false,
       assignedTeacher: 'Mr. Bekele',
-      adminRemark: 'Disciplinary Committee hearing scheduled. The teacher concerned is not told until Disciplinary Committee serves notice of the hearing.',
+      hearingDate: isoDateOffset(4),
+      adminRemark: "Disciplinary Committee hearing scheduled. Redacted in-person hearing notice posted on the teacher's Notice Board.",
       teacherReply: null,
       declineReason: null,
       submittedDate: '2026-10-14',
@@ -317,6 +327,34 @@
         { time: '2026-12-07 10:15', title: 'Submitted', text: 'Complaint filed under Academic Track with Sealed Identity. Teacher named by the student: Mr. Eyuel.' },
         { time: '2026-12-07 10:16', title: 'Pending Department Review', text: 'Awaiting triage and assignment by Department Head Dr. Gemechu.' }
       ]
+    },
+    {
+      id: 'CMP-111',
+      studentName: 'Dawit Bekele',
+      studentId: 'ugr/19842/16',
+      department: 'Information Technology',
+      course: 'SAD',
+      category: 'Severe Misconduct / Harassment',
+      track: 'disciplinary',
+      isIdentitySealed: true,
+      severity: 'serious',
+      urgency: 'critical',
+      title: 'Coercion Allegation During Practical Evaluation',
+      message: 'Complainant submitted audio and chat evidence alleging threats of grade deduction unless private demands were met.',
+      status: 'dc_hearing',
+      isGenderRelated: false,
+      assignedTeacher: 'Mr. Eyuel',
+      hearingDate: isoDateOffset(4),
+      remandCount: 0,
+      adminRemark: `Disciplinary Committee hearing scheduled for ${isoDateOffset(4)}. Redacted in-person hearing notice posted on the teacher's Notice Board.`,
+      teacherReply: null,
+      declineReason: null,
+      submittedDate: isoDateOffset(-3),
+      timeline: [
+        { time: '2026-12-14 10:10', title: 'Submitted (Sealed)', text: 'Disciplinary complaint filed under Sealed Identity.' },
+        { time: '2026-12-14 10:11', title: 'Received by Disciplinary Committee', text: 'Routed directly to the Disciplinary Committee. Hidden from teacher during intake.' },
+        { time: '2026-12-15 09:30', title: 'Disciplinary Committee Hearing Scheduled', text: `In-person hearing scheduled for ${isoDateOffset(4)} (48-hour minimum notice). Redacted hearing notice sent to the teacher.` }
+      ]
     }
   ];
 
@@ -334,6 +372,8 @@
     }
     if (localStorage.getItem(STORAGE_KEYS.DATA_VERSION) !== DATA_VERSION) {
       localStorage.removeItem(STORAGE_KEYS.COMPLAINTS);
+      localStorage.removeItem(STORAGE_KEYS.CONDUCT_CASES);
+      localStorage.removeItem(STORAGE_KEYS.WARNINGS);
       localStorage.removeItem('ambo_cms_roster'); // demo course list is re-seeded with the new shape
       localStorage.setItem(STORAGE_KEYS.DATA_VERSION, DATA_VERSION);
     }
@@ -1392,11 +1432,12 @@
   }
 
   // 6b. Disciplinary Committee: schedule a hearing (new disciplinary case, or a complaint the HoD flagged as possibly false)
-  // The hearing date becomes the case's deadline (after a send-back the Committee has 48 hours to set it).
+  // The hearing date becomes the case's deadline (at least 2 days / 48 hours notice for in-person defense).
   async function scheduleHearing(id, hearingDate, applyToLinked) {
     const when = String(hearingDate || '').trim();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(when) || isNaN(Date.parse(when))) throw new Error('Write the hearing date as YYYY-MM-DD.');
-    if (when < new Date().toISOString().split('T')[0]) throw new Error('The hearing date cannot be in the past.');
+    if (when < isoDateOffset(0)) throw new Error('The hearing date cannot be in the past.');
+    if (when < minHearingDate()) throw new Error('Give at least 2 days (48 hours) notice before the hearing date so the teacher can prepare.');
     if (isSignedIn()) {
       return runServerTransition(id, 'schedule_hearing', {
         hearing_date: when,
@@ -1407,10 +1448,10 @@
     const updated = updateComplaintStatus(id, {
       status: 'dc_hearing',
       hearingDate: when,
-      adminRemark: `Disciplinary Committee hearing scheduled for ${when}.`,
+      adminRemark: `Disciplinary Committee hearing scheduled for ${when}. Redacted in-person hearing notice posted on the teacher's Notice Board.`,
       timelineEvent: {
         title: again ? 'New Hearing Date Set' : 'Disciplinary Committee Hearing Scheduled',
-        text: `The Disciplinary Committee scheduled a hearing for ${when}. The case is due by the end of that day.`
+        text: `The Disciplinary Committee scheduled an in-person hearing for ${when} (at least 48 hours notice). The case is due by the end of that day.`
       }
     });
     if (applyToLinked) {
@@ -1555,25 +1596,33 @@
   function getDisciplinaryDecisionsForTeacher(user) {
     if (!user || !['teacher', 'hod'].includes(user.role)) return [];
     const byId = new Map();
+    const ACTIVE_NOTICE_STATUSES = ['dc_hearing', 'sanction_recommended', 'council_decided', 'resolved', 'president_review'];
     getTeacherNotices(user.name).forEach(n => {
       const live = getComplaintById(n.caseId);
+      const st = (live && live.status) || n.status || 'resolved';
+      const isFinal = ['resolved', 'president_review'].includes(st);
       byId.set(n.caseId, {
         id: n.caseId,
-        decision: (live && live.finalPenalty) || n.decision,
-        councilRef: (live && live.council && live.council.resolutionRef) || n.councilRef || null,
+        hearingDate: (live && live.hearingDate) || n.hearingDate || null,
+        remandCount: (live && live.remandCount) || 0,
+        decision: isFinal ? ((live && live.finalPenalty) || n.decision) : null,
+        councilRef: isFinal ? ((live && live.council && live.council.resolutionRef) || n.councilRef || null) : null,
         issuedOn: n.issuedOn,
-        appealDeadlineAt: (live && live.appealDeadlineAt) || n.appealDeadlineAt || null,
-        status: (live && live.status) || n.status || 'resolved'
+        appealDeadlineAt: isFinal ? ((live && live.appealDeadlineAt) || n.appealDeadlineAt || null) : null,
+        status: st
       });
     });
     getComplaints().forEach(c => {
-      if (isDisciplinary(c) && ['resolved', 'president_review'].includes(c.status) && c.assignedTeacher === user.name && !byId.has(c.id)) {
+      if (isDisciplinary(c) && ACTIVE_NOTICE_STATUSES.includes(c.status) && c.assignedTeacher === user.name && !byId.has(c.id)) {
+        const isFinal = ['resolved', 'president_review'].includes(c.status);
         byId.set(c.id, {
           id: c.id,
-          decision: c.finalPenalty || (c.council && c.council.finalPenalty) || 'See formal decree',
-          councilRef: (c.council && c.council.resolutionRef) || null,
+          hearingDate: c.hearingDate || null,
+          remandCount: Number(c.remandCount || 0),
+          decision: isFinal ? (c.finalPenalty || (c.council && c.council.finalPenalty) || 'See formal decree') : null,
+          councilRef: isFinal ? ((c.council && c.council.resolutionRef) || null) : null,
           issuedOn: c.submittedDate || new Date().toISOString().split('T')[0],
-          appealDeadlineAt: c.appealDeadlineAt || null,
+          appealDeadlineAt: isFinal ? (c.appealDeadlineAt || null) : null,
           status: c.status
         });
       }
@@ -2109,7 +2158,36 @@
     }
   };
 
+  const CONDUCT_STATUS_LABELS = {
+    student: {
+      open: 'With Disciplinary Committee',
+      decided: 'Decision recorded — 7 days to appeal',
+      appealed: 'Appeal with the President',
+      upheld: 'Appeal decision: upheld',
+      changed: 'Appeal decision: penalty changed',
+      overturned: 'Appeal decision: overturned',
+      pending_appeal: 'Warning — 7 days to appeal',
+      under_appeal: 'Warning under appeal',
+      confirmed: 'Confirmed active warning',
+      expired: 'Expired warning'
+    },
+    staff: {
+      open: 'Needs DC penalty',
+      decided: 'Penalty recorded (appeal window)',
+      appealed: 'Appeal waiting for President',
+      upheld: 'Penalty upheld',
+      changed: 'Penalty changed on appeal',
+      overturned: 'Penalty overturned on appeal',
+      pending_appeal: 'Pending appeal window',
+      under_appeal: 'Under appeal',
+      confirmed: 'Confirmed warning',
+      expired: 'Expired warning'
+    }
+  };
+
   function getStatusLabel(status, userRole) {
+    const conductSet = userRole === 'student' ? CONDUCT_STATUS_LABELS.student : CONDUCT_STATUS_LABELS.staff;
+    if (conductSet[status]) return conductSet[status];
     const set = userRole === 'student' ? STATUS_LABELS.student : STATUS_LABELS.staff;
     return set[status] || status.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
   }
@@ -2177,6 +2255,8 @@
 
   function clearCachedComplaints() {
     localStorage.removeItem(STORAGE_KEYS.COMPLAINTS);
+    localStorage.removeItem(STORAGE_KEYS.CONDUCT_CASES);
+    localStorage.removeItem(STORAGE_KEYS.WARNINGS);
     localStorage.removeItem(STORAGE_KEYS.DATA_SOURCE);
     localStorage.removeItem(STORAGE_KEYS.TEACHER_NOTICES);
   }
@@ -2308,6 +2388,7 @@
     label = '',
     placeholder = '',
     defaultValue = '',
+    min = '',
     required = false,
     checkboxLabel = '',
     checkboxDefault = false,
@@ -2333,7 +2414,7 @@
           : '';
         const fieldHtml = inputType === 'textarea'
           ? `<textarea id="${uid}_input" placeholder="${escapeHtml(placeholder)}">${escapeHtml(defaultValue)}</textarea>`
-          : `<input id="${uid}_input" type="${escapeHtml(inputType)}" value="${escapeHtml(defaultValue)}" placeholder="${escapeHtml(placeholder)}">`;
+          : `<input id="${uid}_input" type="${escapeHtml(inputType)}" value="${escapeHtml(defaultValue)}"${min ? ` min="${escapeHtml(min)}"` : ''} placeholder="${escapeHtml(placeholder)}">`;
         inputHtml = `<div class="cms-dialog-field">${labelHtml}${fieldHtml}</div>`;
       }
 
@@ -2455,6 +2536,7 @@
       label: cfg.label || '',
       placeholder: cfg.placeholder || '',
       defaultValue: cfg.defaultValue ?? '',
+      min: cfg.min ?? '',
       inputType: cfg.inputType || 'text',
       required: cfg.required !== false,
       confirmLabel: cfg.confirmLabel || 'Submit',
@@ -2474,6 +2556,7 @@
       label: cfg.label || '',
       placeholder: cfg.placeholder || '',
       defaultValue: cfg.defaultValue ?? '',
+      min: cfg.min ?? '',
       inputType: cfg.inputType || 'text',
       required: !!cfg.required,
       checkboxLabel: cfg.checkboxLabel || '',
@@ -2997,15 +3080,15 @@
     const isExecView = window.location.search.includes('view=executive');
     const roleNavLinks = {
       guest: [['index.html', 'Home'], ['submission_guide.html', 'Workflow Guide']],
-      student: [['index.html', 'Home'], ['student_dashboard.html', 'Dashboard'], ['my_complaints.html', 'My Complaints']],
+      student: [['index.html', 'Home'], ['student_dashboard.html', 'Dashboard'], ['my_complaints.html', 'My Complaints'], ['student_conduct.html', 'Conduct & Warnings']],
       teacher: [['index.html', 'Home'], ['teacher_dashboard.html', 'Faculty Dashboard']],
       hod: [['index.html', 'Home'], ['admin_dashboard.html', 'Department Head (HoD)'], ['admin_all_complaints.html', 'All Complaints'], ['roster.html', 'Course List']],
       gender: [['index.html', 'Home'], ['admin_dashboard.html', 'Gender-Related Cases']],
-      dc: [['index.html', 'Home'], ['committee_dashboard.html', 'Conduct Cases', currentPage === 'committee_dashboard.html' && !isExecView]],
+      dc: [['index.html', 'Home'], ['committee_dashboard.html', 'Conduct Cases', currentPage === 'committee_dashboard.html' && !isExecView], ['student_conduct.html', 'Student Conduct']],
       // The system administrator has no complaint pages at all.
       sysadmin: [['sysadmin_dashboard.html', 'Accounts &amp; Roles']],
       vpaa: [['index.html', 'Home'], ['committee_dashboard.html?view=executive', 'My Cases', currentPage === 'committee_dashboard.html'], ['admin_all_complaints.html', 'Academic Cases']],
-      president: [['index.html', 'Home'], ['committee_dashboard.html?view=executive', 'My Cases', currentPage === 'committee_dashboard.html' && isExecView], ['admin_all_complaints.html', 'All Complaints']],
+      president: [['index.html', 'Home'], ['committee_dashboard.html?view=executive', 'My Cases', currentPage === 'committee_dashboard.html' && isExecView], ['admin_all_complaints.html', 'All Complaints'], ['student_conduct.html', 'Student Conduct']],
     };
     const items = [...(roleNavLinks[navUser ? navUser.role : 'guest'] || roleNavLinks.guest)];
     // The public tracker is for students and visitors following a complaint with its code.
@@ -3544,6 +3627,247 @@
     });
   }
 
+  function isoDaysFromNow(days) {
+    return new Date(Date.now() + days * 86400000).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  }
+
+  function defaultDemoWarnings() {
+    return [
+      {
+        id: 'w-demo-1',
+        student_uuid: 'demo-student-abebe',
+        student_id: 'ugr/12345/16',
+        complaint_id: 'AMB-4A12-0091',
+        facts: 'The signed laboratory register and grading sheet confirm the student did not attend the practical assessment claimed as omitted.',
+        proof_attachment_id: null,
+        status: 'confirmed',
+        issued_at: isoDaysFromNow(-45),
+        confirmed_at: isoDaysFromNow(-38),
+        expires_at: isoDaysFromNow(327),
+        is_active: true,
+      },
+      {
+        id: 'w-demo-2',
+        student_uuid: 'demo-student-abebe',
+        student_id: 'ugr/12345/16',
+        complaint_id: 'AMB-4A12-0094',
+        facts: 'The original exam booklet shows Question 3 was left blank; the student asserted a marking deduction on an unattempted item.',
+        proof_attachment_id: null,
+        status: 'confirmed',
+        issued_at: isoDaysFromNow(-12),
+        confirmed_at: isoDaysFromNow(-5),
+        expires_at: isoDaysFromNow(360),
+        is_active: true,
+      },
+    ];
+  }
+
+  function defaultDemoConductCases(warnings) {
+    const abebeWarnings = warnings.filter(w => w.student_id === 'ugr/12345/16');
+    return [
+      {
+        id: 'CC-DEMO-01',
+        student_uuid: 'demo-student-abebe',
+        student_name: 'Abebe Kebede',
+        student_id: 'ugr/12345/16',
+        department: 'Information Technology',
+        warning_ids: abebeWarnings.map(w => w.id),
+        warnings: abebeWarnings,
+        status: 'open',
+        opened_at: isoDaysFromNow(-4),
+        penalty: null,
+        legal_basis: null,
+        decided_by: null,
+        decided_by_name: null,
+        decided_at: null,
+        appeal_deadline_at: null,
+        appeal_grounds: null,
+        appeal_decision: null,
+        appeal_decided_by: null,
+        appeal_decided_by_name: null,
+        appeal_decided_at: null,
+        can_president_decide: true,
+      },
+      {
+        id: 'CC-DEMO-02',
+        student_uuid: 'demo-student-lensa',
+        student_name: 'Lensa Bekele',
+        student_id: 'ugr/20511/16',
+        department: 'Information Technology',
+        warning_ids: ['w-demo-3', 'w-demo-4'],
+        warnings: [
+          {
+            id: 'w-demo-3',
+            complaint_id: 'AMB-5B19-0102',
+            facts: 'Course attendance log verified by two lab assistants showed zero attendance in the cited lab week.',
+            status: 'confirmed',
+            issued_at: isoDaysFromNow(-60),
+            confirmed_at: isoDaysFromNow(-53),
+            expires_at: isoDaysFromNow(312),
+            is_active: true,
+          },
+          {
+            id: 'w-demo-4',
+            complaint_id: 'AMB-5B19-0118',
+            facts: 'Original answer script matched the posted rubric marks without omitted pages.',
+            status: 'confirmed',
+            issued_at: isoDaysFromNow(-16),
+            confirmed_at: isoDaysFromNow(-9),
+            expires_at: isoDaysFromNow(356),
+            is_active: true,
+          },
+        ],
+        status: 'appealed',
+        opened_at: isoDaysFromNow(-8),
+        penalty: 'Formal Written Reprimand on Student Academic File',
+        legal_basis: 'Ambo University Senate Legislation, Student Code of Conduct Art. 142 & Proclamation No. 1152/2019',
+        decided_by: '5',
+        decided_by_name: 'Dr. Daniel',
+        decided_at: isoDaysFromNow(-4),
+        appeal_deadline_at: isoDaysFromNow(3),
+        appeal_grounds: 'My second complaint was based on a week-2 draft rubric posted before the updated key was announced; I did not intend to file a false accusation.',
+        appeal_decision: null,
+        appeal_decided_by: null,
+        appeal_decided_by_name: null,
+        appeal_decided_at: null,
+        can_president_decide: true,
+      },
+    ];
+  }
+
+  function getDemoWarnings() {
+    if (localStorage.getItem(STORAGE_KEYS.DATA_VERSION) !== DATA_VERSION) {
+      localStorage.removeItem(STORAGE_KEYS.CONDUCT_CASES);
+      localStorage.removeItem(STORAGE_KEYS.WARNINGS);
+      localStorage.setItem(STORAGE_KEYS.DATA_VERSION, DATA_VERSION);
+    }
+    const raw = localStorage.getItem(STORAGE_KEYS.WARNINGS);
+    if (!raw) {
+      const seed = defaultDemoWarnings();
+      writeStore(STORAGE_KEYS.WARNINGS, seed);
+      return seed;
+    }
+    try { return JSON.parse(raw); } catch (_) { return defaultDemoWarnings(); }
+  }
+
+  function getDemoConductCases() {
+    const warnings = getDemoWarnings();
+    const raw = localStorage.getItem(STORAGE_KEYS.CONDUCT_CASES);
+    if (!raw) {
+      const seed = defaultDemoConductCases(warnings);
+      writeStore(STORAGE_KEYS.CONDUCT_CASES, seed);
+      return seed;
+    }
+    try { return JSON.parse(raw); } catch (_) { return defaultDemoConductCases(warnings); }
+  }
+
+  async function fetchConductData() {
+    const user = getCurrentUser();
+    if (!user || !['student', 'dc', 'president'].includes(user.role)) {
+      throw new Error('Only students, the Disciplinary Committee, and the President may view student conduct cases.');
+    }
+    if (isSignedIn()) {
+      const res = await apiRequest('api/conduct/index.php', { method: 'GET' });
+      if (!res.ok) {
+        throw new Error(res.error || 'Could not load student conduct cases.');
+      }
+      return {
+        cases: Array.isArray(res.cases) ? res.cases : [],
+        warnings: Array.isArray(res.warnings) ? res.warnings : [],
+        active_warning_count: Number(res.active_warning_count || 0),
+        warning_threshold: Number(res.warning_threshold || 2),
+      };
+    }
+
+    const allCases = getDemoConductCases();
+    if (user.role === 'student') {
+      const sid = String(user.studentId || user.institutional_id || '').toLowerCase();
+      const myWarnings = getDemoWarnings().filter(w => String(w.student_id || '').toLowerCase() === sid);
+      const activeCount = myWarnings.filter(w => w.is_active).length;
+      const myCases = allCases.filter(c => String(c.student_id || '').toLowerCase() === sid);
+      return {
+        cases: myCases,
+        warnings: myWarnings,
+        active_warning_count: activeCount,
+        warning_threshold: 2,
+      };
+    }
+    return { cases: allCases, warnings: [], active_warning_count: 0, warning_threshold: 2 };
+  }
+
+  async function submitConductAction(caseId, action, payload = {}) {
+    const user = getCurrentUser();
+    if (!user || !['student', 'dc', 'president'].includes(user.role)) {
+      throw new Error('Access restricted.');
+    }
+    if (isSignedIn()) {
+      const res = await postJson('api/conduct/action.php', { id: caseId, action, ...payload });
+      if (!res.ok) {
+        throw new Error(res.error || 'Could not update the conduct case.');
+      }
+      return res.case;
+    }
+
+    const list = getDemoConductCases();
+    const idx = list.findIndex(c => c.id === caseId);
+    if (idx === -1) throw new Error('Case not found.');
+    const item = { ...list[idx] };
+    const nowIso = isoDaysFromNow(0);
+
+    if (action === 'record_penalty') {
+      if (user.role !== 'dc') throw new Error('Only the Disciplinary Committee decides the penalty.');
+      if (item.status !== 'open') throw new Error('A penalty is already recorded for this case.');
+      const penalty = String(payload.penalty || '').trim();
+      const legalBasis = String(payload.legal_basis || '').trim();
+      if (!penalty || penalty.length > 300) throw new Error('Write the penalty decided (up to 300 characters).');
+      if (legalBasis.length < 10) throw new Error("Name the rule the penalty rests on: the article of Ambo University's rules or the Ethiopian Higher Education Proclamation.");
+      item.status = 'decided';
+      item.penalty = penalty;
+      item.legal_basis = legalBasis;
+      item.decided_by = String(user.id || 'dc');
+      item.decided_by_name = user.name || 'Disciplinary Committee';
+      item.decided_at = nowIso;
+      item.appeal_deadline_at = isoDaysFromNow(7);
+    } else if (action === 'appeal') {
+      const sid = String(user.studentId || user.institutional_id || '').toLowerCase();
+      if (user.role !== 'student' || String(item.student_id || '').toLowerCase() !== sid) {
+        throw new Error('Case not found.');
+      }
+      if (item.status !== 'decided') throw new Error('This decision can no longer be appealed.');
+      if (item.appeal_deadline_at && new Date(item.appeal_deadline_at).getTime() < Date.now()) {
+        throw new Error('The 7-day appeal period has ended.');
+      }
+      const grounds = String(payload.grounds || '').trim();
+      if (grounds.length < 20) throw new Error('Explain why you are appealing (at least 20 characters).');
+      item.status = 'appealed';
+      item.appeal_grounds = grounds;
+    } else if (action === 'decide_appeal') {
+      if (user.role !== 'president') throw new Error('Only the President decides this appeal.');
+      if (item.status !== 'appealed') throw new Error('There is no appeal waiting on this case.');
+      if (item.can_president_decide === false) {
+        throw new Error('You decided the warning appeal that led to this case, so this appeal has to be heard by someone else.');
+      }
+      const outcome = String(payload.outcome || '').trim();
+      const reason = String(payload.reason || '').trim();
+      const newPenalty = String(payload.new_penalty || '').trim();
+      if (!['upheld', 'changed', 'overturned'].includes(outcome)) throw new Error('Choose: uphold, change or overturn the penalty.');
+      if (reason.length < 20) throw new Error('State the reasons for the decision (at least 20 characters).');
+      if (outcome === 'changed' && !newPenalty) throw new Error('Write the new penalty.');
+      item.status = outcome;
+      item.appeal_decision = reason;
+      item.appeal_decided_by = String(user.id || 'president');
+      item.appeal_decided_by_name = user.name || 'Office of the President';
+      item.appeal_decided_at = nowIso;
+      if (outcome === 'changed') item.penalty = newPenalty;
+    } else {
+      throw new Error('Unknown conduct case action.');
+    }
+
+    list[idx] = item;
+    writeStore(STORAGE_KEYS.CONDUCT_CASES, list);
+    return item;
+  }
+
   const statusBadge = (status, role, useDisplay = false) =>
     `<span class="status-badge status-${escapeHtml(useDisplay ? getDisplayStatus(status, role) : status)}">${escapeHtml(getStatusLabel(status, role))}</span>`;
   const urgencyBadge = (urgency) =>
@@ -3595,6 +3919,7 @@
     remandToDC,
     REMAND_REASONS,
     scheduleHearing,
+    minHearingDate,
     returnToHod,
     file7DayAppeal,
     escalateComplaint,
@@ -3675,6 +4000,8 @@
     homePageFor,
     requestTelegramLink,
     saveNotificationPrefs,
+    fetchConductData,
+    submitConductAction,
     getCurrentUser,
     setCurrentUser,
     switchDemoRole,
@@ -3705,6 +4032,7 @@
     'committee_decision.html': ['dc'],
     'committee_complaint_details.html': ['dc'],
     'council_resolution.html': ['dc'],
+    'student_conduct.html': ['student', 'dc', 'president'],
     'roster.html': ['hod'],
     'sysadmin_dashboard.html': ['sysadmin'],
   };

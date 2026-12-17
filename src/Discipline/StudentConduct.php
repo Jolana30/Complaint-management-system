@@ -140,6 +140,74 @@ final class StudentConduct
     }
 
     /**
+     * @param array<string, mixed> $actor
+     * @return array<int, array<string, mixed>>
+     */
+    public function listForUser(array $actor): array
+    {
+        $role = (string) ($actor['role'] ?? '');
+        if (!in_array($role, ['student', 'dc', 'president'], true)) {
+            throw new DomainException('Only students, the Disciplinary Committee, and the President may view student conduct cases.', 403);
+        }
+
+        if ($role === 'student') {
+            $rows = SupabaseDb::fetchAll(
+                $this->pdo,
+                'SELECT * FROM student_conduct_cases WHERE student_uuid = :s ORDER BY opened_at DESC',
+                ['s' => (string) ($actor['id'] ?? '')]
+            );
+        } else {
+            $rows = SupabaseDb::fetchAll(
+                $this->pdo,
+                "SELECT * FROM student_conduct_cases ORDER BY CASE WHEN status IN ('open', 'appealed') THEN 0 ELSE 1 END, opened_at DESC"
+            );
+        }
+
+        return $this->hydrateCases($rows, $actor);
+    }
+
+    /**
+     * @param array<string, mixed> $actor
+     * @return array<string, mixed>|null
+     */
+    public function findForUser(string $caseId, array $actor): ?array
+    {
+        $role = (string) ($actor['role'] ?? '');
+        if (!in_array($role, ['student', 'dc', 'president'], true)) {
+            throw new DomainException('Only students, the Disciplinary Committee, and the President may view student conduct cases.', 403);
+        }
+        $row = SupabaseDb::findOne($this->pdo, 'SELECT * FROM student_conduct_cases WHERE id = :id LIMIT 1', ['id' => $caseId]);
+        if ($row === null) {
+            return null;
+        }
+        if ($role === 'student' && (string) $row['student_uuid'] !== (string) ($actor['id'] ?? '')) {
+            return null;
+        }
+        return $this->hydrateCases([$row], $actor)[0];
+    }
+
+    /**
+     * @return array<int, array<string, mixed>>
+     */
+    public function warningsForStudent(string $studentUuid, ?int $now = null): array
+    {
+        $nowIso = StudentWarnings::iso($now ?? time());
+        $rows = SupabaseDb::fetchAll(
+            $this->pdo,
+            'SELECT id, student_uuid, complaint_id, facts, proof_attachment_id, issued_by, issued_at, appeal_deadline_at, status, decided_by, confirmed_at, expires_at
+             FROM student_warnings WHERE student_uuid = :s ORDER BY issued_at DESC',
+            ['s' => $studentUuid]
+        );
+        foreach ($rows as &$w) {
+            $w['is_active'] = ($w['status'] ?? '') === 'confirmed'
+                && !empty($w['expires_at'])
+                && (string) $w['expires_at'] > $nowIso;
+        }
+        unset($w);
+        return $rows;
+    }
+
+    /**
      * Nobody decides an appeal against their own decision.
      *
      * This case exists only because warnings were confirmed. Usually the VPAA confirmed
@@ -153,27 +221,158 @@ final class StudentConduct
      */
     private function assertDidNotConfirmTheWarnings(array $actor, array $case): void
     {
-        $warningIds = $case['warning_ids'] ?? [];
-        if (is_string($warningIds)) {
-            // Postgres hands an array back as {a,b}; SQLite keeps whatever was written.
-            $warningIds = array_filter(explode(',', trim($warningIds, '{}')));
+        if ($this->didConfirmAnyWarning($actor, $case)) {
+            throw new DomainException(
+                'You decided the warning appeal that led to this case, so this appeal has to be heard by someone else.',
+                403
+            );
         }
-        if (!is_array($warningIds) || $warningIds === []) {
-            return;
+    }
+
+    /**
+     * @param array<string, mixed> $actor
+     * @param array<string, mixed> $case
+     */
+    private function didConfirmAnyWarning(array $actor, array $case): bool
+    {
+        $warningIds = self::parseIdArray($case['warning_ids'] ?? []);
+        if ($warningIds === []) {
+            return false;
         }
 
         $placeholders = implode(',', array_fill(0, count($warningIds), '?'));
         $stmt = $this->pdo->prepare(
             "SELECT 1 FROM student_warnings WHERE decided_by = ? AND id IN ({$placeholders}) LIMIT 1"
         );
-        $stmt->execute(array_merge([(string) ($actor['id'] ?? '')], array_values($warningIds)));
+        $stmt->execute(array_merge([(string) ($actor['id'] ?? '')], $warningIds));
 
-        if ($stmt->fetch() !== false) {
-            throw new DomainException(
-                'You decided the warning appeal that led to this case, so this appeal has to be heard by someone else.',
-                403
-            );
+        return $stmt->fetch() !== false;
+    }
+
+    /**
+     * @param array<int, array<string, mixed>> $rows
+     * @param array<string, mixed> $actor
+     * @return array<int, array<string, mixed>>
+     */
+    private function hydrateCases(array $rows, array $actor): array
+    {
+        if ($rows === []) {
+            return [];
         }
+
+        $profileIds = [];
+        $warningIds = [];
+        foreach ($rows as $row) {
+            foreach (['student_uuid', 'decided_by', 'appeal_decided_by'] as $col) {
+                if (!empty($row[$col])) {
+                    $profileIds[] = (string) $row[$col];
+                }
+            }
+            foreach (self::parseIdArray($row['warning_ids'] ?? []) as $wid) {
+                $warningIds[] = $wid;
+            }
+        }
+        $profileIds = array_values(array_unique($profileIds));
+        $warningIds = array_values(array_unique($warningIds));
+
+        $profiles = $this->fetchMapById('profiles', 'id, full_name, institutional_id, department', $profileIds);
+        $warnings = $this->fetchMapById(
+            'student_warnings',
+            'id, student_uuid, complaint_id, facts, proof_attachment_id, issued_at, appeal_deadline_at, status, decided_by, confirmed_at, expires_at',
+            $warningIds
+        );
+
+        $actorId = (string) ($actor['id'] ?? '');
+        $isPresident = ($actor['role'] ?? '') === 'president';
+        $nowIso = StudentWarnings::iso(time());
+
+        $out = [];
+        foreach ($rows as $row) {
+            $wIds = self::parseIdArray($row['warning_ids'] ?? []);
+            $linkedWarnings = [];
+            $actorConfirmedWarning = false;
+            foreach ($wIds as $wid) {
+                if (!isset($warnings[$wid])) {
+                    continue;
+                }
+                $w = $warnings[$wid];
+                $w['is_active'] = ($w['status'] ?? '') === 'confirmed'
+                    && !empty($w['expires_at'])
+                    && (string) $w['expires_at'] > $nowIso;
+                if ($actorId !== '' && (string) ($w['decided_by'] ?? '') === $actorId) {
+                    $actorConfirmedWarning = true;
+                }
+                $linkedWarnings[] = $w;
+            }
+            if ($isPresident && !$actorConfirmedWarning && $linkedWarnings === [] && $wIds !== []) {
+                $actorConfirmedWarning = $this->didConfirmAnyWarning($actor, $row);
+            }
+
+            $student = $profiles[(string) ($row['student_uuid'] ?? '')] ?? null;
+            $decider = !empty($row['decided_by']) ? ($profiles[(string) $row['decided_by']] ?? null) : null;
+            $appealDecider = !empty($row['appeal_decided_by']) ? ($profiles[(string) $row['appeal_decided_by']] ?? null) : null;
+
+            $row['warning_ids'] = $wIds;
+            $row['warnings'] = $linkedWarnings;
+            $row['student_name'] = $student['full_name'] ?? 'Student';
+            $row['student_id'] = $student['institutional_id'] ?? '';
+            $row['department'] = $student['department'] ?? '';
+            $row['decided_by_name'] = $decider['full_name'] ?? null;
+            $row['appeal_decided_by_name'] = $appealDecider['full_name'] ?? null;
+            $row['can_president_decide'] = $isPresident ? !$actorConfirmedWarning : null;
+            $out[] = $row;
+        }
+        return $out;
+    }
+
+    /**
+     * @param array<int, string> $ids
+     * @return array<string, array<string, mixed>>
+     */
+    private function fetchMapById(string $table, string $cols, array $ids): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        try {
+            $stmt = $this->pdo->prepare("SELECT {$cols} FROM {$table} WHERE id IN ({$placeholders})");
+            $stmt->execute(array_values($ids));
+            $map = [];
+            foreach ($stmt->fetchAll() ?: [] as $row) {
+                $map[(string) $row['id']] = $row;
+            }
+            return $map;
+        } catch (\PDOException) {
+            return [];
+        }
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private static function parseIdArray(mixed $value): array
+    {
+        if (is_array($value)) {
+            return array_values(array_filter(array_map('strval', $value), static fn (string $v): bool => $v !== ''));
+        }
+        if (!is_string($value)) {
+            return [];
+        }
+        $trimmed = trim($value);
+        if ($trimmed === '' || $trimmed === '{}' || $trimmed === '[]') {
+            return [];
+        }
+        if (str_starts_with($trimmed, '[')) {
+            $decoded = json_decode($trimmed, true);
+            if (is_array($decoded)) {
+                return self::parseIdArray($decoded);
+            }
+        }
+        return array_values(array_filter(
+            array_map('trim', explode(',', trim($trimmed, '{}'))),
+            static fn (string $v): bool => $v !== ''
+        ));
     }
 
     /**

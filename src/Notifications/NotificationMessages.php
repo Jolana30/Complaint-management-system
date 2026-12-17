@@ -423,12 +423,30 @@ final class NotificationMessages
 
     private function hearingSet(string $to): ?array
     {
-        if ($to !== 'student') {
-            return null;
-        }
         $d = DateTimeImmutable::createFromFormat('!Y-m-d', (string) ($this->c['hearing_date'] ?? ''));
         $date = $d === false ? '' : $d->format('l j F Y');
         $again = (int) ($this->c['remand_count'] ?? 0) > 0;
+        if ($to === 'teacher') {
+            return [
+                'subject' => "Ambo University: official notice on case {$this->ref}",
+                'heading' => $again ? 'Re-hearing scheduled for your defense' : 'Disciplinary hearing scheduled',
+                'lead' => 'The Disciplinary Committee has scheduled ' . ($again ? 'a new' : 'an') . ' in-person hearing' . ($date !== '' ? " on {$date}" : '') . " regarding case {$this->ref}.",
+                'details' => array_filter([
+                    'Case' => $this->ref,
+                    'Hearing date' => $date,
+                    'Defense mode' => 'In person before the Disciplinary Committee',
+                ]),
+                'body' => ['A redacted hearing notice has been posted on your Faculty Dashboard Notice Board. Complainant identity and case files remain confidential.'],
+                'next' => 'Appear before the Disciplinary Committee on the scheduled date to present your defense in person.',
+                'action' => null,
+                'discreet' => true,
+                'no_sign_in' => true,
+                'short' => 'An official notice concerning you has been posted on your Faculty Dashboard.',
+            ];
+        }
+        if ($to !== 'student') {
+            return null;
+        }
         return $this->discreet([
             'heading' => $again ? 'A new hearing date has been set' : 'A hearing date has been set',
             'lead' => 'The Disciplinary Committee has set ' . ($again ? 'a new' : 'the') . ' hearing date for this case' . ($date !== '' ? ": {$date}." : '.'),

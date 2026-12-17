@@ -79,7 +79,7 @@ final class ComplaintRepository
     }
 
     /**
-     * Final disciplinary decisions issued to the named teacher, without complainant PII or statements.
+     * Disciplinary hearing notices and final decisions for the named teacher, without complainant PII or statements.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -89,28 +89,33 @@ final class ComplaintRepository
             return [];
         }
         $rows = $this->queryAll(
-            "SELECT id, status, final_penalty, council_resolution_ref, appeal_deadline_at, submitted_date, updated_at,
+            "SELECT id, status, hearing_date, remand_count, final_penalty, council_resolution_ref, appeal_deadline_at, submitted_date, updated_at,
                     assigned_teacher_uuid, assigned_teacher, track, severity
              FROM complaints
              WHERE (assigned_teacher_uuid = :uid OR assigned_teacher = :tname)
                AND (track = 'disciplinary' OR severity = 'serious')
-               AND status IN ('resolved', 'president_review')
+               AND status IN ('dc_hearing', 'sanction_recommended', 'council_decided', 'resolved', 'president_review')
              ORDER BY updated_at DESC",
             ['uid' => $user['id'] ?? '', 'tname' => $user['name'] ?? '']
         );
 
         $out = [];
         foreach ($rows as $row) {
-            if (AccessPolicy::isNamedTeacher($user, $row)) {
-                $out[] = [
-                    'id' => (string) ($row['id'] ?? ''),
-                    'status' => (string) ($row['status'] ?? ''),
-                    'final_penalty' => (string) ($row['final_penalty'] ?? ''),
-                    'council_resolution_ref' => $row['council_resolution_ref'] ?? null,
-                    'appeal_deadline_at' => $row['appeal_deadline_at'] ?? null,
-                    'issued_on' => substr((string) ($row['updated_at'] ?? $row['submitted_date'] ?? ''), 0, 10),
-                ];
+            if (!AccessPolicy::isNamedTeacher($user, $row)) {
+                continue;
             }
+            $status = (string) ($row['status'] ?? '');
+            $isFinal = in_array($status, ['resolved', 'president_review'], true);
+            $out[] = [
+                'id' => (string) ($row['id'] ?? ''),
+                'status' => $status,
+                'hearing_date' => $row['hearing_date'] ?? null,
+                'remand_count' => (int) ($row['remand_count'] ?? 0),
+                'final_penalty' => $isFinal ? (string) ($row['final_penalty'] ?? '') : null,
+                'council_resolution_ref' => $isFinal ? ($row['council_resolution_ref'] ?? null) : null,
+                'appeal_deadline_at' => $isFinal ? ($row['appeal_deadline_at'] ?? null) : null,
+                'issued_on' => substr((string) ($row['updated_at'] ?? $row['submitted_date'] ?? ''), 0, 10),
+            ];
         }
         return $out;
     }
@@ -561,11 +566,15 @@ final class ComplaintRepository
                 if ($hearing < gmdate('Y-m-d')) {
                     throw new DomainException('The hearing date cannot be in the past.', 422);
                 }
+                $minNotice = gmdate('Y-m-d', strtotime('+2 days'));
+                if ($hearing < $minNotice) {
+                    throw new DomainException('Give at least 2 days (48 hours) notice before the hearing date so the teacher can prepare.', 422);
+                }
                 $fields['hearing_date'] = $hearing;
                 $fields['sla_due_at'] = $hearing . 'T20:59:59Z';
-                $fields['admin_remark'] = "Disciplinary Committee hearing scheduled for {$hearing}.";
+                $fields['admin_remark'] = "Disciplinary Committee hearing scheduled for {$hearing}. Redacted in-person hearing notice sent to the teacher's Notice Board.";
                 $eventTitle = (string) $existing['status'] === 'dc_hearing' ? 'New Hearing Date Set' : 'Disciplinary Committee Hearing Scheduled';
-                $eventText = "The Disciplinary Committee scheduled a hearing for {$hearing}. The case is due by the end of that day.";
+                $eventText = "The Disciplinary Committee scheduled an in-person hearing for {$hearing} (at least 48 hours notice). The case is due by the end of that day.";
                 break;
 
             case 'submit_dc_recommendation':

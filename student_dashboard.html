@@ -607,6 +607,14 @@
           </div>
         </section>
 
+        <section class="conduct-notice-banner is-warning" id="studentConductNotice" hidden>
+          <div class="conduct-notice-copy">
+            <strong id="studentConductTitle">Warnings &amp; Conduct Record</strong>
+            <p id="studentConductText"></p>
+          </div>
+          <a href="student_conduct.html" class="btn btn-secondary btn-sm">Open Conduct &amp; Warnings</a>
+        </section>
+
         <section class="spotlight-card" id="activeSpotlightCard" style="display: none;">
           <div class="spotlight-header">
             <div class="spotlight-title-block">
@@ -745,6 +753,26 @@
       }
 
       await cms.syncComplaints();
+      cms.fetchConductData().then(data => {
+        const notice = document.getElementById('studentConductNotice');
+        if (!notice) return;
+        const cases = Array.isArray(data.cases) ? data.cases : [];
+        const activeWarnings = Number(data.active_warning_count || 0);
+        const decided = cases.filter(c => c.status === 'decided').length;
+        if (cases.length > 0 || activeWarnings > 0) {
+          const textEl = document.getElementById('studentConductText');
+          if (textEl) {
+            if (decided > 0) {
+              textEl.textContent = `A Disciplinary Committee conduct decision is waiting for your review (7-day appeal window).`;
+            } else if (cases.length > 0) {
+              textEl.textContent = `You have ${cases.length} student conduct case(s) and ${activeWarnings} active warning(s) on your record.`;
+            } else {
+              textEl.textContent = `You have ${activeWarnings} of ${data.warning_threshold || 2} active false-complaint warning(s) on record.`;
+            }
+          }
+          notice.hidden = false;
+        }
+      }).catch(() => {});
       // Only this student's own complaints (matched on student ID, never on name).
       const myComplaints = cms.getComplaintsForUser(user);
 
