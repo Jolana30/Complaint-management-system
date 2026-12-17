@@ -89,8 +89,10 @@ final class ComplaintRepository
             return [];
         }
         $rows = $this->queryAll(
-            "SELECT id, status, hearing_date, remand_count, final_penalty, council_resolution_ref, appeal_deadline_at, submitted_date, updated_at,
-                    assigned_teacher_uuid, assigned_teacher, track, severity
+            "SELECT id, status, hearing_date, remand_count, department, category, committee_decision, dc_recommended_penalty,
+                    council_meeting_date, council_decision, council_reason, council_resolution_ref, final_penalty,
+                    presidential_decree, appeal_deadline_at, submitted_date, updated_at, assigned_teacher_uuid, assigned_teacher,
+                    track, severity
              FROM complaints
              WHERE (assigned_teacher_uuid = :uid OR assigned_teacher = :tname)
                AND (track = 'disciplinary' OR severity = 'serious')
@@ -115,6 +117,14 @@ final class ComplaintRepository
                 'council_resolution_ref' => $isFinal ? ($row['council_resolution_ref'] ?? null) : null,
                 'appeal_deadline_at' => $isFinal ? ($row['appeal_deadline_at'] ?? null) : null,
                 'issued_on' => substr((string) ($row['updated_at'] ?? $row['submitted_date'] ?? ''), 0, 10),
+                'department' => $isFinal ? ($row['department'] ?? null) : null,
+                'category' => $isFinal ? ($row['category'] ?? null) : null,
+                'committee_decision' => $isFinal ? ($row['committee_decision'] ?? null) : null,
+                'dc_recommended_penalty' => $isFinal ? ($row['dc_recommended_penalty'] ?? null) : null,
+                'council_meeting_date' => $isFinal ? ($row['council_meeting_date'] ?? null) : null,
+                'council_decision' => $isFinal ? ($row['council_decision'] ?? null) : null,
+                'council_reason' => $isFinal ? ($row['council_reason'] ?? null) : null,
+                'presidential_decree' => $isFinal ? ($row['presidential_decree'] ?? null) : null,
             ];
         }
         return $out;

@@ -2469,42 +2469,6 @@ textarea[aria-invalid="true"] {
   margin: 0 0 var(--space-8);
 }
 
-.import-summary {
-  display: flex;
-  gap: var(--space-4);
-  flex-wrap: wrap;
-  margin: 0 0 var(--space-4);
-  font-size: var(--text-label);
-  font-weight: 600;
-}
-
-.import-summary .is-error {
-  color: var(--danger);
-}
-
-.import-summary .is-warning {
-  color: var(--warning);
-}
-
-.issue-list {
-  margin: 0 0 var(--space-4);
-  padding-left: var(--space-6);
-  font-size: var(--text-label);
-  overflow-wrap: anywhere;
-}
-
-.issue-list.is-error li::marker {
-  color: var(--danger);
-}
-
-.subsection-title {
-  font-family: var(--font-ui);
-  font-size: var(--text-subtitle);
-  font-weight: 600;
-  color: var(--ink);
-  margin: var(--space-6) 0 var(--space-3);
-}
-
 p.form-hint {
   margin: 0 0 var(--space-4);
 }

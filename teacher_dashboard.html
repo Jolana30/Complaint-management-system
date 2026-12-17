@@ -166,6 +166,14 @@
             councilRef: d.council_resolution_ref || null,
             issuedOn: d.issued_on || '',
             appealDeadlineAt: d.appeal_deadline_at || null,
+            department: d.department || null,
+            category: d.category || null,
+            committeeDecision: d.committee_decision || null,
+            dcRecommendedPenalty: d.dc_recommended_penalty || null,
+            councilMeetingDate: d.council_meeting_date || null,
+            councilDecision: d.council_decision || null,
+            councilReason: d.council_reason || null,
+            presidentialDecree: d.presidential_decree || null,
             status: d.status
           }));
         }
@@ -289,12 +297,52 @@
           left.append(code, decision, meta);
           topRow.appendChild(left);
 
+          const metaFields = [
+            ['Category', n.category],
+            ['Department', n.department],
+            ['Committee Rec.', n.dcRecommendedPenalty],
+            ['Council Ruling', n.councilDecision
+              ? `${n.councilDecision.charAt(0).toUpperCase()}${n.councilDecision.slice(1)}${n.councilMeetingDate ? ` (${n.councilMeetingDate})` : ''}`
+              : null],
+          ].filter(([, val]) => Boolean(val));
+
+          let decidedDetailsGrid = null;
+          if (metaFields.length) {
+            decidedDetailsGrid = document.createElement('div');
+            decidedDetailsGrid.className = 'notice-meta-grid';
+            metaFields.forEach(([labelText, valText]) => {
+              const item = document.createElement('span');
+              item.textContent = `${labelText}: `;
+              const strong = document.createElement('strong');
+              strong.textContent = valText;
+              item.appendChild(strong);
+              decidedDetailsGrid.appendChild(item);
+            });
+          }
+
+          const detailNotes = [
+            n.committeeDecision ? `Committee Finding: ${n.committeeDecision}` : null,
+            n.councilReason ? `Council Reason: ${n.councilReason}` : null,
+            (n.presidentialDecree && n.presidentialDecree !== n.decision) ? `Presidential Decree: ${n.presidentialDecree}` : null,
+            'Complainant identity, raw narrative, and case attachments remain sealed.',
+          ].filter(Boolean);
+          const decidedDetailsCopy = document.createElement('p');
+          decidedDetailsCopy.className = 'notice-body-copy';
+          decidedDetailsCopy.textContent = detailNotes.join(' ');
+
+          const appendDecidedItem = (...extra) => {
+            const parts = [topRow];
+            if (decidedDetailsGrid) parts.push(decidedDetailsGrid);
+            parts.push(decidedDetailsCopy, ...extra);
+            li.append(...parts);
+          };
+
           if (n.status === 'president_review') {
             const appealedBadge = document.createElement('span');
             appealedBadge.className = 'status-badge status-president_review';
             appealedBadge.textContent = 'Appeal Submitted — Under President Review';
             topRow.appendChild(appealedBadge);
-            li.appendChild(topRow);
+            appendDecidedItem();
           } else if (n.status === 'resolved') {
             const expired = !!(n.appealDeadlineAt && new Date(n.appealDeadlineAt).getTime() < Date.now());
             if (!expired) {
@@ -348,16 +396,16 @@
                 }
               };
               topRow.appendChild(appealBtn);
-              li.append(topRow, form);
+              appendDecidedItem(form);
             } else {
               const closedNote = document.createElement('span');
               closedNote.className = 'form-hint';
               closedNote.textContent = '7-day appeal window closed';
               topRow.appendChild(closedNote);
-              li.appendChild(topRow);
+              appendDecidedItem();
             }
           } else {
-            li.appendChild(topRow);
+            appendDecidedItem();
           }
 
           list.appendChild(li);

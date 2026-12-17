@@ -375,7 +375,7 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $db->exec('CREATE TABLE complaints (id TEXT PRIMARY KEY, track TEXT, severity TEXT, status TEXT, student_uuid TEXT, student_id TEXT,
         student_name TEXT, assigned_teacher_uuid TEXT, assigned_teacher TEXT, is_identity_sealed INTEGER DEFAULT 0, is_gender_related INTEGER DEFAULT 0, created_at TEXT,
         submitted_date TEXT, updated_at TEXT, sla_due_at TEXT, appeal_deadline_at TEXT, admin_remark TEXT, department TEXT DEFAULT \'Information Technology\',
-        handler_role TEXT DEFAULT \'hod\', remand_count INTEGER DEFAULT 0, decline_reason TEXT, decline_reason_type TEXT, teacher_reply TEXT, teacher_attachment TEXT, academic_determination TEXT,
+        category TEXT DEFAULT \'Severe Misconduct / Harassment\', handler_role TEXT DEFAULT \'hod\', remand_count INTEGER DEFAULT 0, decline_reason TEXT, decline_reason_type TEXT, teacher_reply TEXT, teacher_attachment TEXT, academic_determination TEXT,
         remand_reason_code TEXT, remand_reason_text TEXT, hearing_date TEXT)');
     $db->exec('CREATE TABLE complaint_timeline (id INTEGER PRIMARY KEY, complaint_id TEXT, actor_uuid TEXT, actor_role TEXT, title TEXT, description TEXT, prev_hash TEXT, entry_hash TEXT, created_at TEXT)');
     $db->exec('CREATE TABLE profiles (id TEXT, role TEXT, full_name TEXT, department TEXT)');
@@ -514,6 +514,9 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     assertSame(['CMP-202'], array_column($hearingNotices, 'id'), 'Teacher sees redacted hearing notice on Notice Board once hearing is scheduled');
     assertSame($hearingDay, $hearingNotices[0]['hearing_date'] ?? null, 'Hearing notice includes the scheduled hearing date');
     assertSame(null, $hearingNotices[0]['final_penalty'] ?? null, 'Hearing notice never leaks pre-decree penalty info');
+    assertSame(null, $hearingNotices[0]['category'] ?? null, 'Hearing notice hides category before final decision');
+    assertSame(null, $hearingNotices[0]['committee_decision'] ?? null, 'Hearing notice hides DC finding before final decision');
+    assertSame(null, $hearingNotices[0]['council_reason'] ?? null, 'Hearing notice hides Council reason before final decision');
     assertTrue(!array_key_exists('student_name', $hearingNotices[0] ?? []), 'Hearing notice never exposes student identity');
     $db->exec("UPDATE complaints SET status = 'council_decided' WHERE id = 'CMP-202'");
     $remanded = $repo->transition('CMP-202', $president, 'remand_dc', ['reason_code' => 'other', 'reason_text' => 'The Council asked for the bribery evidence to be re-examined.']);
@@ -530,10 +533,15 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $db->exec("UPDATE complaints SET status = 'council_decided' WHERE id = 'CMP-202'");
     $expectCode(fn () => $repo->transition('CMP-202', $teacher, 'file_appeal', ['grounds' => 'The teacher wants to appeal before any decision was sent.']), 422, 'Teacher cannot appeal before the final decision has been issued and sent to them');
 
-    $db->exec("UPDATE complaints SET status = 'resolved', final_penalty = '1-Year Suspension', updated_at = '2026-12-09' WHERE id = 'CMP-202'");
+    $db->exec("UPDATE complaints SET status = 'resolved', category = 'Severe Misconduct / Harassment', committee_decision = 'Substantiated during hearing', council_decision = 'increased', council_reason = 'Second offence on record', presidential_decree = '1-Year Suspension — Under the Senate Legislation', final_penalty = '1-Year Suspension', updated_at = '2026-12-09' WHERE id = 'CMP-202'");
     $teacherDecisions = $repo->listDisciplinaryDecisionsForTeacher($teacher);
     assertSame(['CMP-202'], array_column($teacherDecisions, 'id'), 'Teacher sees decided disciplinary notice summary on Faculty Dashboard');
-    assertTrue(!array_key_exists('student_name', $teacherDecisions[0] ?? []), 'Disciplinary decision summary never exposes student identity');
+    assertSame('Severe Misconduct / Harassment', $teacherDecisions[0]['category'] ?? null, 'Decided notice shares complaint category');
+    assertSame('Information Technology', $teacherDecisions[0]['department'] ?? null, 'Decided notice shares department');
+    assertSame('Substantiated during hearing', $teacherDecisions[0]['committee_decision'] ?? null, 'Decided notice shares Committee finding');
+    assertSame('Second offence on record', $teacherDecisions[0]['council_reason'] ?? null, 'Decided notice shares Council reason');
+    assertSame('1-Year Suspension — Under the Senate Legislation', $teacherDecisions[0]['presidential_decree'] ?? null, 'Decided notice shares Presidential decree text');
+    assertTrue(!array_key_exists('student_name', $teacherDecisions[0] ?? []) && !array_key_exists('student_id', $teacherDecisions[0] ?? []) && !array_key_exists('message', $teacherDecisions[0] ?? []), 'Disciplinary decision summary never exposes student identity or raw narrative');
     $expectCode(fn () => $repo->transition('CMP-202', $teacher2, 'file_appeal', ['grounds' => 'Unrelated teacher probing another teacher\'s case.']), 404, 'Another teacher cannot appeal or probe someone else\'s disciplinary case');
     $expectCode(fn () => $repo->transition('CMP-202', $president, 'file_appeal', ['grounds' => 'The teacher says two witnesses were never heard.']), 403, 'President cannot file an appeal on a teacher\'s behalf');
     $expectCode(fn () => $repo->transition('CMP-202', $teacher, 'file_appeal', ['grounds' => 'short']), 422, 'A teacher\'s appeal needs their grounds written down');
@@ -728,43 +736,35 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $expect(fn () => AmboCMS\Admin\Settings::setCurrentSemester($adb, $sysA, '2026/29-S1'), 422, 'Semester year must be consecutive');
     $expect(fn () => AmboCMS\Admin\Settings::setCurrentSemester($adb, $sysA, 'Fall 2026'), 422, 'Semester format is checked');
 
-    // Restore u-t-2 to teacher before testing course roster import (she was set to gender above).
+    // Restore u-t-2 to teacher before testing course roster management (she was set to gender above).
     $rm->changeRole($sysA, 'u-t-2', 'teacher', 'Restored to teaching duties');
 
-    // Roster import
-    $imp = new AmboCMS\Roster\RosterImporter($adb);
-    $csv = "\xEF\xBB\xBF" . "Course Code;Course Title;Section;Staff ID;Instructor\r\n"
-        . "itec3081;System Analysis & Design;A;FAC/4891/08;Mr. Eyuel\r\n"
-        . "ITEC3101;\"Internet Programming; Part I\";B;fac/5000/09;Mrs Hana\r\n"
-        . "ITEC3101;Internet Programming;B;FAC/5000/09;Mrs. Hana\r\n"
-        . "\r\n";
-    $pv = $imp->preview($hodIT, 'Information Technology', '2026/27-S1', $csv);
-    assertSame([], $pv['errors'], 'Excel CSV with BOM, semicolons and quotes parses cleanly');
-    assertSame(2, count($pv['rows']), 'Duplicate row is listed once');
-    assertSame('ITEC3081', $pv['rows'][0]['course_code'], 'Course codes are upper-cased');
-    assertSame('u-t-2', $pv['rows'][1]['teacher_uuid'], 'Teacher matched by staff ID, case-insensitive');
-    assertTrue(count($pv['warnings']) >= 2, 'Name mismatch and duplicate are reported as warnings');
-
-    $bad = "course code,staff id,teacher name\nITEC1,FAC/9999/11,Mr. Eyuel\nITEC2,NOPE/1,\nITEC3,ICT/2,\nITEC4,FAC/0001/90,\n,FAC/4891/08,\nITEC6,,Mr. Eyuel\n";
-    $pvBad = $imp->preview($hodIT, 'Information Technology', '2026/27-S1', $bad);
-    assertSame(5, count($pvBad['errors']), 'Unknown ID, non-teaching account, deactivated, empty code and empty staff ID are errors');
-    assertSame(1, count($pvBad['rows']), 'Same-name teacher from another department matched by ID only');
-    assertSame('u-t-3', $pvBad['rows'][0]['teacher_uuid'], 'Two teachers named Mr. Eyuel: the staff ID decides');
-    $expect(fn () => $imp->commit($hodIT, 'Information Technology', '2026/27-S1', $bad), 422, 'A file with errors imports nothing');
-    assertSame(0, (int) $adb->query('SELECT COUNT(*) AS n FROM course_offerings')->fetch()['n'], 'Nothing saved after a refused import');
-
-    $expect(fn () => $imp->preview($hodIT, 'Computer Science', '2026/27-S1', $csv), 403, 'A HoD cannot import another department');
-    $expect(fn () => $imp->preview(['id' => 'u-t-1', 'role' => 'teacher', 'department' => 'Information Technology'], 'Information Technology', '2026/27-S1', $csv), 403, 'A teacher cannot import');
-    assertSame(1, count($imp->preview($hodIT, 'Information Technology', '2026/27-S1', "name,section\nx,y\n")['errors']), 'Missing headings are reported');
-
-    $done = $imp->commit($hodIT, 'Information Technology', '2026/27-S1', $csv);
-    assertSame(2, $done['imported'], 'Clean file imports');
-    $expect(fn () => $imp->commit($sysA, 'Information Technology', '2026/27-S1', $csv), 403, 'Sysadmin cannot manage department course lists (HoD only)');
-    $done2 = $imp->commit($hodIT, 'Information Technology', '2026/27-S1', $csv);
-    assertSame(2, $done2['replaced'], 'Re-import replaces the semester list');
-    assertSame(2, (int) $adb->query('SELECT COUNT(*) AS n FROM course_offerings')->fetch()['n'], 'No duplicates after re-import');
-
+    // Course roster management (manual entries by HoD, matched by staff ID)
     $roster = new AmboCMS\Roster\RosterRepository($adb);
+    $v1 = AmboCMS\Roster\RosterRepository::validateRow(['course_code' => 'itec3081', 'course_name' => 'System Analysis & Design', 'section' => 'a', 'teacher_staff_id' => 'FAC/4891/08'], $adb);
+    assertSame(null, $v1['error'], 'Valid roster row passes checks');
+    assertSame('ITEC3081', $v1['course_code'], 'Course codes are upper-cased');
+    assertSame('A', $v1['section'], 'Sections are upper-cased');
+    $vSameName = AmboCMS\Roster\RosterRepository::validateRow(['course_code' => 'ITEC1', 'teacher_staff_id' => 'FAC/9999/11'], $adb);
+    assertSame('u-t-3', $vSameName['teacher_uuid'], 'Two teachers named Mr. Eyuel: the staff ID decides');
+
+    foreach ([
+        [['course_code' => '', 'teacher_staff_id' => 'FAC/4891/08'], 'empty code'],
+        [['course_code' => 'ITEC2', 'teacher_staff_id' => ''], 'empty staff ID'],
+        [['course_code' => 'ITEC3', 'teacher_staff_id' => 'NOPE/1'], 'unknown staff ID'],
+        [['course_code' => 'ITEC4', 'teacher_staff_id' => 'ICT/2'], 'non-teaching account'],
+        [['course_code' => 'ITEC5', 'teacher_staff_id' => 'FAC/0001/90'], 'deactivated teacher'],
+    ] as [$badRow, $why]) {
+        $checkedBad = AmboCMS\Roster\RosterRepository::validateRow($badRow, $adb);
+        assertTrue($checkedBad['error'] !== null, "Rejected {$why}");
+    }
+
+    $expect(fn () => $roster->listFor($hodIT, 'Computer Science', '2026/27-S1'), 403, 'A HoD cannot view another department list');
+    $expect(fn () => $roster->addEntry(['id' => 'u-t-1', 'role' => 'teacher', 'department' => 'Information Technology'], 'Information Technology', '2026/27-S1', ['course_code' => 'ITEC3101', 'teacher_staff_id' => 'fac/5000/09']), 403, 'A teacher cannot manage roster');
+    $expect(fn () => $roster->addEntry($sysA, 'Information Technology', '2026/27-S1', ['course_code' => 'ITEC3101', 'teacher_staff_id' => 'fac/5000/09']), 403, 'Sysadmin cannot manage department course lists (HoD only)');
+
+    $e1 = $roster->addEntry($hodIT, 'Information Technology', '2026/27-S1', ['course_code' => 'itec3101', 'course_name' => 'Internet Programming', 'section' => 'b', 'teacher_staff_id' => 'fac/5000/09']);
+    assertSame('u-t-2', $e1['teacher_uuid'], 'Teacher matched by staff ID, case-insensitive');
     $teachers = $roster->teachersForCourse('Information Technology', 'itec3101');
     assertSame(['u-t-2'], array_column($teachers, 'id'), 'Students see this semester\'s teacher for the course');
     assertSame([], $roster->teachersForCourse('Information Technology', 'ITEC3101', '2026/27-S2'), 'Another semester has its own list');
@@ -773,10 +773,10 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     $expect(fn () => $roster->addEntry($hodIT, 'Information Technology', '2026/27-S1', ['course_code' => 'ITEC3101', 'section' => 'B', 'teacher_staff_id' => 'FAC/7000/12']), 422, 'No duplicate manual entry');
     $roster->removeEntry($hodIT, $added['id']);
     assertSame(1, count($roster->teachersForCourse('Information Technology', 'ITEC3101')), 'HoD removes an entry');
-    $expect(fn () => $roster->removeEntry(['id' => 'u-hod-cs', 'role' => 'hod', 'department' => 'Computer Science'], $pv['rows'][0]['teacher_uuid']), 404, 'Unknown entry');
-    $anyId = $adb->query('SELECT id FROM course_offerings LIMIT 1')->fetch()['id'];
-    $expect(fn () => $roster->removeEntry(['id' => 'u-hod-cs', 'role' => 'hod', 'department' => 'Computer Science'], $anyId), 403, 'A HoD cannot remove another department\'s entry');
-    assertTrue(in_array('roster_imported', array_column($adb->query('SELECT action FROM admin_audit_log')->fetchAll(), 'action'), true), 'Imports are logged');
+    $expect(fn () => $roster->removeEntry(['id' => 'u-hod-cs', 'role' => 'hod', 'department' => 'Computer Science'], $v1['teacher_uuid']), 404, 'Unknown entry');
+    $expect(fn () => $roster->removeEntry(['id' => 'u-hod-cs', 'role' => 'hod', 'department' => 'Computer Science'], $e1['id']), 403, 'A HoD cannot remove another department\'s entry');
+    $logActions = array_column($adb->query('SELECT action FROM admin_audit_log')->fetchAll(), 'action');
+    assertTrue(in_array('roster_entry_added', $logActions, true) && in_array('roster_entry_removed', $logActions, true), 'Roster additions and removals are logged');
 }
 
 

@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ambo-cms-shell-v50';
+const CACHE_NAME = 'ambo-cms-shell-v52';
 
 const APP_ASSETS = [
   './',

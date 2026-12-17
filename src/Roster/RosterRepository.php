@@ -14,8 +14,7 @@ use PDO;
 
 /**
  * Which teacher teaches which course section, per department and semester.
- * There is no Registrar login: each HoD keeps their own department's list
- * (usually by importing the Registrar's spreadsheet).
+ * There is no Registrar login: each HoD keeps their own department's list directly.
  * Teachers are always identified by account ID / staff ID, never by name.
  */
 final class RosterRepository
@@ -90,13 +89,7 @@ final class RosterRepository
     {
         self::assertCanManage($actor, $department);
         Settings::assertSemester($semester);
-        $row = RosterImporter::validateRow([
-            'course_code' => (string) ($input['course_code'] ?? ''),
-            'course_name' => (string) ($input['course_name'] ?? ''),
-            'section' => (string) ($input['section'] ?? ''),
-            'teacher_staff_id' => (string) ($input['teacher_staff_id'] ?? ''),
-            'teacher_name' => '',
-        ], $this->pdo);
+        $row = self::validateRow($input, $this->pdo);
         if ($row['error'] !== null) {
             throw new DomainException($row['error'], 422);
         }
@@ -137,6 +130,63 @@ final class RosterRepository
                 'course_code' => $entry['course_code'], 'section' => $entry['section'], 'teacher_uuid' => $entry['teacher_uuid'],
             ]);
         });
+    }
+
+    /**
+     * Validate a single course offering and resolve the teacher by staff ID.
+     *
+     * @param array<string, mixed> $input
+     * @return array{course_code: string, course_name: string, section: string, teacher_staff_id: string, teacher_uuid: ?string, teacher_name: string, error: ?string}
+     */
+    public static function validateRow(array $input, PDO $pdo): array
+    {
+        $out = [
+            'course_code' => strtoupper(trim((string) ($input['course_code'] ?? ''))),
+            'course_name' => mb_substr(trim((string) ($input['course_name'] ?? '')), 0, 160),
+            'section' => strtoupper(trim((string) ($input['section'] ?? ''))) ?: 'A',
+            'teacher_staff_id' => trim((string) ($input['teacher_staff_id'] ?? '')),
+            'teacher_uuid' => null,
+            'teacher_name' => '',
+            'error' => null,
+        ];
+        if ($out['course_code'] === '') {
+            $out['error'] = 'Course code is empty.';
+            return $out;
+        }
+        if (mb_strlen($out['course_code']) > 20 || preg_match('/^[\p{L}\p{N} .\/-]+$/u', $out['course_code']) !== 1) {
+            $out['error'] = "Course code \"{$out['course_code']}\" is not valid (letters, numbers, spaces, . / - only; up to 20).";
+            return $out;
+        }
+        if (mb_strlen($out['section']) > 10) {
+            $out['error'] = 'Section is longer than 10 characters.';
+            return $out;
+        }
+        if ($out['teacher_staff_id'] === '') {
+            $out['error'] = 'Staff ID is empty. Teachers are matched by staff ID, not by name.';
+            return $out;
+        }
+
+        $teacher = SupabaseDb::findOne(
+            $pdo,
+            'SELECT id, full_name, role, is_active FROM profiles WHERE lower(institutional_id) = lower(:sid) LIMIT 1',
+            ['sid' => $out['teacher_staff_id']]
+        );
+        if ($teacher === null) {
+            $out['error'] = "No account has staff ID {$out['teacher_staff_id']}. Ask ICT to create it first.";
+            return $out;
+        }
+        // Heads of Department teach too. A complaint about the department's own HoD goes to the VPAA.
+        if (!in_array((string) $teacher['role'], ['teacher', 'hod'], true)) {
+            $out['error'] = "{$teacher['full_name']} ({$out['teacher_staff_id']}) is not a teaching account.";
+            return $out;
+        }
+        if (!SupabaseDb::isActiveFlag($teacher)) {
+            $out['error'] = "{$teacher['full_name']} ({$out['teacher_staff_id']}) has been deactivated.";
+            return $out;
+        }
+        $out['teacher_uuid'] = (string) $teacher['id'];
+        $out['teacher_name'] = (string) $teacher['full_name'];
+        return $out;
     }
 
     /**

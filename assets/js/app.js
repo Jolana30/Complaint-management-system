@@ -867,7 +867,7 @@
       list = DEFAULT_ROSTER_ROWS.map(([code, name, section, staffId]) => {
         const t = findAccountByStaffId(staffId);
         return { id: newId('off'), department: 'Information Technology', semester: '2026/27-S1', courseCode: code, courseName: name,
-          section, teacherId: t.id, teacherStaffId: t.staffId, source: 'import' };
+          source: 'manual' };
       });
       writeStore(ADMIN_KEYS.ROSTER, list);
     }
@@ -922,94 +922,7 @@
     out.teacherId = t.id;
     out.teacherName = t.fullName;
     out.teacherStaffId = t.staffId;
-    const given = String(rec.teacherName || '').trim().replace(/\s+/g, ' ');
-    if (given && given.toLowerCase() !== t.fullName.toLowerCase()) {
-      out.warning = `The file says "${given}" but staff ID ${t.staffId} belongs to ${t.fullName}. The staff ID is used.`;
-    }
     return out;
-  }
-
-  // Minimal CSV reader for what Excel saves: BOM, comma or semicolon, quoted fields.
-  function parseCsv(text) {
-    if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1);
-    const firstLine = text.split(/\r?\n/, 1)[0] || '';
-    const delim = (firstLine.split(';').length > firstLine.split(',').length) ? ';' : ',';
-    const rows = [];
-    let row = [], field = '', inQuotes = false, line = 1, rowLine = 1;
-    for (let i = 0; i < text.length; i++) {
-      const ch = text[i];
-      if (inQuotes) {
-        if (ch === '"' && text[i + 1] === '"') { field += '"'; i++; }
-        else if (ch === '"') inQuotes = false;
-        else { if (ch === '\n') line++; field += ch; }
-      } else if (ch === '"') inQuotes = true;
-      else if (ch === delim) { row.push(field); field = ''; }
-      else if (ch === '\n' || ch === '\r') {
-        if (ch === '\r' && text[i + 1] === '\n') i++;
-        row.push(field); rows.push({ line: rowLine, cells: row }); row = []; field = ''; line++; rowLine = line;
-      } else field += ch;
-    }
-    if (field !== '' || row.length) { row.push(field); rows.push({ line: rowLine, cells: row }); }
-    return rows;
-  }
-
-  const ROSTER_HEADERS = {
-    courseCode: ['course code', 'code', 'course no', 'course number', 'course'],
-    courseName: ['course name', 'course title', 'title'],
-    section: ['section', 'sec', 'section name'],
-    teacherStaffId: ['teacher staff id', 'staff id', 'teacher id', 'instructor id', 'employee id'],
-    teacherName: ['teacher name', 'teacher', 'instructor', 'instructor name']
-  };
-
-  function previewRosterCsv(department, semester, text) {
-    assertCanManageRoster(department);
-    assertSemester(semester);
-    const errors = [], warnings = [], rows = [];
-    if (!String(text || '').trim()) errors.push({ line: 0, message: 'The file is empty.' });
-    else if (text.length > 1048576) errors.push({ line: 0, message: 'The file is larger than 1 MB. Split it by department.' });
-    else {
-      const all = parseCsv(text);
-      const header = (all.shift() || { cells: [] }).cells;
-      const cols = {};
-      header.forEach((h, i) => {
-        const norm = String(h).replace(/[_-]/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
-        Object.entries(ROSTER_HEADERS).forEach(([field, aliases]) => {
-          if (aliases.includes(norm) && cols[field] === undefined) cols[field] = i;
-        });
-      });
-      const missing = ['courseCode', 'teacherStaffId'].filter(f => cols[f] === undefined);
-      if (missing.length) {
-        errors.push({ line: 1, message: `The first row must have column headings. Missing: ${missing.map(m => (m === 'courseCode' ? 'Course code' : 'Staff ID')).join(', ')}.` });
-      } else {
-        const seen = {};
-        all.forEach(({ line, cells }) => {
-          if (!cells.join('').trim()) return;
-          if (rows.length + errors.length >= 2000) return;
-          const rec = {};
-          Object.keys(ROSTER_HEADERS).forEach(f => { rec[f] = cols[f] === undefined ? '' : (cells[cols[f]] || ''); });
-          const v = validateRosterRow(rec);
-          if (v.error) { errors.push({ line, message: v.error }); return; }
-          const key = `${v.courseCode}|${v.section}|${v.teacherId}`;
-          if (seen[key]) { warnings.push({ line, message: `Same as line ${seen[key]}; listed once.` }); return; }
-          seen[key] = line;
-          if (v.warning) warnings.push({ line, message: v.warning });
-          rows.push({ line, ...v });
-        });
-      }
-    }
-    const replaces = getRosterAll().filter(e => e.department === department && e.semester === semester).length;
-    return { department, semester, rows, errors, warnings, replaces };
-  }
-
-  function commitRosterCsv(department, semester, text) {
-    const pv = previewRosterCsv(department, semester, text); // checked again, never trusted from the screen
-    if (pv.errors.length) throw new Error(`The file still has ${pv.errors.length} problem(s). Fix them and upload it again; nothing was imported.`);
-    const kept = getRosterAll().filter(e => !(e.department === department && e.semester === semester));
-    const added = pv.rows.map(r => ({ id: newId('off'), department, semester, courseCode: r.courseCode, courseName: r.courseName,
-      section: r.section, teacherId: r.teacherId, teacherStaffId: r.teacherStaffId, source: 'import' }));
-    writeStore(ADMIN_KEYS.ROSTER, [...kept, ...added]);
-    adminLog('Course list imported', `${department}, ${semester}`, `${added.length} entries imported; ${pv.replaces} replaced.`);
-    return { imported: added.length, replaced: pv.replaces };
   }
 
   function addRosterEntry(department, semester, data) {
@@ -1074,17 +987,6 @@
     const res = await postJson(path, body);
     if (!res.ok) throw new Error(res.error || errorMsg);
     return res;
-  }
-
-  async function previewRosterCsvOnServer(department, semester, csv) {
-    const res = await postJson('api/roster/import.php', { department, semester, csv, mode: 'preview' });
-    if (!res.ok || !res.preview) throw new Error(res.error || 'Could not check spreadsheet.');
-    return res.preview;
-  }
-
-  async function commitRosterCsvOnServer(department, semester, csv) {
-    const res = await postRoster('api/roster/import.php', { department, semester, csv, mode: 'commit' }, 'Could not import course list.');
-    return { imported: Number(res.imported || 0), replaced: Number(res.replaced || 0) };
   }
 
   async function addRosterEntryOnServer(department, semester, data) {
@@ -1593,6 +1495,30 @@
     return teacherName ? all.filter(n => n.teacher === teacherName) : all;
   }
 
+  function buildTeacherNoticeEntry(id, status, live, notice = null) {
+    const isFinal = ['resolved', 'president_review'].includes(status);
+    const council = live && live.council ? live.council : null;
+    const rawDecision = (live && live.finalPenalty) || (council && council.finalPenalty) || (notice && notice.decision);
+    return {
+      id,
+      status,
+      hearingDate: (live && live.hearingDate) || (notice && notice.hearingDate) || null,
+      remandCount: Number((live && live.remandCount) || 0),
+      decision: isFinal ? (rawDecision || 'See formal decree') : null,
+      councilRef: isFinal ? ((council && council.resolutionRef) || (notice && notice.councilRef) || null) : null,
+      issuedOn: (notice && notice.issuedOn) || (live && live.submittedDate) || new Date().toISOString().split('T')[0],
+      appealDeadlineAt: isFinal ? ((live && live.appealDeadlineAt) || (notice && notice.appealDeadlineAt) || null) : null,
+      department: isFinal ? ((live && live.department) || (notice && notice.department) || null) : null,
+      category: isFinal ? ((live && live.category) || (notice && notice.category) || null) : null,
+      committeeDecision: isFinal ? ((live && live.committeeDecision) || (notice && notice.committeeDecision) || null) : null,
+      dcRecommendedPenalty: isFinal ? ((live && live.dcRecommendedPenalty) || (notice && notice.dcRecommendedPenalty) || null) : null,
+      councilMeetingDate: isFinal ? ((council && council.meetingDate) || (notice && notice.councilMeetingDate) || null) : null,
+      councilDecision: isFinal ? ((council && council.decision) || (notice && notice.councilDecision) || null) : null,
+      councilReason: isFinal ? ((council && council.reason) || (notice && notice.councilReason) || null) : null,
+      presidentialDecree: isFinal ? ((live && live.presidentialDecree) || (notice && notice.presidentialDecree) || null) : null,
+    };
+  }
+
   function getDisciplinaryDecisionsForTeacher(user) {
     if (!user || !['teacher', 'hod'].includes(user.role)) return [];
     const byId = new Map();
@@ -1600,31 +1526,11 @@
     getTeacherNotices(user.name).forEach(n => {
       const live = getComplaintById(n.caseId);
       const st = (live && live.status) || n.status || 'resolved';
-      const isFinal = ['resolved', 'president_review'].includes(st);
-      byId.set(n.caseId, {
-        id: n.caseId,
-        hearingDate: (live && live.hearingDate) || n.hearingDate || null,
-        remandCount: (live && live.remandCount) || 0,
-        decision: isFinal ? ((live && live.finalPenalty) || n.decision) : null,
-        councilRef: isFinal ? ((live && live.council && live.council.resolutionRef) || n.councilRef || null) : null,
-        issuedOn: n.issuedOn,
-        appealDeadlineAt: isFinal ? ((live && live.appealDeadlineAt) || n.appealDeadlineAt || null) : null,
-        status: st
-      });
+      byId.set(n.caseId, buildTeacherNoticeEntry(n.caseId, st, live, n));
     });
     getComplaints().forEach(c => {
       if (isDisciplinary(c) && ACTIVE_NOTICE_STATUSES.includes(c.status) && c.assignedTeacher === user.name && !byId.has(c.id)) {
-        const isFinal = ['resolved', 'president_review'].includes(c.status);
-        byId.set(c.id, {
-          id: c.id,
-          hearingDate: c.hearingDate || null,
-          remandCount: Number(c.remandCount || 0),
-          decision: isFinal ? (c.finalPenalty || (c.council && c.council.finalPenalty) || 'See formal decree') : null,
-          councilRef: isFinal ? ((c.council && c.council.resolutionRef) || null) : null,
-          issuedOn: c.submittedDate || new Date().toISOString().split('T')[0],
-          appealDeadlineAt: isFinal ? (c.appealDeadlineAt || null) : null,
-          status: c.status
-        });
+        byId.set(c.id, buildTeacherNoticeEntry(c.id, c.status, c, null));
       }
     });
     return Array.from(byId.values());
@@ -1634,11 +1540,20 @@
     if (!complaint.assignedTeacher) return null;
     const all = getTeacherNotices().filter(n => !(n.caseId === complaint.id && n.teacher === complaint.assignedTeacher));
     const deadline = new Date(Date.now() + 7 * 86400000).toISOString();
+    const council = complaint.council || null;
     const notice = {
       teacher: complaint.assignedTeacher,
       caseId: complaint.id,
       decision: finalPenalty,
-      councilRef: complaint.council ? complaint.council.resolutionRef : null,
+      councilRef: council ? council.resolutionRef : null,
+      department: complaint.department || null,
+      category: complaint.category || null,
+      committeeDecision: complaint.committeeDecision || null,
+      dcRecommendedPenalty: complaint.dcRecommendedPenalty || null,
+      councilMeetingDate: council ? council.meetingDate : null,
+      councilDecision: council ? council.decision : null,
+      councilReason: council ? council.reason : null,
+      presidentialDecree: complaint.presidentialDecree || null,
       issuedOn: new Date().toISOString().split('T')[0],
       appealDeadlineAt: deadline,
       status: 'resolved'
@@ -3949,13 +3864,9 @@
     getCurrentSemester,
     setCurrentSemester,
     getRoster,
-    previewRosterCsv,
-    commitRosterCsv,
     addRosterEntry,
     removeRosterEntry,
     fetchRosterOnServer,
-    previewRosterCsvOnServer,
-    commitRosterCsvOnServer,
     addRosterEntryOnServer,
     removeRosterEntryOnServer,
     ROLE_NAMES,

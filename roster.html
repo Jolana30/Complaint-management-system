@@ -45,7 +45,7 @@
           </div>
         </div>
         <div class="error-summary" id="listError" role="alert" tabindex="-1"></div>
-        <p class="form-hint" id="rosterEmpty" hidden>No courses are listed for this semester yet. Import the Registrar's spreadsheet below.</p>
+        <p class="form-hint" id="rosterEmpty" hidden>No courses are listed for this semester yet. Add a course entry below.</p>
         <div class="table-responsive" id="rosterTable">
           <table class="data-table stack-on-phone">
             <thead><tr><th scope="col">Course</th><th scope="col">Section</th><th scope="col">Teacher</th><th scope="col">Staff ID</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
@@ -54,34 +54,9 @@
         </div>
       </section>
 
-      <section class="card" aria-labelledby="importTitle">
-        <div class="card-title"><h2 id="importTitle">Import the Registrar's Spreadsheet</h2></div>
-        <p class="form-hint">In Excel choose <strong>File → Save As → CSV UTF-8</strong>. The first row needs the headings <strong>Course code</strong> and <strong>Staff ID</strong>; Course name, Section and Teacher name are optional. <a href="#" id="templateLink" download="course-list-template.csv">Download a template</a>.</p>
-        <div class="error-summary" id="importError" role="alert" tabindex="-1"></div>
-        <form id="importForm" novalidate>
-          <div class="form-group">
-            <label for="csvFile">Spreadsheet (CSV)</label>
-            <input type="file" id="csvFile" accept=".csv,text/csv">
-          </div>
-          <div class="form-actions-split">
-            <button type="submit" class="btn btn-secondary">Check the File</button>
-          </div>
-        </form>
-        <div id="previewArea" hidden>
-          <h3 class="subsection-title">Check before importing</h3>
-          <p class="import-summary" id="previewSummary"></p>
-          <ul class="issue-list is-error" id="previewErrors"></ul>
-          <ul class="issue-list" id="previewWarnings"></ul>
-          <div class="form-actions-split">
-            <button type="button" class="btn btn-secondary" id="cancelImport">Cancel</button>
-            <button type="button" class="btn btn-primary" id="confirmImport">Replace the Course List</button>
-          </div>
-        </div>
-      </section>
-
       <section class="card" aria-labelledby="addTitle">
-        <div class="card-title"><h2 id="addTitle">Add One Entry</h2></div>
-        <p class="form-hint">For a change during the semester, such as a teacher added to a course.</p>
+        <div class="card-title"><h2 id="addTitle">Add Course Entry</h2></div>
+        <p class="form-hint">Assign a teacher to a course and section for the selected semester.</p>
         <div class="error-summary" id="addError" role="alert" tabindex="-1"></div>
         <form id="addForm" novalidate>
           <div class="form-row">
@@ -132,7 +107,6 @@
       const text = (tag, value, cls) => { const n = document.createElement(tag); n.textContent = value; if (cls) n.className = cls; return n; };
       const signedIn = A.isSignedIn();
       const current = A.getCurrentSemester();
-      let pendingCsv = null;
 
       // HoD: own department only.
       const depts = [me.department].filter(Boolean);
@@ -216,68 +190,8 @@
         });
       }
 
-      el('department').addEventListener('change', () => { hidePreview(); renderList(); });
-      el('semester').addEventListener('change', () => { hidePreview(); renderList(); });
-
-      function hidePreview() { el('previewArea').hidden = true; pendingCsv = null; }
-
-      el('importForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        el('importError').textContent = '';
-        hidePreview();
-        const file = el('csvFile').files[0];
-        if (!file) { el('importError').textContent = 'Choose the CSV file first.'; el('importError').focus(); return; }
-        if (!/\.csv$/i.test(file.name)) { el('importError').textContent = 'Save the spreadsheet as CSV first (File → Save As → CSV UTF-8).'; el('importError').focus(); return; }
-        const csv = await file.text();
-        let pv;
-        try {
-          pv = signedIn
-            ? await A.previewRosterCsvOnServer(scope().dept, scope().sem, csv)
-            : A.previewRosterCsv(scope().dept, scope().sem, csv);
-        } catch (err) { el('importError').textContent = err.message; el('importError').focus(); return; }
-
-        const sum = el('previewSummary');
-        sum.textContent = '';
-        sum.appendChild(text('span', `${pv.rows.length} entries ready`));
-        if (pv.errors.length) sum.appendChild(text('span', `${pv.errors.length} problem${pv.errors.length > 1 ? 's' : ''} to fix`, 'is-error'));
-        if (pv.warnings.length) sum.appendChild(text('span', `${pv.warnings.length} to check`, 'is-warning'));
-        sum.appendChild(text('span', `Replaces ${pv.replaces} current entr${pv.replaces === 1 ? 'y' : 'ies'} for ${pv.semester}`));
-
-        const fill = (id, items) => {
-          const ul = el(id);
-          ul.textContent = '';
-          items.forEach(x => ul.appendChild(text('li', (x.line ? `Line ${x.line}: ` : '') + x.message)));
-          ul.hidden = !items.length;
-        };
-        fill('previewErrors', pv.errors);
-        fill('previewWarnings', pv.warnings);
-        el('confirmImport').disabled = pv.errors.length > 0 || pv.rows.length === 0;
-        el('confirmImport').textContent = pv.errors.length ? 'Fix the problems first' : `Replace the Course List (${pv.rows.length})`;
-        pendingCsv = pv.errors.length ? null : csv;
-        el('previewArea').hidden = false;
-        el('previewSummary').scrollIntoView({ block: 'nearest' });
-      });
-
-      el('cancelImport').addEventListener('click', hidePreview);
-      el('confirmImport').addEventListener('click', async () => {
-        if (!pendingCsv) return;
-        const btn = el('confirmImport');
-        btn.disabled = true;
-        try {
-          const res = signedIn
-            ? await A.commitRosterCsvOnServer(scope().dept, scope().sem, pendingCsv)
-            : A.commitRosterCsv(scope().dept, scope().sem, pendingCsv);
-          A.showToast(`Imported ${res.imported} entries.`, 'success');
-          el('importForm').reset();
-          hidePreview();
-          await renderList();
-        } catch (err) {
-          el('importError').textContent = err.message;
-          el('importError').focus();
-        } finally {
-          btn.disabled = false;
-        }
-      });
+      el('department').addEventListener('change', () => renderList());
+      el('semester').addEventListener('change', () => renderList());
 
       el('addForm').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -304,9 +218,6 @@
           if (btn) btn.disabled = false;
         }
       });
-
-      const template = 'Course code,Course name,Section,Staff ID,Teacher name\r\nITEC3081,System Analysis & Design,A,FAC/4891/08,Mr. Eyuel\r\n';
-      el('templateLink').href = 'data:text/csv;charset=utf-8,' + encodeURIComponent('﻿' + template);
 
       await renderList(true);
     });
