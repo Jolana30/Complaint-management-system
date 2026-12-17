@@ -2139,6 +2139,12 @@
   }
 
   function getCurrentUser() {
+    if (!isSignedIn()) {
+      if (localStorage.getItem(STORAGE_KEYS.USER)) {
+        localStorage.removeItem(STORAGE_KEYS.USER);
+      }
+      return null;
+    }
     const raw = localStorage.getItem(STORAGE_KEYS.USER);
     if (!raw) return null;
     try {
@@ -3008,9 +3014,7 @@
           return;
         }
         if (!signedIn) {
-          const cur = getCurrentUser();
-          if (cur) setCurrentUser({ ...cur, email });
-          showToast('Demo preview: email saved for this session.', 'info');
+          showToast('Please sign in again to save your settings.', 'danger');
           return;
         }
         const orig = saveBtn.textContent;
@@ -3107,17 +3111,6 @@
     });
   }
 
-  const DEMO_ROLE_SELECT = [
-    ['student', 'Abebe (Student)'],
-    ['teacher', 'Mr. Eyuel (Teacher)'],
-    ['hod', null],
-    ['gender', 'Sister Aster (Gender Directorate)'],
-    ['dc', 'Dr. Daniel (Disciplinary Committee Chair)'],
-    ['vpaa', 'Dr. Tolosa (VPAA)'],
-    ['president', 'Prof. Bayisa (President)'],
-    ['sysadmin', 'Ato Kebede (System Administrator)'],
-  ];
-
   function renderNavigation() {
     const user = getCurrentUser();
     const navEl = document.querySelector('nav.main-nav');
@@ -3198,25 +3191,15 @@
       return `<li><a class="nav-link ${isActive ? 'active' : ''}" href="${href}">${label}</a></li>`;
     }).join('');
 
-    const buildDemoOptions = (selectedRole) => {
-      const head = selectedRole ? '' : '<option value="" disabled selected>Select Demo Role ▾</option>';
-      return head + DEMO_ROLE_SELECT.map(([val, lbl]) => {
-        const text = lbl || (selectedRole ? 'Dr. Gemechu (HoD)' : 'Dr. Gemechu (Department Head)');
-        return `<option value="${val}"${selectedRole === val ? ' selected' : ''}>${text}</option>`;
-      }).join('');
-    };
-
     if (userBadgeContainer) {
       if (user && currentPage !== 'login.html') {
-        const initial = (user.name || 'U').charAt(0).toUpperCase();
-        const demoSwitchHtml = isSignedIn() ? '' : `<select id="quickDemoSwitch" class="nav-user-select" title="Demo only: switch role">${buildDemoOptions(user.role)}</select>`;
+        const initial = escapeHtml((user.name || 'U').charAt(0).toUpperCase());
         userBadgeContainer.innerHTML = `
           <button type="button" id="navProfileTrigger" class="nav-profile-pill" aria-label="Open Profile Details" title="Click to view credentials">
             <span class="nav-profile-avatar">${initial}</span>
-            <span>${user.name}</span>
+            <span>${escapeHtml(user.name || '')}</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
-          ${demoSwitchHtml}
           <button class="nav-logout-btn" id="logoutBtn" title="Sign out">Sign Out</button>
         `;
         const logoutBtn = document.getElementById('logoutBtn');
@@ -3224,113 +3207,11 @@
         setupTelegramPopover(user);
       } else {
         userBadgeContainer.innerHTML = `
-          <select id="quickDemoSwitch" class="nav-user-select" title="Select demo profile">${buildDemoOptions('')}</select>
           <a class="nav-login-btn ${currentPage === 'login.html' ? 'active' : ''}" href="login.html">Sign In</a>
         `;
         setupTelegramPopover(null);
       }
-
-      const demoSelect = document.getElementById('quickDemoSwitch');
-      if (demoSelect) {
-        demoSelect.addEventListener('change', (e) => {
-          switchDemoRole(e.target.value);
-        });
-      }
     }
-  }
-
-  const DEMO_USERS = {
-    student: {
-      id: 1,
-      name: 'Abebe Kebede',
-      role: 'student',
-      email: 'abebe.k@student.ambo.edu.et',
-      studentId: 'ugr/12345/16',
-      department: 'Information Technology'
-    },
-    teacher: {
-      id: 2,
-      name: 'Mr. Eyuel',
-      role: 'teacher',
-      email: 'eyuel.t@staff.ambo.edu.et',
-      staffId: 'FAC/4891/08',
-      department: 'Information Technology',
-      courses: ['SAD', 'IP', 'DSA']
-    },
-    hod: {
-      id: 3,
-      name: 'Dr. Gemechu',
-      role: 'hod',
-      title: 'Department Head',
-      email: 'gemechu.d@staff.ambo.edu.et',
-      staffId: 'HOD/1022/02',
-      department: 'Information Technology'
-    },
-    gender: {
-      id: 4,
-      name: 'Sister Aster',
-      role: 'gender',
-      title: 'Gender Directorate',
-      email: 'gender.office@ambo.edu.et',
-      staffId: 'DIR/5512/03',
-      department: 'Gender Directorate'
-    },
-    dc: {
-      id: 5,
-      name: 'Dr. Daniel',
-      role: 'dc',
-      title: 'Chair, Disciplinary Committee',
-      email: 'discipline.chair@ambo.edu.et',
-      staffId: 'UDC/7710/05',
-      jurisdiction: 'Disciplinary Committee'
-    },
-    sysadmin: {
-      id: 7,
-      name: 'Ato Kebede (ICT)',
-      role: 'sysadmin',
-      title: 'System Administrator, ICT Directorate',
-      email: 'ict.kebede@ambou.edu.et',
-      staffId: 'ICT/0007/10',
-      department: 'ICT Directorate'
-    },
-    // A second administrator, so the demo can show the two-person approval.
-    sysadmin2: {
-      id: 8,
-      name: 'W/ro Meron (ICT)',
-      role: 'sysadmin',
-      title: 'System Administrator, ICT Directorate',
-      email: 'ict.meron@ambou.edu.et',
-      staffId: 'ICT/0008/12',
-      department: 'ICT Directorate'
-    },
-    vpaa: {
-      id: 7,
-      name: 'Dr. Tolosa',
-      role: 'vpaa',
-      title: 'Vice President for Academic Affairs',
-      email: 'vpaa@ambo.edu.et',
-      staffId: 'VPAA/0002/03',
-      jurisdiction: 'Academic Affairs'
-    },
-    president: {
-      id: 6,
-      name: 'Prof. Bayisa',
-      role: 'president',
-      title: 'University President & Executive',
-      email: 'president@ambo.edu.et',
-      staffId: 'EXEC/0001/01',
-      jurisdiction: 'Office of the President & Academic Affairs'
-    }
-  };
-
-  function switchDemoRole(role) {
-    role = normalizeRole(role);
-    if (!DEMO_USERS[role]) return;
-    setCurrentUser(DEMO_USERS[role]);
-    showToast(`Switched to demo role: ${DEMO_USERS[role].name} (${role.toUpperCase()})`, 'success', 2000);
-    setTimeout(() => {
-      if (HOME_PAGES[role]) window.location.href = HOME_PAGES[role];
-    }, 280);
   }
 
   function debounce(fn, delay = 250) {
@@ -3578,11 +3459,6 @@
     const token = await freshAccessToken();
     if (token) {
       headers['Authorization'] = `Bearer ${token}`;
-    } else {
-      // The demo roles, until real accounts are in use. The server only honours this
-      // while it is running in demo mode, and ignores it once APP_ENV is production.
-      const user = getCurrentUser();
-      if (user && user.role) headers['X-Demo-Role'] = user.role;
     }
 
     try {
@@ -4109,12 +3985,10 @@
     submitConductAction,
     getCurrentUser,
     setCurrentUser,
-    switchDemoRole,
     logout,
     showToast,
     toggleTheme,
     debounce,
-    DEMO_USERS,
     DEFAULT_COMPLAINTS
   };
 

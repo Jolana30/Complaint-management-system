@@ -533,19 +533,19 @@
         <section class="student-dossier-banner">
           <div class="dossier-left">
             <div class="student-avatar" id="studentAvatarInitial">
-              A
+              S
               <div class="student-avatar-badge" title="Active Enrolled Status"></div>
             </div>
             <div class="dossier-info">
-              <h1 id="studentDisplayName">Abebe Kebede</h1>
+              <h1 id="studentDisplayName">Student</h1>
               <div class="dossier-badges">
                 <span class="dossier-chip">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"></rect><line x1="7" y1="8" x2="17" y2="8"></line><line x1="7" y1="12" x2="13" y2="12"></line></svg>
-                  ID: <strong id="studentIdCode">ugr/12345/16</strong>
+                  ID: <strong id="studentIdCode">—</strong>
                 </span>
                 <span class="dossier-chip" id="studentDeptChip">
                   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"></path><path d="M6 12v5c3 3 9 3 12 0v-5"></path></svg>
-                  Information Technology
+                  Department
                 </span>
                 <span class="dossier-chip" style="background: var(--success-tint); border-color: var(--rule); color: var(--success);">
                   &bull; Enrolled &bull; AY 2026/27
@@ -741,7 +741,7 @@
         return;
       }
 
-      const name = user.name || 'Abebe Kebede';
+      const name = user.name || 'Student';
       document.getElementById('studentDisplayName').textContent = name;
       document.getElementById('studentAvatarInitial').childNodes[0].nodeValue = name.charAt(0).toUpperCase() + ' ';
       document.getElementById('studentIdCode').textContent = user.studentId || user.institutional_id || '—';

@@ -514,142 +514,6 @@
     }
 
     /* ==========================================================================
-       SECTION 2: 3 Dedicated Institutional Gateways (Clean SVGs, No Emojis)
-       ========================================================================== */
-    .portals-section {
-      max-width: 1200px;
-      margin: 0 auto 48px;
-    }
-    .portals-section-header {
-      text-align: center;
-      margin-bottom: 24px;
-    }
-    .portals-section-header h2 {
-      font-size: 1.35rem;
-      font-weight: 800;
-      color: var(--text-main);
-      margin: 0 0 6px;
-      letter-spacing: -0.015em;
-    }
-    .portals-section-header p {
-      font-size: 0.88rem;
-      color: var(--text-muted);
-      margin: 0;
-    }
-
-    .portals-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 24px;
-    }
-    @media (max-width: 880px) {
-      .portals-grid {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .portal-role-card {
-      background: var(--surface);
-      border: 1px solid var(--border-color);
-      border-radius: 14px;
-      padding: 26px 24px;
-      box-shadow: var(--shadow-sm);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      transition: transform 0.25s var(--ease-cinematic), border-color 0.2s ease, box-shadow 0.25s ease;
-      position: relative;
-      overflow: hidden;
-    }
-    .portal-role-card:hover {
-      transform: translateY(-4px);
-      border-color: var(--ambo-brand-blue);
-      box-shadow: 0 12px 24px -6px rgba(30, 58, 138, 0.12), var(--shadow-md);
-    }
-    .portal-role-card::before {
-      content: '';
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      height: 3px;
-      background: transparent;
-      transition: background 0.25s ease;
-    }
-    .portal-role-card:hover::before {
-      background: linear-gradient(90deg, var(--ambo-brand-navy), var(--ambo-brand-blue));
-    }
-
-    .portal-card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      margin-bottom: 16px;
-    }
-    .portal-card-icon-badge {
-      width: 44px;
-      height: 44px;
-      border-radius: 10px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      transition: transform 0.25s var(--ease-cinematic);
-    }
-    .portal-role-card:hover .portal-card-icon-badge {
-      transform: scale(1.08);
-    }
-    .icon-badge-blue { background: rgba(37, 99, 235, 0.1); color: var(--ambo-brand-blue); }
-    .icon-badge-amber { background: var(--ambo-brand-amber-subtle); color: var(--ambo-brand-amber-hover); }
-    .icon-badge-wine { background: var(--misconduct-tint); color: var(--misconduct); }
-    .icon-badge-emerald { background: rgba(16, 185, 129, 0.12); color: #047857; }
-    .icon-badge-purple { background: rgba(124, 58, 237, 0.12); color: #6d28d9; }
-    .icon-badge-slate { background: rgba(30, 58, 138, 0.12); color: var(--ambo-brand-navy); }
-
-    .portal-role-tag {
-      font-size: 0.72rem;
-      font-weight: 800;
-      text-transform: uppercase;
-      letter-spacing: 0.05em;
-      padding: 3px 8px;
-      border-radius: 4px;
-    }
-    .role-tag-blue { background: rgba(37, 99, 235, 0.08); color: var(--ambo-brand-blue); }
-    .role-tag-amber { background: var(--ambo-brand-amber-subtle); color: #b45309; }
-    .role-tag-wine { background: var(--misconduct-tint); color: var(--misconduct); }
-    .role-tag-emerald { background: rgba(16, 185, 129, 0.1); color: #047857; }
-    .role-tag-purple { background: rgba(124, 58, 237, 0.1); color: #6d28d9; }
-    .role-tag-slate { background: rgba(30, 58, 138, 0.1); color: var(--ambo-brand-navy); }
-
-    .portal-role-card h3 {
-      font-size: 1.15rem;
-      font-weight: 800;
-      color: var(--text-main);
-      margin: 0 0 6px;
-      letter-spacing: -0.01em;
-    }
-    .portal-role-card p {
-      font-size: 0.86rem;
-      color: var(--text-muted);
-      line-height: 1.55;
-      margin: 0 0 20px;
-      flex: 1;
-    }
-
-    .btn-portal-entry {
-      width: 100%;
-      padding: 11px 16px;
-      font-size: 0.88rem;
-      font-weight: 700;
-      border-radius: 8px;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
-    }
-
-    /* ==========================================================================
        SECTION 3: 4 Trust Highlights (Bespoke SVG Vector Icons)
        ========================================================================== */
     .trust-highlights-grid {
@@ -1398,142 +1262,6 @@
         </div>
       </section>
 
-      <!-- SECTION 2: All 6 Dedicated Institutional Portals -->
-      <section class="portals-section">
-        <div class="portals-section-header">
-          <h2>Sign In by Role (Demo)</h2>
-          <p>Each role sees only the cases and actions it is responsible for.</p>
-        </div>
-
-        <div class="portals-grid">
-          
-          <!-- Card 1: Student -->
-          <div class="portal-role-card">
-            <div>
-              <div class="portal-card-top">
-                <div class="portal-card-icon-badge icon-badge-blue">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M22 10v6M2 10l10-5 10 5-10 5z"></path>
-                    <path d="M6 12v5c3 3 9 3 12 0v-5"></path>
-                  </svg>
-                </div>
-                <span class="portal-role-tag role-tag-blue">1. Student</span>
-              </div>
-              <h3>Student (Complainant)</h3>
-              <p>Submit academic or misconduct complaints, enable Sealed Identity for blind review, track live SLAs, and file 7-day appeals.</p>
-            </div>
-            <a href="login.html?role=student" class="btn btn-portal-entry">
-              <span>Enter Student Portal &rarr;</span>
-            </a>
-          </div>
-
-          <!-- Card 2: Course Teacher -->
-          <div class="portal-role-card">
-            <div>
-              <div class="portal-card-top">
-                <div class="portal-card-icon-badge icon-badge-amber">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                    <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-                    <line x1="9" y1="7" x2="15" y2="7"></line>
-                    <line x1="9" y1="11" x2="15" y2="11"></line>
-                  </svg>
-                </div>
-                <span class="portal-role-tag role-tag-amber">2. Faculty</span>
-              </div>
-              <h3>Course Teacher / Lecturer</h3>
-              <p>Re-check exam scripts under blind review (sealed identities redacted) and submit proposed fixes or explanations to the HoD.</p>
-            </div>
-            <a href="login.html?role=teacher" class="btn btn-secondary btn-portal-entry">
-              <span>Enter Faculty Portal &rarr;</span>
-            </a>
-          </div>
-
-          <!-- Card 3: Department Head (HoD) -->
-          <div class="portal-role-card">
-            <div>
-              <div class="portal-card-top">
-                <div class="portal-card-icon-badge icon-badge-emerald">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                    <line x1="3" y1="9" x2="21" y2="9"></line>
-                    <line x1="9" y1="21" x2="9" y2="9"></line>
-                  </svg>
-                </div>
-                <span class="portal-role-tag role-tag-emerald">3. Dept Head</span>
-              </div>
-              <h3>Department Head (HoD)</h3>
-              <p>Triage academic grievances, enforce blind remarking, convene 3-member neutral panels, and endorse grade slips to the Registrar.</p>
-            </div>
-            <a href="login.html?role=hod" class="btn btn-secondary btn-portal-entry">
-              <span>Enter HoD Portal &rarr;</span>
-            </a>
-          </div>
-
-          <!-- Card 4: Gender Directorate -->
-          <div class="portal-role-card">
-            <div>
-              <div class="portal-card-top">
-                <div class="portal-card-icon-badge icon-badge-purple">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                  </svg>
-                </div>
-                <span class="portal-role-tag role-tag-purple">4. Read-only</span>
-              </div>
-              <h3>Gender Directorate</h3>
-              <p>Read-only view of gender-related disciplinary cases, so the Directorate can support the student while Disciplinary Committee decides.</p>
-            </div>
-            <a href="login.html?role=gender" class="btn btn-secondary btn-portal-entry">
-              <span>Enter Gender Office &rarr;</span>
-            </a>
-          </div>
-
-          <!-- Card 5: Disciplinary Committee -->
-          <div class="portal-role-card">
-            <div>
-              <div class="portal-card-top">
-                <div class="portal-card-icon-badge icon-badge-wine">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="12" y1="3" x2="12" y2="21"></line>
-                    <polyline points="3 8 12 5 21 8"></polyline>
-                    <path d="M3 8l3 7a3 3 0 0 0 6 0L9 8"></path>
-                    <path d="M15 8l3 7a3 3 0 0 0 6 0l-3-7"></path>
-                    <line x1="8" y1="21" x2="16" y2="21"></line>
-                  </svg>
-                </div>
-                <span class="portal-role-tag role-tag-wine">5. Disciplinary</span>
-              </div>
-              <h3>Disciplinary Committee</h3>
-              <p>Receives disciplinary complaints directly. Holds hearings, examines the defense and evidence, and recommends sanctions. Teachers stay hidden during intake and are notified only when a hearing is scheduled and at the final decree.</p>
-            </div>
-            <a href="login.html?role=dc" class="btn btn-secondary btn-portal-entry">
-              <span>Open Conduct Cases &rarr;</span>
-            </a>
-          </div>
-
-          <!-- Card 6: University President & VPAA -->
-          <div class="portal-role-card">
-            <div>
-              <div class="portal-card-top">
-                <div class="portal-card-icon-badge icon-badge-slate">
-                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
-                  </svg>
-                </div>
-                <span class="portal-role-tag role-tag-slate">6. Executive</span>
-              </div>
-              <h3>University President &amp; VPAA</h3>
-              <p>The President receives the University Council's decision and issues the decree or sends the case back. The VPAA decides academic appeals.</p>
-            </div>
-            <a href="login.html?role=president" class="btn btn-secondary btn-portal-entry">
-              <span>Enter Executive Portal &rarr;</span>
-            </a>
-          </div>
-
-        </div>
-      </section>
-
       <!-- SECTION 3: 4 Trust Highlights (Bespoke SVG Vector Icons) -->
       <section class="trust-highlights-grid">
         
@@ -1602,15 +1330,15 @@
           <div class="auth-user-identity">
             <div class="auth-user-avatar" id="authAvatar">U</div>
             <div class="auth-user-meta">
-              <h2 id="authGreeting">Welcome back, Abebe Kebede</h2>
+              <h2 id="authGreeting">Welcome</h2>
               <p id="authMetaLine">
-                <span id="authIdLine">Student ID: ugr/12345/16</span>
+                <span id="authIdLine">—</span>
                 <span>&bull;</span>
-                <span id="authDeptLine">Department: Information Technology</span>
+                <span id="authDeptLine">—</span>
               </p>
             </div>
           </div>
-          <span class="auth-user-role-badge" id="authRoleTag">Student Portal</span>
+          <span class="auth-user-role-badge" id="authRoleTag">Portal</span>
         </div>
 
         <div class="auth-metrics-grid" id="authMetricsGrid">
@@ -1765,7 +1493,7 @@
             const mine = complaints.filter(c =>
               c.studentName === currentUser.name ||
               (currentUser.studentId && c.studentId === currentUser.studentId) ||
-              (currentUser.name === 'Abebe Kebede' && (c.studentName || '').includes('Abebe'))
+              (currentUser.id && c.studentUuid && String(c.studentUuid) === String(currentUser.id))
             );
             const active = mine.filter(c => ['pending', 'in_progress', 'escalated'].includes(cms.getDisplayStatus(c.status, 'student'))).length;
             return {

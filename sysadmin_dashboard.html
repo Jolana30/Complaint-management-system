@@ -744,20 +744,11 @@
             await loadServerAccounts();
             return;
           }
-          if (res.status !== 0) {
-            fail('newError', new Error(res.error || 'Account could not be created.'));
-            return;
-          }
+          fail('newError', new Error(res.error || 'Account could not be created. Please check your connection and try again.'));
         } finally {
           btn.disabled = false;
           btn.textContent = orig;
         }
-
-        try {
-          const acc = A.adminCreateAccount(payload);
-          el('newForm').reset();
-          ok(`Demo account created for ${acc.fullName} (offline preview).`);
-        } catch (err) { fail('newError', err); }
       });
 
       el('semesterForm').addEventListener('submit', e => {

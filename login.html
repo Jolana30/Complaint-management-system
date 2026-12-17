@@ -124,22 +124,6 @@
               <button type="button" id="backFromResetBtn" class="link-button">Back to sign in</button>
             </div>
           </form>
-
-          <div class="demo-accounts">
-            <span style="font-size: var(--text-caption); font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.02em;">
-              Demo roles, while real accounts are being set up
-            </span>
-            <div class="demo-buttons">
-              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="student">Student</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="teacher">Teacher</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="hod">Dept Head</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="gender">Gender Directorate</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="dc">Disciplinary Committee</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="vpaa">VPAA</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="president">President</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-demo-role="sysadmin">System Administrator</button>
-            </div>
-          </div>
         </div>
       </div>
     </div>
@@ -355,11 +339,6 @@
         });
       });
 
-      // The demo roles, until real accounts are in use.
-      document.querySelectorAll('[data-demo-role]').forEach(btn => {
-        btn.addEventListener('click', () => window.AmboCMS.switchDemoRole(btn.dataset.demoRole));
-      });
-
       const params = new URLSearchParams(window.location.search);
       const resetParam = params.get('reset');
       const idParam = params.get('id');
@@ -374,14 +353,6 @@
       } else if (modeParam === 'forgot') {
         if (idParam) document.getElementById('forgotId').value = idParam.trim();
         setAuthView('forgot');
-      }
-
-      const preRole = params.get('role');
-      if (preRole) {
-        const legacy = { admin: 'hod', committee: 'dc', asdc: 'dc' };
-        const wanted = legacy[preRole] || preRole;
-        const match = document.querySelector('[data-demo-role="' + wanted.replace(/[^a-z]/gi, '') + '"]');
-        if (match) match.focus();
       }
     });
   </script>

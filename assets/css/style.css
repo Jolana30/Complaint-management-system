@@ -2465,10 +2465,6 @@ textarea[aria-invalid="true"] {
   border-bottom: 0;
 }
 
-.demo-note {
-  margin: 0 0 var(--space-8);
-}
-
 p.form-hint {
   margin: 0 0 var(--space-4);
 }
@@ -2730,27 +2726,6 @@ p.form-hint:has(+ .penalty-readout) {
 
 .pwd-rules-list li.is-met::before {
   content: '✓';
-}
-
-.demo-accounts {
-  margin-top: 24px;
-  padding-top: 20px;
-  border-top: 1px dashed var(--border-color);
-  text-align: center;
-}
-
-.demo-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-top: 12px;
-}
-
-.demo-buttons button {
-  flex: 1 1 120px;
-  justify-content: center;
-  font-size: 0.82rem;
-  padding: 8px 10px;
 }
 
 /* ---- Decline panel (complaint_details.html) ----
