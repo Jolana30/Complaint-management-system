@@ -62,8 +62,8 @@ final class RoleManager
             throw new DomainException('Choose a valid role.', 422);
         }
         $staffId = self::validateInstitutionalId($staffId, $role);
-        if ($department === '') {
-            throw new DomainException('Enter the department.', 422);
+        if ($department === '' || mb_strlen($department) > 120) {
+            throw new DomainException('Enter the department (up to 120 characters).', 422);
         }
         if (SupabaseDb::findOne($this->pdo, 'SELECT 1 FROM profiles WHERE lower(institutional_id) = lower(:sid) LIMIT 1', ['sid' => $staffId]) !== null) {
             throw new DomainException('An account with this ID already exists.', 422);
@@ -123,8 +123,8 @@ final class RoleManager
         if ($newRole === 'student') {
             throw new DomainException('A staff account cannot be changed to a student role.', 422);
         }
-        if ($reason === '') {
-            throw new DomainException('Give a reason for the change (e.g. the appointment letter).', 422);
+        if ($reason === '' || mb_strlen($reason) > 500) {
+            throw new DomainException('Give a reason for the change (up to 500 characters, e.g. the appointment letter).', 422);
         }
         if ($current === 'sysadmin') {
             $this->assertNotLastSysadmin($targetId);
@@ -153,6 +153,10 @@ final class RoleManager
     /** @return array<string, mixed> */
     public function decideRequest(array $actor, string $requestId, bool $approve, string $note = ''): array
     {
+        $note = trim($note);
+        if (mb_strlen($note) > 500) {
+            throw new DomainException('Note cannot exceed 500 characters.', 422);
+        }
         self::requireSysadmin($actor);
         $req = SupabaseDb::findOne($this->pdo, 'SELECT * FROM role_change_requests WHERE id = :id LIMIT 1', ['id' => $requestId]);
         if ($req === null || $req['status'] !== 'pending') {
@@ -201,8 +205,9 @@ final class RoleManager
         if ($targetId === (string) $actor['id']) {
             throw new DomainException('You cannot deactivate your own account.', 403);
         }
-        if (trim($reason) === '') {
-            throw new DomainException('Give a reason (e.g. left the university).', 422);
+        $reason = trim($reason);
+        if ($reason === '' || mb_strlen($reason) > 500) {
+            throw new DomainException('Give a reason (up to 500 characters, e.g. left the university).', 422);
         }
         if (!$active && AuthMiddleware::normalizeRole((string) $target['role']) === 'sysadmin') {
             $this->assertNotLastSysadmin($targetId);
@@ -210,7 +215,7 @@ final class RoleManager
 
         SupabaseDb::transaction($this->pdo, function () use ($targetId, $active, $actor, $reason): void {
             SupabaseDb::update($this->pdo, 'profiles', ['is_active' => $active ? 'true' : 'false'], ['id' => $targetId]);
-            AdminLog::append($this->pdo, $actor, $active ? 'account_reactivated' : 'account_deactivated', 'profile', $targetId, ['reason' => trim($reason)]);
+            AdminLog::append($this->pdo, $actor, $active ? 'account_reactivated' : 'account_deactivated', 'profile', $targetId, ['reason' => $reason]);
         });
         return $this->profile($targetId);
     }

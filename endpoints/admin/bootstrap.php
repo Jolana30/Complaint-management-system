@@ -5,6 +5,7 @@ declare(strict_types=1);
 require_once dirname(__DIR__, 2) . '/src/autoload.php';
 
 use AmboCMS\Admin\AdminLog;
+use AmboCMS\Admin\RoleManager;
 use AmboCMS\Auth\AccountActivation;
 use AmboCMS\Auth\SupabaseAuthAdmin;
 use AmboCMS\Config\Env;
@@ -33,9 +34,10 @@ Endpoint::run('POST', static function (): array {
     if ((int) ($existing['n'] ?? 0) === 0) {
         $name = trim((string) ($body['sysadmin_name'] ?? ''));
         $staffId = trim((string) ($body['sysadmin_id'] ?? ''));
-        if ($name === '' || $staffId === '') {
-            JsonResponse::error('Send sysadmin_name and sysadmin_id to create the first system administrator.', 422);
+        if ($name === '' || mb_strlen($name) > 120 || $staffId === '' || mb_strlen($staffId) > 40) {
+            JsonResponse::error('Send valid sysadmin_name (<= 120 chars) and sysadmin_id (<= 40 chars) to create the first system administrator.', 422);
         }
+        $staffId = RoleManager::validateInstitutionalId($staffId, 'sysadmin');
 
         $profileId = SupabaseDb::uuid();
         $authEmail = SupabaseAuthAdmin::authEmailFor($staffId);

@@ -108,7 +108,13 @@
 
       async function runTrack(rawId) {
         const id = window.AmboCMS.normalizeReference(rawId);
-        if (!id) return;
+        if (!id) {
+          resultBox.style.display = 'none';
+          errorBox.style.display = 'block';
+          document.getElementById('trackErrorText').textContent = 'Enter your complaint reference number.';
+          idInput.focus();
+          return;
+        }
         idInput.value = id;
         errorBox.style.display = 'none';
         const res = await window.AmboCMS.trackComplaint(id);

@@ -63,8 +63,8 @@ final class StudentConduct
         if ($penalty === '' || mb_strlen($penalty) > 300) {
             throw new DomainException('Write the penalty decided (up to 300 characters).', 422);
         }
-        if (mb_strlen($legalBasis) < 10) {
-            throw new DomainException('Name the rule the penalty rests on: the article of Ambo University\'s rules or the Ethiopian Higher Education Proclamation.', 422);
+        if (mb_strlen($legalBasis) < 10 || mb_strlen($legalBasis) > 2000) {
+            throw new DomainException('Name the rule the penalty rests on (10 to 2,000 characters): the article of Ambo University\'s rules or the Ethiopian Higher Education Proclamation.', 422);
         }
         $now ??= time();
         SupabaseDb::update($this->pdo, 'student_conduct_cases', [
@@ -94,10 +94,11 @@ final class StudentConduct
         if (StudentWarnings::iso($now ?? time()) > (string) $case['appeal_deadline_at']) {
             throw new DomainException('The 7-day appeal period has ended.', 422);
         }
-        if (mb_strlen(trim($grounds)) < 20) {
-            throw new DomainException('Explain why you are appealing (at least 20 characters).', 422);
+        $cleanGrounds = trim($grounds);
+        if (mb_strlen($cleanGrounds) < 20 || mb_strlen($cleanGrounds) > 2000) {
+            throw new DomainException('Explain why you are appealing (20 to 2,000 characters).', 422);
         }
-        SupabaseDb::update($this->pdo, 'student_conduct_cases', ['status' => 'appealed', 'appeal_grounds' => trim($grounds)], ['id' => $caseId]);
+        SupabaseDb::update($this->pdo, 'student_conduct_cases', ['status' => 'appealed', 'appeal_grounds' => $cleanGrounds], ['id' => $caseId]);
         return $this->get($caseId);
     }
 
@@ -120,20 +121,22 @@ final class StudentConduct
         if (!in_array($outcome, ['upheld', 'changed', 'overturned'], true)) {
             throw new DomainException('Choose: uphold, change or overturn the penalty.', 422);
         }
-        if (mb_strlen(trim($reason)) < 20) {
-            throw new DomainException('State the reasons for the decision (at least 20 characters).', 422);
+        $cleanReason = trim($reason);
+        if (mb_strlen($cleanReason) < 20 || mb_strlen($cleanReason) > 2000) {
+            throw new DomainException('State the reasons for the decision (20 to 2,000 characters).', 422);
         }
-        if ($outcome === 'changed' && trim($newPenalty) === '') {
-            throw new DomainException('Write the new penalty.', 422);
+        $cleanNewPenalty = trim($newPenalty);
+        if ($outcome === 'changed' && ($cleanNewPenalty === '' || mb_strlen($cleanNewPenalty) > 300)) {
+            throw new DomainException('Write the new penalty (up to 300 characters).', 422);
         }
         $patch = [
             'status' => $outcome,
-            'appeal_decision' => trim($reason),
+            'appeal_decision' => $cleanReason,
             'appeal_decided_by' => $actor['id'],
             'appeal_decided_at' => StudentWarnings::iso($now ?? time()),
         ];
         if ($outcome === 'changed') {
-            $patch['penalty'] = trim($newPenalty);
+            $patch['penalty'] = $cleanNewPenalty;
         }
         SupabaseDb::update($this->pdo, 'student_conduct_cases', $patch, ['id' => $caseId]);
         return $this->get($caseId);

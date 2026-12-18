@@ -1680,6 +1680,108 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
     assertSame('identity_required', $idReq['decline_reason_type'] ?? null, 'Decline reason type stored as identity_required');
     $idMsg = NotificationMessages::build('decline_complaint', 'student', $idReq, ['actor_role' => 'hod']);
     assertTrue(str_contains((string) ($idMsg['heading'] ?? ''), 'identity') && str_contains((string) ($idMsg['lead'] ?? ''), 'without sealing'), 'Student notification explains they can re-submit without sealing');
+
+    // ---------------------------------------------------------------------------
+    // Unified field validation across submission, edits, transitions, conduct, accounts
+    // ---------------------------------------------------------------------------
+    $validMsg50 = str_repeat('a', 50);
+    $baseCreate = [
+        'department' => 'Information Technology',
+        'course' => 'SAD',
+        'category' => 'Assessment & Grading',
+        'track' => 'academic',
+        'urgency' => 'high',
+        'incident_date' => gmdate('Y-m-d'),
+        'title' => 'Midterm Question 4 Deduction',
+        'message' => $validMsg50,
+        'teacher_name' => 'Mr. Eyuel',
+    ];
+    $expect(fn () => $lRepo->create($stu1, ['title' => '   '] + $baseCreate), 422, 'create rejects whitespace title');
+    $expect(fn () => $lRepo->create($stu1, ['title' => str_repeat('T', 161)] + $baseCreate), 422, 'create rejects title > 160 chars');
+    $expect(fn () => $lRepo->create($stu1, ['message' => 'Too short'] + $baseCreate), 422, 'create rejects message < 50 chars');
+    $expect(fn () => $lRepo->create($stu1, ['message' => str_repeat('M', 10001)] + $baseCreate), 422, 'create rejects message > 10000 chars');
+    $expect(fn () => $lRepo->create($stu1, ['department' => ''] + $baseCreate), 422, 'create rejects empty department');
+    $expect(fn () => $lRepo->create($stu1, ['course' => ''] + $baseCreate), 422, 'create rejects explicit empty course');
+    $expect(fn () => $lRepo->create($stu1, ['category' => 'Unknown Category'] + $baseCreate), 422, 'create rejects invalid category');
+    $expect(fn () => $lRepo->create($stu1, ['urgency' => 'extreme'] + $baseCreate), 422, 'create rejects invalid urgency');
+    $expect(fn () => $lRepo->create($stu1, ['incident_date' => '2099-01-01'] + $baseCreate), 422, 'create rejects future incident_date');
+    $expect(fn () => $lRepo->create($stu1, ['incident_date' => 'not-a-date'] + $baseCreate), 422, 'create rejects malformed incident_date');
+    $expect(fn () => $lRepo->create($stu1, ['teacher_name' => str_repeat('N', 121)] + $baseCreate), 422, 'create rejects teacher_name > 120 chars');
+    $expect(fn () => $lRepo->create($stu1, ['attachment_name' => 'bad.exe'] + $baseCreate), 422, 'create rejects disallowed attachment extension');
+    $expect(fn () => $lRepo->create($stu1, ['attachment_name' => '../secret.pdf'] + $baseCreate), 422, 'create rejects traversal attachment filename');
+    $expect(fn () => $lRepo->create($stu1, ['track' => 'disciplinary', 'category' => 'Severe Misconduct / Harassment'] + $baseCreate), 422, 'create rejects disciplinary complaint without attachment');
+
+    $createdValid = $lRepo->create($stu1, $baseCreate + ['attachment_name' => 'exam.pdf']);
+    assertSame('pending', $createdValid['status'] ?? null, 'Valid academic complaint created cleanly');
+
+    // updatePending applies same field checks
+    $expect(fn () => $lRepo->updatePending($createdValid['id'], $stu1, ['title' => '']), 422, 'updatePending rejects empty title');
+    $expect(fn () => $lRepo->updatePending($createdValid['id'], $stu1, ['message' => 'short']), 422, 'updatePending rejects message < 50 chars');
+    $expect(fn () => $lRepo->updatePending($createdValid['id'], $stu1, ['urgency' => 'urgent-ish']), 422, 'updatePending rejects invalid urgency');
+    $expect(fn () => $lRepo->updatePending($createdValid['id'], $stu1, ['incident_date' => '2099-01-01']), 422, 'updatePending rejects future date');
+    $updatedValid = $lRepo->updatePending($createdValid['id'], $stu1, ['title' => 'Updated Subject']);
+    assertSame('Updated Subject', $updatedValid['title'] ?? null, 'Valid updatePending saves cleanly');
+
+    // Transition field checks
+    $expect(fn () => $lRepo->transition($createdValid['id'], $hod1, 'assign_teacher', ['assigned_teacher' => str_repeat('X', 121)]), 422, 'assign_teacher rejects teacher > 120 chars');
+    $expect(fn () => $lRepo->transition($createdValid['id'], $hod1, 'refer_to_dc', ['reason' => '   ']), 422, 'refer_to_dc rejects blank reason');
+    $lRepo->transition($createdValid['id'], $hod1, 'assign_teacher', ['assigned_teacher' => 'Mr. Eyuel']);
+    $expect(fn () => $lRepo->transition($createdValid['id'], $tch1, 'teacher_respond', ['teacher_reply' => '   ']), 422, 'teacher_respond rejects blank reply');
+    $expect(fn () => $lRepo->transition($createdValid['id'], $tch1, 'teacher_respond', ['teacher_reply' => 'Checked rubric', 'teacher_attachment' => 'marks.xlsx']), 422, 'teacher_respond rejects unsupported .xlsx attachment');
+    $lRepo->transition($createdValid['id'], $tch1, 'teacher_respond', ['teacher_reply' => 'Checked and corrected.', 'teacher_status' => 'needs_confirmation', 'teacher_attachment' => 'marks.docx']);
+    $expect(fn () => $lRepo->transition($createdValid['id'], $hod1, 'request_revision', ['reason' => '']), 422, 'request_revision rejects blank note');
+    $expect(fn () => $lRepo->transition($createdValid['id'], $hod1, 'escalate_vpaa', ['reason' => '']), 422, 'escalate_vpaa rejects blank reason');
+    $lRepo->transition($createdValid['id'], $hod1, 'escalate_vpaa', ['reason' => 'Marks dispute unresolved at department level.']);
+    $preVpaa = ['id' => 'u-vpaa-v', 'role' => 'vpaa', 'name' => 'Dr. V', 'institutional_id' => null, 'department' => 'Academic Affairs'];
+    $expect(fn () => $lRepo->transition($createdValid['id'], $preVpaa, 'vpaa_determination', ['determination' => '']), 422, 'vpaa_determination rejects blank decision');
+    $lRepo->transition($createdValid['id'], $preVpaa, 'vpaa_determination', ['determination' => 'Award 2 additional marks for Q4.']);
+
+    // Expired 7-day deadline rejected directly in transition()
+    $ldb->exec("UPDATE complaints SET appeal_deadline_at = '2020-01-01T00:00:00Z' WHERE id = '{$createdValid['id']}'");
+    $expect(fn () => $lRepo->transition($createdValid['id'], $stu1, 'file_appeal', ['grounds' => 'Deadline passed appeal test grounds.']), 422, 'file_appeal via transition rejects expired 7-day deadline');
+
+    // DC recommendation bounds
+    $ldb->exec("INSERT INTO complaints (id, student_uuid, student_name, student_id, department, course, category, track, is_identity_sealed, severity, urgency, title, message, status, submitted_date) VALUES
+        ('AMB-7V22-0010', 'u-s1', 'Abebe Kebede', 'ugr/12345/16', 'Information Technology', 'SAD', 'Severe Misconduct / Harassment', 'disciplinary', 1, 'serious', 'critical', 'DC Test', '{$validMsg50}', 'dc_hearing', '2026-12-09')");
+    $expect(fn () => $lRepo->transition('AMB-7V22-0010', $dc1, 'submit_dc_recommendation', ['action_recommended' => 'Dismissal', 'finding_ruling' => 'BadRuling', 'decision_text' => 'Facts recorded.']), 422, 'submit_dc_recommendation rejects invalid finding_ruling');
+    $expect(fn () => $lRepo->transition('AMB-7V22-0010', $dc1, 'submit_dc_recommendation', ['action_recommended' => 'Dismissal', 'hearing_date' => 'bad-date', 'decision_text' => 'Facts recorded.']), 422, 'submit_dc_recommendation rejects malformed hearing_date');
+    $expect(fn () => $lRepo->transition('AMB-7V22-0010', $dc1, 'submit_dc_recommendation', ['action_recommended' => 'Dismissal', 'decision_text' => '  ']), 422, 'submit_dc_recommendation rejects blank decision_text');
+
+    // CouncilResolution max length check
+    $expect(fn () => AmboCMS\Workflow\CouncilResolution::validate([
+        'council_meeting_date' => gmdate('Y-m-d'),
+        'council_resolution_ref' => 'UC/1/2026',
+        'council_decision' => 'increased',
+        'council_final_penalty' => 'Dismissal',
+        'council_reason' => str_repeat('R', 2001),
+        'council_minutes_attachment_id' => $minutesId2,
+    ], ['dc_recommended_penalty' => '1-Year Suspension']), 422, 'CouncilResolution rejects council_reason > 2000 chars');
+
+    // StudentConduct new_penalty max 300 & reason max 2000
+    $scDb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $scDb->exec('CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT)');
+    $scDb->exec('CREATE TABLE student_warnings (id TEXT PRIMARY KEY, student_uuid TEXT, complaint_id TEXT, facts TEXT, proof_attachment_id TEXT, issued_by TEXT, issued_at TEXT, appeal_deadline_at TEXT, status TEXT, decided_by TEXT, confirmed_at TEXT, expires_at TEXT)');
+    $scDb->exec("CREATE TABLE student_conduct_cases (id TEXT PRIMARY KEY, student_uuid TEXT, warning_ids TEXT, status TEXT, opened_at TEXT, penalty TEXT, legal_basis TEXT, decided_by TEXT, decided_at TEXT, appeal_deadline_at TEXT, appeal_grounds TEXT, appeal_decision TEXT, appeal_decided_by TEXT, appeal_decided_at TEXT)");
+    $scDb->exec("INSERT INTO student_conduct_cases (id, student_uuid, warning_ids, status, opened_at, penalty, legal_basis, appeal_grounds) VALUES ('cc-val', 'u-s1', '', 'appealed', '2026-12-01T00:00:00Z', 'Probation', 'Senate Art 12.', 'Appeal grounds long enough here.')");
+    $sc = new AmboCMS\Discipline\StudentConduct($scDb);
+    $expect(fn () => $sc->decideAppeal($pre1, 'cc-val', 'changed', 'Reasons exceeding twenty characters.', str_repeat('P', 301)), 422, 'StudentConduct decideAppeal rejects new_penalty > 300 chars');
+    $expect(fn () => $sc->decideAppeal($pre1, 'cc-val', 'upheld', str_repeat('R', 2001)), 422, 'StudentConduct decideAppeal rejects reason > 2000 chars');
+
+    // RoleManager reason & department bounds
+    $rDb = new PDO('sqlite::memory:', null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC]);
+    $rDb->exec("CREATE TABLE profiles (id TEXT PRIMARY KEY, full_name TEXT, institutional_id TEXT, role TEXT, department TEXT, email TEXT, auth_email TEXT, auth_user_id TEXT, must_change_password TEXT, temp_password TEXT, is_active TEXT DEFAULT 'true', activated_at TEXT, created_at TEXT)");
+    $rDb->exec('CREATE TABLE admin_audit_log (id INTEGER PRIMARY KEY AUTOINCREMENT, actor_uuid TEXT, actor_role TEXT, action TEXT, target_type TEXT, target_id TEXT, details TEXT, created_at TEXT)');
+    $rDb->exec("INSERT INTO profiles (id, full_name, institutional_id, role, department, is_active) VALUES ('u-sa', 'Admin A', 'ICT/0001/01', 'sysadmin', 'ICT Directorate', 'true'), ('u-t9', 'Teacher T', 'FAC/1111/10', 'teacher', 'Computer Science', 'true')");
+    $rmVal = new AmboCMS\Admin\RoleManager($rDb);
+    $saActor = ['id' => 'u-sa', 'role' => 'sysadmin', 'name' => 'Admin A'];
+    $noopAuth = new class implements AmboCMS\Auth\AuthDirectory {
+        public function createUser(string $e, string $pw, array $m = []): string { return 'a-1'; }
+        public function setPassword(string $u, string $pw): void {}
+        public function signIn(string $e, string $pw): ?array { return null; }
+    };
+    $expect(fn () => $rmVal->createAccount($saActor, ['full_name' => 'X', 'institutional_id' => 'FAC/2222/10', 'role' => 'teacher', 'department' => str_repeat('D', 121)], $noopAuth), 422, 'RoleManager rejects department > 120 chars');
+    $expect(fn () => $rmVal->changeRole($saActor, 'u-t9', 'hod', str_repeat('Z', 501)), 422, 'RoleManager changeRole rejects reason > 500 chars');
+    $expect(fn () => $rmVal->setActive($saActor, 'u-t9', false, str_repeat('Z', 501)), 422, 'RoleManager setActive rejects reason > 500 chars');
 }
 
 echo "ALL_PHP_TESTS_PASSED\n";

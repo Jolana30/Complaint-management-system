@@ -97,7 +97,7 @@
 
           <div class="form-group">
             <label for="adminRemark">Department Head Instructions / Rubric Guidelines for Teacher</label>
-            <textarea id="adminRemark" name="adminRemark" rows="4" placeholder="e.g. Please re-check midterm question 4 against official rubric and report discrepancy back to HoD…"></textarea>
+            <textarea id="adminRemark" name="adminRemark" rows="4" maxlength="2000" placeholder="e.g. Please re-check midterm question 4 against official rubric and report discrepancy back to HoD…"></textarea>
           </div>
 
           <div class="form-group" id="relatedNoticeWrap" hidden style="background: var(--surface-alt); padding: 12px 16px; border-radius: 8px; border: 1px dashed var(--border-color); margin-bottom: 16px;">
@@ -139,7 +139,7 @@
 
             <div class="form-group">
               <label for="declineDetailReason">Facts (the student will read this) <span class="required">*</span></label>
-              <textarea id="declineDetailReason" name="declineDetailReason" rows="3" placeholder="What you checked and what you found (at least 30 characters)…" minlength="30" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color);"></textarea>
+              <textarea id="declineDetailReason" name="declineDetailReason" rows="3" placeholder="What you checked and what you found (at least 30 characters)…" minlength="30" maxlength="4000" required style="width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color);"></textarea>
             </div>
 
             <div style="display: flex; justify-content: flex-end; gap: 10px; margin-top: 14px;">
@@ -236,7 +236,13 @@
         declineForm.addEventListener('submit', async (e) => {
           e.preventDefault();
           const reasonType = document.getElementById('declineReasonType').value;
-          const detailReason = document.getElementById('declineDetailReason').value.trim();
+          const reasonEl = document.getElementById('declineDetailReason');
+          const detailReason = reasonEl.value.trim();
+          if (detailReason.length < 30 || detailReason.length > 4000) {
+            window.AmboCMS.showToast('State the facts in 30 to 4,000 characters.', 'danger');
+            reasonEl.focus();
+            return;
+          }
 
           try {
             await window.AmboCMS.declineComplaint(complaint.id, detailReason, reasonType);
@@ -301,15 +307,20 @@
         }
 
         const teacher = document.getElementById('teacherSelect').value.trim();
-        if (!teacher) {
+        if (!teacher || teacher.length > 120) {
           await window.AmboCMS.alertDialog({
             title: 'Teacher required',
-            message: 'Enter the teacher concerned before sending the case on.'
+            message: !teacher ? 'Enter the teacher concerned before sending the case on.' : 'Teacher name cannot exceed 120 characters.'
           });
           document.getElementById('teacherSelect').focus();
           return;
         }
         const remark = document.getElementById('adminRemark').value.trim();
+        if (remark.length > 2000) {
+          window.AmboCMS.showToast('Instructions cannot exceed 2,000 characters.', 'danger');
+          document.getElementById('adminRemark').focus();
+          return;
+        }
         const isBlind = document.getElementById('checkBlindReview') ? document.getElementById('checkBlindReview').checked : false;
         const applyLinkedEl = document.getElementById('checkApplyAssignLinked');
         const applyToLinked = !!(applyLinkedEl && !document.getElementById('applyAssignLinkedWrap').hidden && applyLinkedEl.checked);

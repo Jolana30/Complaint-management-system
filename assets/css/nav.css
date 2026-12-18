@@ -425,11 +425,20 @@
 }
 
 .telegram-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 0.7rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
+}
+
+.telegram-label svg,
+.popover-section-title svg,
+.popover-action-btn svg {
+  flex-shrink: 0;
 }
 
 .telegram-value {
@@ -439,10 +448,17 @@
 }
 
 .popover-section-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--text-main);
   margin: 0;
+}
+
+.popover-section-title svg {
+  color: var(--primary);
 }
 
 .popover-email-form {
@@ -457,12 +473,35 @@
   align-items: center;
 }
 
-.popover-email-row input {
+.popover-input-wrap {
+  position: relative;
   flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+}
+
+.popover-input-icon {
+  position: absolute;
+  left: 11px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  pointer-events: none;
+  transition: color 0.15s ease;
+}
+
+.popover-input-wrap:focus-within .popover-input-icon {
+  color: var(--primary);
+}
+
+.popover-email-row .popover-input-wrap input[type="email"] {
+  width: 100%;
   min-width: 0;
   height: 38px;
   min-height: 38px;
-  padding: 6px 10px;
+  padding: 6px 10px 6px 34px;
   font-size: 0.84rem;
 }
 
@@ -471,6 +510,13 @@
   min-height: 38px;
   padding: 0 14px;
   flex-shrink: 0;
+}
+
+.popover-action-btn {
+  width: 100%;
+  justify-content: center;
+  gap: 7px;
+  font-size: 0.8rem;
 }
 
 .popover-email-check {
@@ -509,6 +555,10 @@
 }
 @media (max-width: 640px) {
   .nav-actions { gap: 6px; }
+  .popover-email-row .popover-input-wrap input[type="email"] {
+    height: 44px;
+    min-height: 44px;
+  }
 }
 @media (max-width: 420px) {
   .brand-info { display: none; }        /* the emblem alone identifies the site */

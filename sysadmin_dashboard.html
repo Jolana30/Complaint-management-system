@@ -90,7 +90,7 @@
           </div>
           <div class="form-group">
             <label for="newEmail">Email (optional)</label>
-            <input type="email" id="newEmail" autocomplete="off" spellcheck="false">
+            <input type="email" id="newEmail" maxlength="254" autocomplete="off" spellcheck="false">
             <span class="form-hint">Optional. Used to send complaint updates and for future password resets.</span>
           </div>
           <div class="form-actions-split">
@@ -420,13 +420,19 @@
           inputType: 'email',
           defaultValue: acc.email || '',
           placeholder: 'name@ambou.edu.et',
+          maxLength: 254,
+          validator: (val) => {
+            try { A.validateOptionalEmail(val); return ''; } catch (err) { return err.message; }
+          },
           required: false,
           confirmLabel: 'Save Email'
         });
         if (nextEmail === null) return;
-        const clean = String(nextEmail).trim();
-        if (clean && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-          A.showToast('Enter a valid email address, or leave it blank.', 'danger');
+        let clean = '';
+        try {
+          clean = A.validateOptionalEmail(nextEmail) || '';
+        } catch (err) {
+          A.showToast(err.message, 'danger');
           return;
         }
         try {
@@ -455,6 +461,7 @@
           defaultValue: makeActive ? 'Reactivated by system administrator' : 'Deactivated by system administrator',
           confirmLabel: makeActive ? 'Reactivate' : 'Deactivate',
           tone: makeActive ? 'primary' : 'danger',
+          maxLength: 500,
           required: true
         });
         if (!cleanReason) return;
@@ -657,8 +664,19 @@
       el('roleForm').addEventListener('submit', async e => {
         e.preventDefault();
         el('roleError').textContent = '';
-        const id = roleAccountCtrl.value, act = roleActionCtrl.value, reason = el('roleReason').value;
+        const id = roleAccountCtrl.value, act = roleActionCtrl.value, reason = el('roleReason').value.trim();
         if (!id) { fail('roleError', new Error('Choose an account.')); return; }
+        if (!act) { fail('roleError', new Error('Choose the role or status change to apply.')); return; }
+        if (!reason) {
+          fail('roleError', new Error('Give a reason for the change (e.g. the appointment letter).'));
+          el('roleReason').focus();
+          return;
+        }
+        if (reason.length > 500) {
+          fail('roleError', new Error('Reason cannot exceed 500 characters.'));
+          el('roleReason').focus();
+          return;
+        }
 
         if (serverLoaded) {
           const btn = el('roleSubmit');
@@ -700,6 +718,12 @@
         e.preventDefault();
         el('newError').textContent = '';
         el('newResult').hidden = true;
+        const fullName = el('newName').value.trim();
+        if (!fullName || fullName.length > 120) {
+          fail('newError', new Error("Enter the person's full name (up to 120 characters)."));
+          el('newName').focus();
+          return;
+        }
         let normalizedId = '';
         try {
           normalizedId = A.validateInstitutionalId(el('newStaffId').value, newRoleCtrl.value);
@@ -709,12 +733,25 @@
           el('newStaffId').focus();
           return;
         }
+        const role = newRoleCtrl.value;
+        const department = String(newDeptCtrl.value || '').trim();
+        if (!role) { fail('newError', new Error('Choose a valid role.')); return; }
+        if (!department) { fail('newError', new Error('Choose a department or office.')); return; }
+        let normalizedEmail = '';
+        try {
+          normalizedEmail = A.validateOptionalEmail(el('newEmail').value) || '';
+          el('newEmail').value = normalizedEmail;
+        } catch (err) {
+          fail('newError', err);
+          el('newEmail').focus();
+          return;
+        }
         const payload = {
-          fullName: el('newName').value,
+          fullName,
           staffId: normalizedId,
-          email: el('newEmail').value,
-          role: newRoleCtrl.value,
-          department: newDeptCtrl.value,
+          email: normalizedEmail,
+          role,
+          department,
         };
 
         const btn = el('newSubmit');
@@ -751,10 +788,30 @@
         }
       });
 
-      el('semesterForm').addEventListener('submit', e => {
+      el('semesterForm').addEventListener('submit', async e => {
         e.preventDefault();
         el('semesterError').textContent = '';
-        try { A.setCurrentSemester(el('semester').value); ok('Current semester saved.'); } catch (err) { fail('semesterError', err); }
+        const semVal = el('semester').value.trim();
+        try {
+          A.assertSemester(semVal);
+          el('semester').value = semVal;
+          if (serverLoaded || A.isSignedIn()) {
+            const btn = el('semesterForm').querySelector('button[type="submit"]');
+            const orig = btn ? btn.textContent : '';
+            if (btn) { btn.disabled = true; btn.textContent = 'Saving...'; }
+            try {
+              await A.saveCurrentSemesterOnServer(semVal);
+            } finally {
+              if (btn) { btn.disabled = false; btn.textContent = orig; }
+            }
+          } else {
+            A.setCurrentSemester(semVal);
+          }
+          ok('Current semester saved.');
+        } catch (err) {
+          fail('semesterError', err);
+          el('semester').focus();
+        }
       });
 
       function renderLog() {
@@ -814,6 +871,11 @@
       newRoleCtrl.addChangeListener(updateDeptForRole);
 
       el('semester').value = A.getCurrentSemester();
+      if (A.isSignedIn()) {
+        A.fetchCurrentSemesterOnServer().then(res => {
+          if (res && res.ok && res.current_semester) el('semester').value = res.current_semester;
+        }).catch(() => {});
+      }
       el('accountFilter').addEventListener('input', renderAccounts);
       accountRoleFilterCtrl.addChangeListener(renderAccounts);
       accountStatusFilterCtrl.addChangeListener(renderAccounts);

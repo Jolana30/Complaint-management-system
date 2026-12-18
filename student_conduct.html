@@ -257,7 +257,7 @@
                 </div>
                 <div class="form-group">
                   <label for="legal-${idAttr}">Rule or legal basis <span class="required" aria-hidden="true">*</span></label>
-                  <textarea id="legal-${idAttr}" name="legal_basis" rows="3" minlength="10" required placeholder="e.g. Ambo University Senate Legislation, Student Code of Conduct Art. 142 &amp; Higher Education Proclamation No. 1152/2019"></textarea>
+                  <textarea id="legal-${idAttr}" name="legal_basis" rows="3" minlength="10" maxlength="2000" required placeholder="e.g. Ambo University Senate Legislation, Student Code of Conduct Art. 142 &amp; Higher Education Proclamation No. 1152/2019"></textarea>
                   <span class="form-hint">At least 10 characters naming the rule or proclamation article.</span>
                 </div>
                 <div class="form-actions-split">
@@ -285,7 +285,7 @@
               <form class="js-appeal-form" data-case-id="${idAttr}" novalidate>
                 <div class="form-group">
                   <label for="grounds-${idAttr}">Grounds for appeal <span class="required" aria-hidden="true">*</span></label>
-                  <textarea id="grounds-${idAttr}" name="grounds" rows="4" minlength="20" required placeholder="Explain the facts or procedural mistake in at least 20 characters…"></textarea>
+                  <textarea id="grounds-${idAttr}" name="grounds" rows="4" minlength="20" maxlength="2000" required placeholder="Explain the facts or procedural mistake in at least 20 characters…"></textarea>
                 </div>
                 <div class="form-actions-split">
                   <button type="submit" class="btn btn-primary">Submit Appeal to President</button>
@@ -322,7 +322,7 @@
                 </div>
                 <div class="form-group">
                   <label for="reason-${idAttr}">Reasons for decision <span class="required" aria-hidden="true">*</span></label>
-                  <textarea id="reason-${idAttr}" name="reason" rows="4" minlength="20" required placeholder="State the reasons for your ruling (at least 20 characters)…"></textarea>
+                  <textarea id="reason-${idAttr}" name="reason" rows="4" minlength="20" maxlength="2000" required placeholder="State the reasons for your ruling (at least 20 characters)…"></textarea>
                 </div>
                 <div class="form-actions-split">
                   <button type="submit" class="btn btn-primary">Save Final Appeal Decision</button>
@@ -459,8 +459,8 @@
               errBox.focus();
               return;
             }
-            if (legalBasis.length < 10) {
-              errBox.textContent = "Name the rule the penalty rests on (at least 10 characters).";
+            if (legalBasis.length < 10 || legalBasis.length > 2000) {
+              errBox.textContent = "Name the rule the penalty rests on (10 to 2,000 characters).";
               errBox.focus();
               return;
             }
@@ -485,8 +485,8 @@
             const errBox = form.previousElementSibling;
             errBox.textContent = '';
             const grounds = form.grounds.value.trim();
-            if (grounds.length < 20) {
-              errBox.textContent = 'Explain why you are appealing (at least 20 characters).';
+            if (grounds.length < 20 || grounds.length > 2000) {
+              errBox.textContent = 'Explain why you are appealing (20 to 2,000 characters).';
               errBox.focus();
               return;
             }
@@ -525,13 +525,13 @@
               errBox.focus();
               return;
             }
-            if (outcome === 'changed' && !newPenalty) {
-              errBox.textContent = 'Write the new penalty.';
+            if (outcome === 'changed' && (!newPenalty || newPenalty.length > 300)) {
+              errBox.textContent = 'Write the new penalty (up to 300 characters).';
               errBox.focus();
               return;
             }
-            if (reason.length < 20) {
-              errBox.textContent = 'State the reasons for the decision (at least 20 characters).';
+            if (reason.length < 20 || reason.length > 2000) {
+              errBox.textContent = 'State the reasons for the decision (20 to 2,000 characters).';
               errBox.focus();
               return;
             }

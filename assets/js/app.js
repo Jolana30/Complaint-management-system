@@ -757,9 +757,58 @@
     if (others.length < 1) throw new Error('This is the last active system administrator. Appoint another one first.');
   }
 
+  const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+  const ALLOWED_UPLOAD_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'docx', 'mp3', 'm4a'];
+  const MINUTES_UPLOAD_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png'];
+
+  function validateOptionalEmail(rawEmail) {
+    const email = String(rawEmail || '').trim();
+    if (!email) return null;
+    if (email.length > 254) {
+      throw new Error('That email address does not look right (maximum 254 characters). You can also leave it blank.');
+    }
+    const atIdx = email.indexOf('@');
+    if (atIdx <= 0 || atIdx !== email.lastIndexOf('@')) {
+      throw new Error('Enter a valid email address, or leave it blank.');
+    }
+    const local = email.slice(0, atIdx);
+    const domain = email.slice(atIdx + 1).toLowerCase();
+    if (
+      local.length > 64 ||
+      local.startsWith('.') || local.endsWith('.') || local.includes('..') ||
+      !/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local) ||
+      !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)
+    ) {
+      throw new Error('Enter a valid email address, or leave it blank.');
+    }
+    if (domain === 'invalid' || domain.endsWith('.invalid')) {
+      throw new Error('Enter a real email address, not an internal .invalid address.');
+    }
+    return email;
+  }
+
+  function validateUploadFile(file, allowedExtensions = ALLOWED_UPLOAD_EXTENSIONS) {
+    if (!file) return null;
+    const name = String(file.name || '').trim();
+    const ext = (name.includes('.') ? name.split('.').pop() : '').toLowerCase();
+    if (!ext || !allowedExtensions.includes(ext)) {
+      const listLabel = allowedExtensions.map(e => e.toUpperCase()).join(', ');
+      return `Unsupported file type (${ext ? '.' + ext : 'unknown'}). Allowed: ${listLabel}.`;
+    }
+    if (!Number.isFinite(file.size) || file.size <= 0) {
+      return 'The selected file is empty.';
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      const mb = (file.size / (1024 * 1024)).toFixed(2);
+      return `File is too large (${mb} MB). Maximum allowed size is 5 MB.`;
+    }
+    return null;
+  }
+
   function validateInstitutionalId(rawId, role) {
     const id = String(rawId || '').trim();
     if (!id) throw new Error('Enter the staff or student ID.');
+    if (id.length > 40) throw new Error('ID cannot exceed 40 characters.');
     if (role === 'student') {
       const m = id.match(/^(ugr|pgr)\/(\d{4,6})\/(\d{2})$/i);
       if (!m) throw new Error('Student ID must match e.g. ugr/12345/16 (or pgr/12345/16).');
@@ -776,14 +825,13 @@
     requireSysadmin();
     const fullName = String(data.fullName || '').trim();
     const rawStaffId = String(data.staffId || '').trim();
-    const email = String(data.email || '').trim();
     const role = normalizeRole(String(data.role || ''));
     const department = String(data.department || '').trim();
-    if (!fullName) throw new Error("Enter the person's full name.");
+    if (!fullName || fullName.length > 120) throw new Error("Enter the person's full name (up to 120 characters).");
     if (!ASSIGNABLE_ROLES.includes(role)) throw new Error('Choose a valid role.');
     const staffId = validateInstitutionalId(rawStaffId, role);
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email address, or leave it blank.');
-    if (!department) throw new Error('Enter the department.');
+    const email = validateOptionalEmail(data.email || '') || '';
+    if (!department || department.length > 120) throw new Error('Enter the department.');
     if (findAccountByStaffId(staffId)) throw new Error('An account with this ID already exists.');
     const account = { id: newId('acc'), fullName, staffId, role, department, email, active: true };
     writeStore(ADMIN_KEYS.ACCOUNTS, [...getAccounts(), account]);
@@ -843,10 +891,7 @@
     requireSysadmin();
     const target = getAccounts().find(a => a.id === accountId);
     if (!target) throw new Error('Account not found.');
-    const clean = String(email || '').trim();
-    if (clean && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) {
-      throw new Error('Enter a valid email address, or leave it blank.');
-    }
+    const clean = validateOptionalEmail(email) || '';
     const updated = updateAccount(target.id, { email: clean });
     adminLog('Account email updated', `${updated.fullName} (${updated.staffId})`, clean ? 'Email saved.' : 'Email cleared.');
     return updated;
@@ -857,10 +902,11 @@
     const target = getAccounts().find(a => a.id === accountId);
     if (!target) throw new Error('Account not found.');
     if (target.staffId === me.staffId) throw new Error('You cannot deactivate your own account.');
-    if (!String(reason || '').trim()) throw new Error('Give a reason (e.g. left the university).');
+    const trimmedReason = String(reason || '').trim();
+    if (!trimmedReason || trimmedReason.length > 500) throw new Error('Give a reason (up to 500 characters, e.g. left the university).');
     if (!active && target.role === 'sysadmin') assertNotLastSysadmin(target.id);
     const updated = updateAccount(target.id, { active: !!active });
-    adminLog(active ? 'Account reactivated' : 'Account deactivated', `${updated.fullName} (${updated.staffId})`, String(reason).trim());
+    adminLog(active ? 'Account reactivated' : 'Account deactivated', `${updated.fullName} (${updated.staffId})`, trimmedReason);
     return updated;
   }
 
@@ -915,7 +961,7 @@
     return [...new Set(names)].sort();
   }
 
-  function validateRosterRow(rec) {
+  function validateRosterSyntax(rec) {
     const out = {
       courseCode: String(rec.courseCode || '').trim().toUpperCase(),
       courseName: String(rec.courseName || '').trim().slice(0, 160),
@@ -927,6 +973,13 @@
     if (out.courseCode.length > 20 || !/^[\p{L}\p{N} .\/-]+$/u.test(out.courseCode)) { out.error = `Course code "${out.courseCode}" is not valid (letters, numbers, spaces, . / - only; up to 20).`; return out; }
     if (out.section.length > 10) { out.error = 'Section is longer than 10 characters.'; return out; }
     if (!out.teacherStaffId) { out.error = 'Staff ID is empty. Teachers are matched by staff ID, not by name.'; return out; }
+    if (out.teacherStaffId.length > 40) { out.error = 'Staff ID cannot exceed 40 characters.'; return out; }
+    return out;
+  }
+
+  function validateRosterRow(rec) {
+    const out = validateRosterSyntax(rec);
+    if (out.error) return out;
     const t = findAccountByStaffId(out.teacherStaffId);
     if (!t) { out.error = `No account has staff ID ${out.teacherStaffId}. Ask ICT to create it first.`; return out; }
     // Heads of Department teach too; a complaint about the department's own HoD goes to the VPAA.
@@ -1003,14 +1056,18 @@
   }
 
   async function addRosterEntryOnServer(department, semester, data) {
+    const sem = String(semester || '').trim();
+    assertSemester(sem);
+    const syntax = validateRosterSyntax(data);
+    if (syntax.error) throw new Error(syntax.error);
     const res = await postRoster('api/roster/entry.php', {
       action: 'add',
       department,
-      semester,
-      course_code: data.courseCode,
-      course_name: data.courseName,
-      section: data.section,
-      teacher_staff_id: data.teacherStaffId,
+      semester: sem,
+      course_code: syntax.courseCode,
+      course_name: syntax.courseName,
+      section: syntax.section,
+      teacher_staff_id: syntax.teacherStaffId,
     }, 'Could not add course entry.');
     return res.entry;
   }
@@ -1698,10 +1755,14 @@
 
   // 10. Student or Faculty: File 7-Day Statutory Right of Appeal
   async function file7DayAppeal(id, appealData) {
+    const grounds = String((appealData && appealData.grounds) || '').trim();
+    if (!grounds) {
+      throw new Error('State your grounds for appeal.');
+    }
     if (isSignedIn()) {
       const res = await apiRequest('api/complaints/appeal.php', {
         method: 'POST',
-        body: JSON.stringify({ id, grounds: appealData.grounds })
+        body: JSON.stringify({ id, grounds })
       });
       if (!res.ok) throw new Error(res.error || 'Could not file appeal.');
       if (res.complaint) {
@@ -2256,7 +2317,26 @@
   const issueActivationCode = (profileId, delivery) => postJson('api/auth/issue_code.php', { profile_id: profileId, delivery });
   const issueTemporaryPassword = (profileId, delivery) => postJson('api/auth/issue_password.php', { profile_id: profileId, delivery });
 
-  function validatePasswordPolicy(password) {
+  async function fetchCurrentSemesterOnServer() {
+    const res = await apiRequest('api/admin/settings.php', { method: 'GET' });
+    if (res.ok && res.current_semester) {
+      writeStore(ADMIN_KEYS.SEMESTER, String(res.current_semester).trim());
+    }
+    return res;
+  }
+
+  async function saveCurrentSemesterOnServer(sem) {
+    const clean = String(sem || '').trim();
+    assertSemester(clean);
+    const res = await postJson('api/admin/settings.php', { current_semester: clean });
+    if (!res.ok) {
+      throw new Error(res.error || 'Could not save current semester.');
+    }
+    writeStore(ADMIN_KEYS.SEMESTER, String(res.current_semester || clean).trim());
+    return res;
+  }
+
+  function validatePasswordPolicy(password, institutionalId = '') {
     const p = String(password || '');
     const checks = {
       length: p.length >= 8,
@@ -2264,8 +2344,23 @@
       upper: /[A-Z]/.test(p),
       special: /[^a-zA-Z0-9]/.test(p),
     };
+    const tooLong = p.length > 200;
+    const pFlat = p.replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const idFlat = String(institutionalId || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    const matchesId = !!(pFlat && idFlat && pFlat === idFlat);
+    let reason = '';
+    if (!checks.length || !checks.number || !checks.upper || !checks.special) {
+      reason = 'Password must be at least 8 characters with a number, a capital letter, and a special character.';
+    } else if (tooLong) {
+      reason = 'That password is too long (maximum 200 characters).';
+    } else if (matchesId) {
+      reason = 'Choose something harder to guess than your ID.';
+    }
     return {
-      valid: checks.length && checks.number && checks.upper && checks.special,
+      valid: !tooLong && !matchesId && checks.length && checks.number && checks.upper && checks.special,
+      tooLong,
+      matchesId,
+      reason,
       checks,
     };
   }
@@ -2340,6 +2435,10 @@
     placeholder = '',
     defaultValue = '',
     min = '',
+    max = '',
+    minLength = 0,
+    maxLength = 0,
+    validator = null,
     required = false,
     checkboxLabel = '',
     checkboxDefault = false,
@@ -2363,9 +2462,11 @@
         const labelHtml = label
           ? `<label for="${uid}_input">${escapeHtml(label)}${required ? ' <span class="required" aria-hidden="true">*</span>' : ''}</label>`
           : '';
+        const maxLenAttr = maxLength > 0 ? ` maxlength="${Number(maxLength)}"` : '';
+        const minLenAttr = minLength > 0 ? ` minlength="${Number(minLength)}"` : '';
         const fieldHtml = inputType === 'textarea'
-          ? `<textarea id="${uid}_input" placeholder="${escapeHtml(placeholder)}">${escapeHtml(defaultValue)}</textarea>`
-          : `<input id="${uid}_input" type="${escapeHtml(inputType)}" value="${escapeHtml(defaultValue)}"${min ? ` min="${escapeHtml(min)}"` : ''} placeholder="${escapeHtml(placeholder)}">`;
+          ? `<textarea id="${uid}_input"${minLenAttr}${maxLenAttr} placeholder="${escapeHtml(placeholder)}">${escapeHtml(defaultValue)}</textarea>`
+          : `<input id="${uid}_input" type="${escapeHtml(inputType)}" value="${escapeHtml(defaultValue)}"${min ? ` min="${escapeHtml(min)}"` : ''}${max ? ` max="${escapeHtml(max)}"` : ''}${minLenAttr}${maxLenAttr} placeholder="${escapeHtml(placeholder)}">`;
         inputHtml = `<div class="cms-dialog-field">${labelHtml}${fieldHtml}</div>`;
       }
 
@@ -2431,8 +2532,26 @@
         e.preventDefault();
         if (hasInput) {
           const val = String(inputEl.value || '').trim();
+          let errMsg = '';
           if (required && !val) {
-            errEl.textContent = 'Please enter a value before continuing.';
+            errMsg = 'Please enter a value before continuing.';
+          } else if (val && minLength > 0 && val.length < minLength) {
+            errMsg = `Enter at least ${minLength} characters.`;
+          } else if (val && maxLength > 0 && val.length > maxLength) {
+            errMsg = `Cannot exceed ${maxLength} characters.`;
+          } else if (val && inputType === 'date') {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) {
+              errMsg = 'Enter a valid date (YYYY-MM-DD).';
+            } else if (min && val < min) {
+              errMsg = `Date cannot be earlier than ${min}.`;
+            } else if (max && val > max) {
+              errMsg = `Date cannot be later than ${max}.`;
+            }
+          } else if (typeof validator === 'function') {
+            errMsg = validator(val) || '';
+          }
+          if (errMsg) {
+            errEl.textContent = errMsg;
             errEl.hidden = false;
             inputEl.focus();
             return;
@@ -2488,6 +2607,10 @@
       placeholder: cfg.placeholder || '',
       defaultValue: cfg.defaultValue ?? '',
       min: cfg.min ?? '',
+      max: cfg.max ?? '',
+      minLength: cfg.minLength ?? 0,
+      maxLength: cfg.maxLength ?? 0,
+      validator: cfg.validator || null,
       inputType: cfg.inputType || 'text',
       required: cfg.required !== false,
       confirmLabel: cfg.confirmLabel || 'Submit',
@@ -2508,6 +2631,10 @@
       placeholder: cfg.placeholder || '',
       defaultValue: cfg.defaultValue ?? '',
       min: cfg.min ?? '',
+      max: cfg.max ?? '',
+      minLength: cfg.minLength ?? 0,
+      maxLength: cfg.maxLength ?? 0,
+      validator: cfg.validator || null,
       inputType: cfg.inputType || 'text',
       required: !!cfg.required,
       checkboxLabel: cfg.checkboxLabel || '',
@@ -2613,7 +2740,7 @@
           <div class="form-group">
             <label for="forceNewPwd">New password <span class="required" aria-hidden="true">*</span></label>
             <div class="force-pwd-pwd-wrap">
-              <input type="password" id="forceNewPwd" autocomplete="new-password" required minlength="8">
+              <input type="password" id="forceNewPwd" autocomplete="new-password" required minlength="8" maxlength="200">
               <button type="button" class="force-pwd-eye" data-pwd-target="forceNewPwd" aria-label="Show password">${eyeOpen}</button>
             </div>
           </div>
@@ -2626,7 +2753,7 @@
           <div class="form-group">
             <label for="forceConfirmPwd">Confirm new password <span class="required" aria-hidden="true">*</span></label>
             <div class="force-pwd-pwd-wrap">
-              <input type="password" id="forceConfirmPwd" autocomplete="new-password" required minlength="8">
+              <input type="password" id="forceConfirmPwd" autocomplete="new-password" required minlength="8" maxlength="200">
               <button type="button" class="force-pwd-eye" data-pwd-target="forceConfirmPwd" aria-label="Show password">${eyeOpen}</button>
             </div>
           </div>
@@ -2711,9 +2838,9 @@
         if (currentInput) currentInput.focus();
         return;
       }
-      const policy = validatePasswordPolicy(pwd);
+      const policy = validatePasswordPolicy(pwd, user ? (user.institutional_id || user.staffId || user.studentId || '') : '');
       if (!policy.valid) {
-        errEl.textContent = 'Password must be at least 8 characters with a number, a capital letter, and a special character.';
+        errEl.textContent = policy.reason || 'Password must be at least 8 characters with a number, a capital letter, and a special character.';
         errEl.classList.add('is-shown');
         return;
       }
@@ -2921,6 +3048,19 @@
     const signedIn = isSignedIn();
     const initialEmail = active.email || '';
 
+    const popIcon = (body, size = 13) =>
+      `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${body}</svg>`;
+    const POPOVER_ICONS = {
+      user: popIcon('<path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>', 12),
+      id: popIcon('<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M15 8h2"/><path d="M15 12h2"/><path d="M7 16h10"/>', 12),
+      role: popIcon('<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>', 12),
+      dept: popIcon('<path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>', 12),
+      bell: popIcon('<path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>', 14),
+      mail: popIcon('<rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>', 14),
+      telegram: `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13"/><path d="m22 2-7 20-4-9-9-4 20-7z"/></svg>`,
+      lock: popIcon('<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>', 14),
+    };
+
     popover.innerHTML = `
       <div class="telegram-card-header">
         <div class="telegram-user-info">
@@ -2940,28 +3080,31 @@
       <div class="telegram-card-body">
         <div class="telegram-details-list">
           <div class="telegram-detail-row">
-            <span class="telegram-label">Full Name</span>
+            <span class="telegram-label">${POPOVER_ICONS.user}<span>Full Name</span></span>
             <span class="telegram-value">${escapeHtml(active.name || '')}</span>
           </div>
           <div class="telegram-detail-row">
-            <span class="telegram-label">${escapeHtml(idLabel)}</span>
+            <span class="telegram-label">${POPOVER_ICONS.id}<span>${escapeHtml(idLabel)}</span></span>
             <span class="telegram-value" style="font-variant-numeric: tabular-nums;">${escapeHtml(idVal)}</span>
           </div>
           <div class="telegram-detail-row">
-            <span class="telegram-label">Institutional Role</span>
+            <span class="telegram-label">${POPOVER_ICONS.role}<span>Institutional Role</span></span>
             <span class="telegram-value">${escapeHtml(roleName)}</span>
           </div>
           <div class="telegram-detail-row">
-            <span class="telegram-label">${escapeHtml(deptLabel)}</span>
+            <span class="telegram-label">${POPOVER_ICONS.dept}<span>${escapeHtml(deptLabel)}</span></span>
             <span class="telegram-value">${escapeHtml(deptName)}</span>
           </div>
         </div>
         <div class="popover-notif-box">
-          <div class="popover-section-title">Notifications &amp; Email</div>
+          <div class="popover-section-title">${POPOVER_ICONS.bell}<span>Notifications &amp; Email</span></div>
           <form id="popoverEmailForm" class="popover-email-form" novalidate>
             <label class="telegram-label" for="popoverEmailInput">Recovery &amp; alert email</label>
             <div class="popover-email-row">
-              <input type="email" id="popoverEmailInput" value="${escapeHtml(initialEmail)}" placeholder="name@ambou.edu.et" autocomplete="email" spellcheck="false">
+              <div class="popover-input-wrap">
+                <span class="popover-input-icon" aria-hidden="true">${POPOVER_ICONS.mail}</span>
+                <input type="email" id="popoverEmailInput" value="${escapeHtml(initialEmail)}" placeholder="name@ambou.edu.et" autocomplete="email" spellcheck="false">
+              </div>
               <button type="submit" id="popoverSaveEmailBtn" class="btn btn-secondary btn-sm">Save</button>
             </div>
             <label class="popover-email-check">
@@ -2969,14 +3112,14 @@
               <span>Receive case updates by email</span>
             </label>
           </form>
-          <button type="button" id="popoverConnectTgBtn" class="btn btn-primary btn-sm" style="width:100%;justify-content:center;font-size:0.8rem;">
-            Connect Telegram
+          <button type="button" id="popoverConnectTgBtn" class="btn btn-primary btn-sm popover-action-btn">
+            ${POPOVER_ICONS.telegram}<span class="popover-btn-label">Connect Telegram</span>
           </button>
         </div>
         ${signedIn ? `
         <div class="popover-security-box">
-          <button type="button" id="popoverChangePwdBtn" class="btn btn-secondary btn-sm" style="width:100%;justify-content:center;font-size:0.8rem;">
-            Change Password
+          <button type="button" id="popoverChangePwdBtn" class="btn btn-secondary btn-sm popover-action-btn">
+            ${POPOVER_ICONS.lock}<span>Change Password</span>
           </button>
         </div>
         ` : ''}
@@ -2993,10 +3136,13 @@
       const emailEl = document.getElementById('popoverEmailInput');
       const notifyEl = document.getElementById('popoverNotifyEmail');
       const tgBtn = document.getElementById('popoverConnectTgBtn');
+      const tgLabel = tgBtn ? tgBtn.querySelector('.popover-btn-label') : null;
       if (emailEl && prefs.email !== undefined) emailEl.value = prefs.email || '';
       if (notifyEl && prefs.notify_email !== undefined) notifyEl.checked = isFlagActive(prefs.notify_email);
       if (tgBtn && (prefs.telegram_linked === true || prefs.telegram_linked === 't' || prefs.telegram_linked === 'true' || prefs.telegram_linked === 1)) {
-        tgBtn.textContent = prefs.telegram_username ? `Telegram linked (@${prefs.telegram_username})` : 'Telegram linked (Reconnect)';
+        const linkedText = prefs.telegram_username ? `Telegram linked (@${prefs.telegram_username})` : 'Telegram linked (Reconnect)';
+        if (tgLabel) tgLabel.textContent = linkedText;
+        else tgBtn.textContent = linkedText;
       }
     }
 
@@ -3008,9 +3154,11 @@
         const emailInput = document.getElementById('popoverEmailInput');
         const notifyCheck = document.getElementById('popoverNotifyEmail');
         const saveBtn = document.getElementById('popoverSaveEmailBtn');
-        const email = String(emailInput ? emailInput.value : '').trim();
-        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-          showToast('Enter a valid email address, or leave it blank.', 'danger');
+        let email = '';
+        try {
+          email = validateOptionalEmail(emailInput ? emailInput.value : '') || '';
+        } catch (err) {
+          showToast(err.message, 'danger');
           if (emailInput) emailInput.focus();
           return;
         }
@@ -3302,7 +3450,7 @@
     const studentIdInput = document.getElementById('studentId');
     if (!studentIdInput) return;
 
-    const pattern = /^ugr\/\d{5}\/\d{2}$/i;
+    const pattern = /^(ugr|pgr)\/\d{4,6}\/\d{2}$/i;
     studentIdInput.addEventListener('input', () => {
       const val = studentIdInput.value.trim();
       if (!val) {
@@ -3475,6 +3623,8 @@
 
   async function uploadAttachment(complaintId, file) {
     if (!complaintId || !file) return { ok: false, error: 'Missing complaint or file.' };
+    const fileErr = validateUploadFile(file);
+    if (fileErr) return { ok: false, error: fileErr };
     const signed = await apiRequest('api/attachments/sign_upload.php', {
       method: 'POST',
       body: JSON.stringify({
@@ -3923,6 +4073,11 @@
     getAccounts,
     adminCreateAccount,
     validateInstitutionalId,
+    validateOptionalEmail,
+    validateUploadFile,
+    MAX_UPLOAD_BYTES,
+    ALLOWED_UPLOAD_EXTENSIONS,
+    MINUTES_UPLOAD_EXTENSIONS,
     adminChangeRole,
     adminDecideRequest,
     adminSetActive,
@@ -3931,7 +4086,11 @@
     getAdminLog,
     getCurrentSemester,
     setCurrentSemester,
+    assertSemester,
+    fetchCurrentSemesterOnServer,
+    saveCurrentSemesterOnServer,
     getRoster,
+    validateRosterSyntax,
     addRosterEntry,
     removeRosterEntry,
     fetchRosterOnServer,

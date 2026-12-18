@@ -37,7 +37,7 @@
           <form id="signInForm" novalidate>
             <div class="form-group">
               <label for="signInId">Student or staff ID <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="signInId" name="username" required autocomplete="username"
+              <input type="text" id="signInId" name="username" required maxlength="40" autocomplete="username"
                      autocapitalize="none" spellcheck="false" placeholder="ugr/12345/16"
                      style="font-family: var(--font-mono);">
             </div>
@@ -48,7 +48,7 @@
                 <button type="button" id="openForgotBtn" class="link-button auth-forgot-link">Forgot password?</button>
               </div>
               <div class="pwd-wrapper">
-                <input type="password" id="signInPassword" name="password" required autocomplete="current-password">
+                <input type="password" id="signInPassword" name="password" required maxlength="200" autocomplete="current-password">
                 <button type="button" class="pwd-toggle-btn" data-toggles="signInPassword" aria-label="Show password"></button>
               </div>
             </div>
@@ -63,7 +63,7 @@
           <form id="forgotRequestForm" hidden novalidate>
             <div class="form-group">
               <label for="forgotId">Student or staff ID <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="forgotId" name="institutional_id" required autocomplete="username"
+              <input type="text" id="forgotId" name="institutional_id" required maxlength="40" autocomplete="username"
                      autocapitalize="none" spellcheck="false" placeholder="ugr/12345/16"
                      style="font-family: var(--font-mono);">
             </div>
@@ -82,14 +82,14 @@
           <form id="resetPasswordForm" hidden novalidate>
             <div class="form-group">
               <label for="resetId">Student or staff ID <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="resetId" name="institutional_id" required autocomplete="username"
+              <input type="text" id="resetId" name="institutional_id" required maxlength="40" autocomplete="username"
                      autocapitalize="none" spellcheck="false" placeholder="ugr/12345/16"
                      style="font-family: var(--font-mono);">
             </div>
 
             <div class="form-group">
               <label for="resetCode">Reset code from email <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="resetCode" name="code" required autocomplete="one-time-code"
+              <input type="text" id="resetCode" name="code" required maxlength="20" autocomplete="one-time-code"
                      autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHIJ"
                      style="font-family: var(--font-mono); letter-spacing: 0.05em;">
             </div>
@@ -97,7 +97,7 @@
             <div class="form-group">
               <label for="resetNewPwd">New password <span class="required" aria-hidden="true">*</span></label>
               <div class="pwd-wrapper">
-                <input type="password" id="resetNewPwd" name="new_password" required autocomplete="new-password" minlength="8">
+                <input type="password" id="resetNewPwd" name="new_password" required autocomplete="new-password" minlength="8" maxlength="200">
                 <button type="button" class="pwd-toggle-btn" data-toggles="resetNewPwd" aria-label="Show password"></button>
               </div>
             </div>
@@ -112,7 +112,7 @@
             <div class="form-group">
               <label for="resetConfirmPwd">Confirm new password <span class="required" aria-hidden="true">*</span></label>
               <div class="pwd-wrapper">
-                <input type="password" id="resetConfirmPwd" name="confirm_password" required autocomplete="new-password" minlength="8">
+                <input type="password" id="resetConfirmPwd" name="confirm_password" required autocomplete="new-password" minlength="8" maxlength="200">
                 <button type="button" class="pwd-toggle-btn" data-toggles="resetConfirmPwd" aria-label="Show password"></button>
               </div>
             </div>
@@ -319,9 +319,9 @@
           showError('Enter your student or staff ID and the reset code from your email.');
           return;
         }
-        const policy = window.AmboCMS.validatePasswordPolicy(pwd);
+        const policy = window.AmboCMS.validatePasswordPolicy(pwd, id);
         if (!policy.valid) {
-          showError('Password must be at least 8 characters with a number, a capital letter, and a special character.');
+          showError(policy.reason || 'Password must be at least 8 characters with a number, a capital letter, and a special character.');
           return;
         }
         if (pwd !== confirm) {

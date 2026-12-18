@@ -16,12 +16,6 @@ Endpoint::run('POST', static function ($pdo, $user): never {
     }
 
     $body = JsonResponse::readJsonBody();
-    $title = trim((string) ($body['title'] ?? ''));
-    $message = trim((string) ($body['message'] ?? ''));
-    if ($title === '' || mb_strlen($message) < 50) {
-        JsonResponse::error('Complaint title and a description of at least 50 characters are required.', 422);
-    }
-
     $created = (new ComplaintRepository($pdo))->create($user, $body);
     $notifications = (new NotificationDispatcher($pdo, new CurlHttpClient()))->dispatchComplaintCreated($created);
 

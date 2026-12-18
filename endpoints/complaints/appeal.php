@@ -14,8 +14,8 @@ Endpoint::run('POST', static function ($pdo, $user): array {
     $body = JsonResponse::readJsonBody();
     $id = trim((string) ($body['id'] ?? ''));
     $grounds = trim((string) ($body['grounds'] ?? ''));
-    if ($id === '' || $grounds === '') {
-        JsonResponse::error('Complaint ID and grounds of appeal are required.', 400);
+    if ($id === '' || $grounds === '' || mb_strlen($grounds) > 2000) {
+        JsonResponse::error('Complaint ID and grounds of appeal (up to 2,000 characters) are required.', 422);
     }
 
     $repo = new ComplaintRepository($pdo);

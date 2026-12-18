@@ -17,6 +17,19 @@ use PDO;
 final class ComplaintRepository
 {
     private const STAFF_LINK_VIEW_ROLES = ['hod', 'vpaa', 'dc', 'president', 'gender'];
+    private const ALLOWED_URGENCIES = ['low', 'medium', 'high', 'critical'];
+    private const ALLOWED_EVIDENCE_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png', 'docx', 'mp3', 'm4a'];
+    private const ALLOWED_FINDING_RULINGS = ['Substantiated', 'Partially Substantiated', 'Unsubstantiated'];
+    private const ALLOWED_CATEGORIES = [
+        'Assessment & Grading',
+        'Attendance Policy',
+        'Communication',
+        'Teaching Quality',
+        'Lab Resources',
+        'Severe Misconduct / Harassment',
+        'Sexual Harassment / Gender-Based',
+        'Other',
+    ];
 
     /** @var array<int, array<string, mixed>> */
     private array $lastPropagated = [];
@@ -199,32 +212,32 @@ final class ComplaintRepository
         $track = ($input['track'] ?? '') === 'disciplinary' || ($input['severity'] ?? '') === 'serious'
             ? ComplaintStateMachine::TRACK_DISCIPLINARY
             : ComplaintStateMachine::TRACK_ACADEMIC;
+        $validated = self::validateComplaintInput($input, $track, $user, null);
         $isSealed = !empty($input['is_identity_sealed']);
         $severity = $track === 'disciplinary' ? 'serious' : (($input['severity'] ?? 'normal') === 'serious' ? 'serious' : 'normal');
-        $urgency = (string) ($input['urgency'] ?? ($track === 'disciplinary' ? 'critical' : 'medium'));
+        $urgency = $validated['urgency'];
         $initialStatus = $track === ComplaintStateMachine::TRACK_DISCIPLINARY ? 'dc_intake' : 'pending';
         $isGenderRelated = !empty($input['is_gender_related'])
-            || stripos((string) ($input['category'] ?? ''), 'gender') !== false
-            || stripos((string) ($input['category'] ?? ''), 'sexual') !== false;
+            || stripos($validated['category'], 'gender') !== false
+            || stripos($validated['category'], 'sexual') !== false;
         $slaDueAt = ComplaintStateMachine::computeSlaDueAt($track, $initialStatus);
 
         $teacherUuidInput = trim((string) ($input['teacher_uuid'] ?? ''));
         if ($teacherUuidInput !== '') {
             [$teacherUuid, $teacherName] = $this->teacherFromRoster(
                 $teacherUuidInput,
-                (string) ($input['department'] ?? $user['department']),
-                (string) ($input['course'] ?? '')
+                $validated['department'],
+                $validated['course']
             );
         } else {
-            $teacherName = trim((string) ($input['teacher_name'] ?? $input['assigned_teacher'] ?? ''));
-            $teacherName = $teacherName === '' ? null : mb_substr($teacherName, 0, 120);
+            $teacherName = $validated['teacher_name'];
             $teacherUuid = $teacherName !== null ? $this->resolveTeacherUuid($teacherName) : null;
         }
 
-        $handlerRole = $this->handlerFor($teacherUuid, (string) ($input['department'] ?? $user['department']));
+        $handlerRole = $this->handlerFor($teacherUuid, $validated['department']);
 
         return $this->withTransaction(function () use (
-            $user, $input, $track, $isSealed, $severity, $urgency, $initialStatus,
+            $user, $input, $validated, $track, $isSealed, $severity, $urgency, $initialStatus,
             $isGenderRelated, $slaDueAt, $teacherName, $teacherUuid, $handlerRole
         ): array {
             $id = $this->unusedReference();
@@ -233,22 +246,22 @@ final class ComplaintRepository
                 'student_uuid' => $user['id'],
                 'student_name' => $user['name'],
                 'student_id' => $user['institutional_id'] ?: ($input['student_id'] ?? 'ugr/00000/16'),
-                'department' => (string) ($input['department'] ?? $user['department']),
-                'course' => (string) ($input['course'] ?? 'General'),
-                'category' => (string) ($input['category'] ?? 'Assessment & Grading'),
+                'department' => $validated['department'],
+                'course' => $validated['course'],
+                'category' => $validated['category'],
                 'track' => $track,
                 'is_identity_sealed' => $isSealed ? 'true' : 'false',
                 'is_gender_related' => ($track === ComplaintStateMachine::TRACK_DISCIPLINARY && $isGenderRelated) ? 'true' : 'false',
                 'severity' => $severity,
                 'urgency' => $urgency,
-                'title' => trim((string) $input['title']),
-                'message' => trim((string) $input['message']),
+                'title' => $validated['title'],
+                'message' => $validated['message'],
                 'status' => $initialStatus,
                 'admin_remark' => $track === 'disciplinary'
                     ? 'Received directly by the Disciplinary Committee. The course teacher is not informed.'
                     : null,
-                'attachment_name' => $input['attachment_name'] ?? null,
-                'incident_date' => (string) ($input['incident_date'] ?? gmdate('Y-m-d')),
+                'attachment_name' => $validated['attachment_name'],
+                'incident_date' => $validated['incident_date'],
                 'sla_due_at' => $slaDueAt,
                 'assigned_teacher' => $teacherName,
                 'assigned_teacher_uuid' => $teacherUuid,
@@ -289,23 +302,22 @@ final class ComplaintRepository
             throw new DomainException('Complaints can only be edited while in Pending status.', 422);
         }
 
-        $teacherName = array_key_exists('teacher_name', $updates)
-            ? (trim((string) $updates['teacher_name']) === '' ? null : mb_substr(trim((string) $updates['teacher_name']), 0, 120))
-            : ($existing['assigned_teacher'] ?? null);
+        $validated = self::validateComplaintInput($updates, (string) $existing['track'], $user, $existing);
+        $teacherName = $validated['has_teacher_key'] ? $validated['teacher_name'] : ($existing['assigned_teacher'] ?? null);
         $sealed = isset($updates['is_identity_sealed']) ? (bool) $updates['is_identity_sealed'] : (bool) $existing['is_identity_sealed'];
 
-        return $this->withTransaction(function () use ($id, $existing, $user, $updates, $teacherName, $sealed): array {
+        return $this->withTransaction(function () use ($id, $existing, $user, $validated, $teacherName, $sealed): array {
             SupabaseDb::update($this->pdo, 'complaints', [
-                'department' => (string) ($updates['department'] ?? $existing['department']),
-                'course' => (string) ($updates['course'] ?? $existing['course']),
-                'category' => (string) ($updates['category'] ?? $existing['category']),
+                'department' => $validated['department'],
+                'course' => $validated['course'],
+                'category' => $validated['category'],
                 'track' => (string) $existing['track'],
                 'is_identity_sealed' => $sealed ? 'true' : 'false',
-                'urgency' => (string) ($updates['urgency'] ?? $existing['urgency']),
-                'title' => trim((string) ($updates['title'] ?? $existing['title'])),
-                'message' => trim((string) ($updates['message'] ?? $existing['message'])),
-                'incident_date' => (string) ($updates['incident_date'] ?? $existing['incident_date']),
-                'attachment_name' => $updates['attachment_name'] ?? $existing['attachment_name'],
+                'urgency' => $validated['urgency'],
+                'title' => $validated['title'],
+                'message' => $validated['message'],
+                'incident_date' => $validated['incident_date'],
+                'attachment_name' => $validated['attachment_name'],
                 'assigned_teacher' => $teacherName,
                 'assigned_teacher_uuid' => $teacherName !== null ? $this->resolveTeacherUuid((string) $teacherName) : null,
             ], ['id' => $id]);
@@ -349,6 +361,11 @@ final class ComplaintRepository
             }
         } elseif (!AccessPolicy::canView($user, $existing)) {
             throw new DomainException('Complaint not found.', 404);
+        } elseif ($action === 'file_appeal') {
+            $deadline = trim((string) ($existing['appeal_deadline_at'] ?? ''));
+            if ($deadline !== '' && ($ts = strtotime($deadline)) !== false && $ts < time()) {
+                throw new DomainException('The 7-day statutory appeal window has expired.', 422);
+            }
         }
         if ($action === 'assign_teacher' && AccessPolicy::isDisciplinary($existing)) {
             throw new DomainException('Disciplinary cases are never assigned to a teacher.', 422);
@@ -452,11 +469,20 @@ final class ComplaintRepository
         switch ($action) {
             case 'assign_teacher':
                 $teacher = trim((string) ($payload['assigned_teacher'] ?? $existing['assigned_teacher'] ?? ''));
-                if ($teacher === '') {
-                    throw new DomainException('Name the teacher concerned before sending the case on.', 422);
+                if ($teacher === '' || mb_strlen($teacher) > 120) {
+                    throw new DomainException(
+                        $teacher === '' ? 'Name the teacher concerned before sending the case on.' : 'Teacher name cannot exceed 120 characters.',
+                        422
+                    );
                 }
                 $corrected = $teacher !== (string) ($existing['assigned_teacher'] ?? '');
                 $blind = !empty($payload['blind_review']);
+                $adminRemarkRaw = array_key_exists('admin_remark', $payload) && $payload['admin_remark'] !== null
+                    ? trim((string) $payload['admin_remark'])
+                    : 'Assigned to course teacher for academic review.';
+                if (mb_strlen($adminRemarkRaw) > 2000) {
+                    throw new DomainException('Instructions cannot exceed 2,000 characters.', 422);
+                }
                 $fields['assigned_teacher'] = $teacher;
                 $fields['assigned_teacher_uuid'] = $this->resolveTeacherUuid($teacher);
                 $fields['handler_role'] = $this->handlerFor($fields['assigned_teacher_uuid'], (string) $existing['department']);
@@ -465,7 +491,7 @@ final class ComplaintRepository
                         ? ' The teacher named is this department\'s Head, so the VPAA now handles the complaint.'
                         : ' The Head of Department handles the complaint again.')
                     : '';
-                $fields['admin_remark'] = trim((string) ($payload['admin_remark'] ?? 'Assigned to course teacher for academic review.'))
+                $fields['admin_remark'] = ($adminRemarkRaw !== '' ? $adminRemarkRaw : 'Assigned to course teacher for academic review.')
                     . ($blind ? ' [Blind Review Protocol Active: Student details redacted]' : '');
                 $who = $user['role'] === 'vpaa' ? 'The VPAA' : 'Department Head';
                 $eventTitle = $blind ? 'Assigned for Blind Remarking' : 'Assigned to Instructor';
@@ -477,14 +503,20 @@ final class ComplaintRepository
                 break;
 
             case 'endorse_grade':
-                $remark = trim((string) ($payload['remark'] ?? 'Department Head signed grade correction slip to Registrar.'));
+                $remark = trim((string) ($payload['remark'] ?? ''));
+                if (mb_strlen($remark) > 2000) {
+                    throw new DomainException('Closing note cannot exceed 2,000 characters.', 422);
+                }
+                if ($remark === '') {
+                    $remark = 'Department Head signed grade correction slip to Registrar.';
+                }
                 $fields['admin_remark'] = "Official Grade Amendment Endorsed: {$remark}";
                 $eventTitle = 'Grade Amendment Endorsed to Registrar';
                 $eventText = 'Department Head signed official grade correction slip. Transmitted to University Registrar. Case resolved.';
                 break;
 
             case 'escalate_vpaa':
-                $reason = trim((string) ($payload['reason'] ?? 'Departmental grade impasse escalated for academic arbitration.'));
+                $reason = self::requirePayloadText($payload, ['reason'], 'Enter an escalation reason (up to 2,000 characters).', 2000);
                 $fields['admin_remark'] = "Escalated to Academic Affairs (VPAA): \"{$reason}\"";
                 $eventTitle = 'Escalated to Academic Affairs (VPAA)';
                 $eventText = "Case escalated to Vice President for Academic Affairs. Rationale: \"{$reason}\"";
@@ -532,26 +564,29 @@ final class ComplaintRepository
                 break;
 
             case 'request_revision':
-                $note = trim((string) ($payload['reason'] ?? 'Please revise assessment response with marking rubric.'));
+                $note = self::requirePayloadText($payload, ['reason'], 'Enter instructions for the teacher (up to 2,000 characters).', 2000);
                 $fields['admin_remark'] = "Revision requested: {$note}";
                 $eventTitle = 'Revision Requested by HoD';
                 $eventText = "Department Head requested faculty revisions: \"{$note}\"";
                 break;
 
             case 'teacher_respond':
-                $reply = trim((string) ($payload['teacher_reply'] ?? ''));
+                $reply = self::requirePayloadText($payload, ['teacher_reply', 'reply'], 'Enter your official response (up to 10,000 characters).', 10000);
                 $fields['teacher_reply'] = $reply;
                 $fields['assigned_teacher'] = (string) $user['name'];
                 $fields['assigned_teacher_uuid'] = (string) $user['id'];
-                if (!empty($payload['teacher_attachment'])) {
-                    $fields['teacher_attachment'] = (string) $payload['teacher_attachment'];
+                if (array_key_exists('teacher_attachment', $payload)) {
+                    $teacherAtt = self::validateAttachmentFilename($payload['teacher_attachment']);
+                    if ($teacherAtt !== null) {
+                        $fields['teacher_attachment'] = $teacherAtt;
+                    }
                 }
                 $eventTitle = $targetStatus === 'needs_confirmation' ? 'Proposed Resolution Submitted to HoD' : 'Teacher Progress Update';
                 $eventText = "Instructor {$user['name']} submitted response: \"" . mb_substr($reply, 0, 120) . '"';
                 break;
 
             case 'refer_to_dc':
-                $reason = trim((string) ($payload['reason'] ?? 'Department Head referred the case as a disciplinary matter.'));
+                $reason = self::requirePayloadText($payload, ['reason'], 'Enter the referral justification (up to 2,000 characters).', 2000);
                 $fields['severity'] = 'serious';
                 $fields['is_gender_related'] = !empty($payload['is_gender_related']) ? 'true' : 'false';
                 $fields['admin_remark'] = "Referred to the Disciplinary Committee: {$reason}";
@@ -560,7 +595,7 @@ final class ComplaintRepository
                 break;
 
             case 'return_to_hod':
-                $reason = trim((string) ($payload['reason'] ?? 'Disciplinary Committee found this to be an academic matter.'));
+                $reason = self::requirePayloadText($payload, ['reason'], 'Enter the reason for returning this case to the Department Head (up to 2,000 characters).', 2000);
                 $fields['severity'] = 'normal';
                 $fields['admin_remark'] = "Returned to the Department Head by Disciplinary Committee: {$reason}";
                 $eventTitle = 'Returned to Department Head';
@@ -569,10 +604,7 @@ final class ComplaintRepository
 
             case 'schedule_hearing':
                 $hearing = trim((string) ($payload['hearing_date'] ?? ''));
-                $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $hearing);
-                if ($parsed === false || $parsed->format('Y-m-d') !== $hearing) {
-                    throw new DomainException('Choose the hearing date (YYYY-MM-DD).', 422);
-                }
+                self::assertStrictDate($hearing, 'Choose the hearing date (YYYY-MM-DD).');
                 if ($hearing < gmdate('Y-m-d')) {
                     throw new DomainException('The hearing date cannot be in the past.', 422);
                 }
@@ -588,11 +620,20 @@ final class ComplaintRepository
                 break;
 
             case 'submit_dc_recommendation':
-                $actionRec = trim((string) ($payload['action_recommended'] ?? 'Formal Written Warning'));
-                $ruling = trim((string) ($payload['finding_ruling'] ?? 'Substantiated'));
-                $hearingDate = trim((string) ($payload['hearing_date'] ?? gmdate('Y-m-d')));
-                $fields['committee_decision'] = trim((string) ($payload['decision_text'] ?? ''));
-                $fields['dc_recommended_penalty'] = mb_substr($actionRec, 0, 200);
+                $actionRec = self::requirePayloadText($payload, ['action_recommended'], 'Select a recommended penalty (up to 200 characters).', 200);
+                $ruling = array_key_exists('finding_ruling', $payload) && $payload['finding_ruling'] !== null
+                    ? trim((string) $payload['finding_ruling'])
+                    : 'Substantiated';
+                if (!in_array($ruling, self::ALLOWED_FINDING_RULINGS, true)) {
+                    throw new DomainException('Choose a valid committee finding: Substantiated, Partially Substantiated, or Unsubstantiated.', 422);
+                }
+                $hearingDate = array_key_exists('hearing_date', $payload) && $payload['hearing_date'] !== null
+                    ? trim((string) $payload['hearing_date'])
+                    : gmdate('Y-m-d');
+                self::assertStrictDate($hearingDate, 'Enter a valid hearing date (YYYY-MM-DD).');
+                $decisionText = self::requirePayloadText($payload, ['decision_text'], 'Enter the facts found at the hearing (up to 4,000 characters).', 4000);
+                $fields['committee_decision'] = $decisionText;
+                $fields['dc_recommended_penalty'] = $actionRec;
                 $fields['admin_remark'] = "Disciplinary Committee Hearing Completed: Recommendation ({$actionRec}) sent to the University Council.";
                 $eventTitle = 'Disciplinary Committee Penalty Recommended to the University Council';
                 $eventText = "Hearing concluded on {$hearingDate}. Finding: \"{$ruling}\". Recommended Penalty: \"{$actionRec}\".";
@@ -619,13 +660,25 @@ final class ComplaintRepository
 
             case 'promulgate_decree':
                 $finalPenalty = trim((string) ($existing['council_final_penalty'] ?? ''));
-                if ((string) $existing['status'] === 'president_review' && trim((string) ($payload['appeal_penalty'] ?? '')) !== '') {
-                    $finalPenalty = mb_substr(trim((string) ($payload['appeal_penalty'])), 0, 200);
+                if ((string) $existing['status'] === 'president_review' && array_key_exists('appeal_penalty', $payload) && $payload['appeal_penalty'] !== null) {
+                    $overridePenalty = trim((string) $payload['appeal_penalty']);
+                    if ($overridePenalty !== '') {
+                        if (mb_strlen($overridePenalty) > 200) {
+                            throw new DomainException('Final penalty cannot exceed 200 characters.', 422);
+                        }
+                        $finalPenalty = $overridePenalty;
+                    }
                 }
                 if ($finalPenalty === '') {
                     throw new DomainException('No University Council resolution is on file. Record the Council\'s decision before the decree.', 422);
                 }
                 $decreeNote = trim((string) ($payload['decree_text'] ?? ''));
+                if ((string) $existing['status'] === 'president_review' && $decreeNote === '') {
+                    throw new DomainException("Enter the President's appellate ruling.", 422);
+                }
+                if (mb_strlen($decreeNote) > 2000) {
+                    throw new DomainException('Decree notes cannot exceed 2,000 characters.', 422);
+                }
                 $ref = trim((string) ($existing['council_resolution_ref'] ?? ''));
                 $fields['presidential_decree'] = $finalPenalty . ($decreeNote !== '' ? " — {$decreeNote}" : '');
                 $fields['final_penalty'] = $finalPenalty;
@@ -642,6 +695,9 @@ final class ComplaintRepository
                     throw new DomainException('Choose why the case is sent back.', 422);
                 }
                 $note = trim((string) ($payload['reason_text'] ?? $payload['reason'] ?? ''));
+                if (mb_strlen($note) > 2000) {
+                    throw new DomainException('Remand explanation cannot exceed 2,000 characters.', 422);
+                }
                 if ($code === 'other' && mb_strlen($note) < 20) {
                     throw new DomainException('Write the reason for sending the case back (at least 20 characters).', 422);
                 }
@@ -649,7 +705,7 @@ final class ComplaintRepository
                     ? $note
                     : ComplaintStateMachine::REMAND_REASONS[$code] . ($note !== '' ? ". {$note}" : '');
                 $fields['remand_reason_code'] = $code;
-                $fields['remand_reason_text'] = $note === '' ? null : mb_substr($note, 0, 2000);
+                $fields['remand_reason_text'] = $note === '' ? null : $note;
                 $fields['hearing_date'] = null;
                 $fields['sla_due_at'] = gmdate('Y-m-d\TH:i:s\Z', time() + 48 * 3600);
                 foreach (CouncilResolution::COLUMNS as $col) {
@@ -674,7 +730,7 @@ final class ComplaintRepository
                     };
                     $warningNote = $decision === 'uphold' ? ' The false-complaint warning stands.' : ' The false-complaint warning is removed.';
                 }
-                $det = trim((string) ($payload['determination'] ?? 'Academic determination issued to Registrar.'));
+                $det = self::requirePayloadText($payload, ['determination'], "Enter the VPAA's final decision (up to 2,000 characters).", 2000);
                 $fields['academic_determination'] = $det;
                 $fields['admin_remark'] = "VPAA Determination: {$det}";
                 $eventTitle = 'VPAA Final Determination Issued';
@@ -683,6 +739,9 @@ final class ComplaintRepository
 
             case 'withdraw':
                 $reason = trim((string) ($payload['reason'] ?? ''));
+                if (mb_strlen($reason) > 1000) {
+                    throw new DomainException('Withdrawal reason cannot exceed 1,000 characters.', 422);
+                }
                 $fields['admin_remark'] = 'Withdrawn by the student' . ($reason !== '' ? ": \"{$reason}\"" : '.');
                 $eventTitle = 'Withdrawn by Student';
                 $eventText = $reason !== '' ? "The student withdrew the complaint. Reason: \"{$reason}\"" : 'The student withdrew the complaint.';
@@ -699,12 +758,12 @@ final class ComplaintRepository
                 } elseif ($user['role'] === 'teacher' && !AccessPolicy::isDisciplinary($existing)) {
                     throw new DomainException('Teachers appeal academic deadlocks using escalation to the VPAA.', 403);
                 }
+                $grounds = self::requirePayloadText($payload, ['grounds'], 'State your grounds for appeal (up to 2,000 characters).', 2000);
                 if ((string) ($existing['decline_reason_type'] ?? '') === 'false_complaint') {
                     $afterUpdate[] = function () use ($id): void {
                         (new StudentWarnings($this->pdo))->onAppealFiled($id);
                     };
                 }
-                $grounds = trim((string) ($payload['grounds'] ?? 'Formal 7-day statutory appeal.'));
                 $targetBody = $nextTrack === 'disciplinary' ? 'University President' : 'Vice President for Academic Affairs (VPAA)';
                 $fields['admin_remark'] = "7-Day Appeal Filed to {$targetBody}. Grounds: \"{$grounds}\"";
                 $eventTitle = "7-Day Appeal Filed to {$targetBody}";
@@ -925,13 +984,147 @@ final class ComplaintRepository
             ? 'vpaa' : 'hod';
     }
 
+    /**
+     * Validate and normalize student complaint submission/update fields.
+     *
+     * @param array<string, mixed> $input
+     * @param array<string, mixed> $user
+     * @param array<string, mixed>|null $existing
+     * @return array<string, mixed>
+     */
+    private static function validateComplaintInput(array $input, string $track, array $user, ?array $existing): array
+    {
+        $isUpdate = $existing !== null;
+        $title = trim((string) ($isUpdate && !array_key_exists('title', $input) ? ($existing['title'] ?? '') : ($input['title'] ?? '')));
+        if ($title === '' || mb_strlen($title) > 160) {
+            throw new DomainException('Enter a complaint title (1 to 160 characters).', 422);
+        }
+
+        $message = trim((string) ($isUpdate && !array_key_exists('message', $input) ? ($existing['message'] ?? '') : ($input['message'] ?? '')));
+        if (mb_strlen($message) < 50 || mb_strlen($message) > 10000) {
+            throw new DomainException('Detailed description must be 50 to 10,000 characters.', 422);
+        }
+
+        $deptFallback = $isUpdate ? ($existing['department'] ?? '') : ($user['department'] ?? '');
+        $department = trim((string) (array_key_exists('department', $input) ? $input['department'] : $deptFallback));
+        if ($department === '' || mb_strlen($department) > 120) {
+            throw new DomainException('Select a valid department (up to 120 characters).', 422);
+        }
+
+        if (array_key_exists('course', $input) && $input['course'] !== null) {
+            $course = trim((string) $input['course']);
+            if ($course === '' || mb_strlen($course) > 120) {
+                throw new DomainException('Select or enter a valid course (up to 120 characters).', 422);
+            }
+        } else {
+            $course = $isUpdate ? (string) ($existing['course'] ?? 'General') : 'General';
+        }
+
+        if (array_key_exists('category', $input) && $input['category'] !== null) {
+            $category = trim((string) $input['category']);
+            if (!in_array($category, self::ALLOWED_CATEGORIES, true)) {
+                throw new DomainException('Select a valid complaint category.', 422);
+            }
+        } else {
+            $category = $isUpdate ? (string) ($existing['category'] ?? 'Assessment & Grading') : 'Assessment & Grading';
+        }
+
+        $urgencyRaw = array_key_exists('urgency', $input) && $input['urgency'] !== null
+            ? strtolower(trim((string) $input['urgency']))
+            : ($isUpdate ? strtolower((string) ($existing['urgency'] ?? 'medium')) : ($track === 'disciplinary' ? 'critical' : 'medium'));
+        if (!in_array($urgencyRaw, self::ALLOWED_URGENCIES, true)) {
+            throw new DomainException('Urgency must be low, medium, high, or critical.', 422);
+        }
+
+        if (array_key_exists('incident_date', $input) && $input['incident_date'] !== null) {
+            $incidentDate = trim((string) $input['incident_date']);
+            self::assertStrictDate($incidentDate, 'Enter a valid incident date (YYYY-MM-DD).');
+            if ($incidentDate > gmdate('Y-m-d')) {
+                throw new DomainException('Incident date cannot be in the future.', 422);
+            }
+        } else {
+            $incidentDate = $isUpdate ? (string) ($existing['incident_date'] ?? gmdate('Y-m-d')) : gmdate('Y-m-d');
+        }
+
+        $hasTeacherKey = array_key_exists('teacher_name', $input) || array_key_exists('assigned_teacher', $input);
+        $teacherRaw = trim((string) ($input['teacher_name'] ?? $input['assigned_teacher'] ?? ''));
+        if ($hasTeacherKey && mb_strlen($teacherRaw) > 120) {
+            throw new DomainException('Teacher name cannot exceed 120 characters.', 422);
+        }
+        $teacherName = $teacherRaw === '' ? null : $teacherRaw;
+
+        $attInput = array_key_exists('attachment_name', $input)
+            ? $input['attachment_name']
+            : ($isUpdate ? ($existing['attachment_name'] ?? null) : null);
+        $attachmentName = self::validateAttachmentFilename($attInput);
+        if ($track === ComplaintStateMachine::TRACK_DISCIPLINARY && $attachmentName === null) {
+            throw new DomainException('Supporting evidence is required for the Ethics & Misconduct track.', 422);
+        }
+
+        return [
+            'title' => $title,
+            'message' => $message,
+            'department' => $department,
+            'course' => $course,
+            'category' => $category,
+            'urgency' => $urgencyRaw,
+            'incident_date' => $incidentDate,
+            'teacher_name' => $teacherName,
+            'has_teacher_key' => $hasTeacherKey,
+            'attachment_name' => $attachmentName,
+        ];
+    }
+
+    private static function requirePayloadText(array $payload, array $keys, string $errorMsg, int $maxLen): string
+    {
+        $val = '';
+        foreach ($keys as $k) {
+            if (isset($payload[$k]) && trim((string) $payload[$k]) !== '') {
+                $val = trim((string) $payload[$k]);
+                break;
+            }
+        }
+        if ($val === '' || mb_strlen($val) > $maxLen) {
+            throw new DomainException($errorMsg, 422);
+        }
+        return $val;
+    }
+
+    private static function assertStrictDate(string $date, string $errorMsg): void
+    {
+        $parsed = \DateTimeImmutable::createFromFormat('!Y-m-d', $date);
+        if ($parsed === false || $parsed->format('Y-m-d') !== $date) {
+            throw new DomainException($errorMsg, 422);
+        }
+    }
+
+    private static function validateAttachmentFilename(mixed $raw): ?string
+    {
+        if ($raw === null) {
+            return null;
+        }
+        $str = trim((string) $raw);
+        if ($str === '') {
+            return null;
+        }
+        $clean = basename($str);
+        if ($clean === '' || $clean !== $str || $clean === '.' || $clean === '..' || mb_strlen($clean) > 255) {
+            throw new DomainException('Attachment filename is invalid or too long (up to 255 characters).', 422);
+        }
+        $ext = strtolower(pathinfo($clean, PATHINFO_EXTENSION));
+        if (!in_array($ext, self::ALLOWED_EVIDENCE_EXTENSIONS, true)) {
+            throw new DomainException('Unsupported attachment file type. Allowed: PDF, JPG, PNG, DOCX, MP3, M4A.', 422);
+        }
+        return $clean;
+    }
+
     private static function requireFacts(array $payload): string
     {
         $facts = trim((string) ($payload['facts'] ?? $payload['reason'] ?? ''));
-        if (mb_strlen($facts) < StudentWarnings::MIN_FACTS) {
-            throw new DomainException('State the facts the decision is based on (at least ' . StudentWarnings::MIN_FACTS . ' characters). The student reads them.', 422);
+        if (mb_strlen($facts) < StudentWarnings::MIN_FACTS || mb_strlen($facts) > 4000) {
+            throw new DomainException('State the facts the decision is based on (' . StudentWarnings::MIN_FACTS . ' to 4,000 characters). The student reads them.', 422);
         }
-        return mb_substr($facts, 0, 4000);
+        return $facts;
     }
 
     private function assertProofAttachment(string $complaintId, string $attachmentId): void

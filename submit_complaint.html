@@ -249,7 +249,7 @@
               <label for="complaintMessage">Detailed Complaint Description <span class="required" aria-hidden="true">*</span></label>
               <span id="charCountLabel" class="char-counter" aria-live="polite">0 / 50 min characters</span>
             </div>
-            <textarea id="complaintMessage" name="message" rows="5" minlength="50" placeholder="Describe what happened, including dates and assessment details (minimum 50 characters)." required></textarea>
+            <textarea id="complaintMessage" name="message" rows="5" minlength="50" maxlength="10000" placeholder="Describe what happened, including dates and assessment details (minimum 50 characters)." required></textarea>
             <span class="field-error" id="messageError"></span>
           </div>
 
@@ -499,14 +499,7 @@
 
       function validateSelectedFile(file) {
         if (!file) return null;
-        const ext = (file.name.split('.').pop() || '').toLowerCase();
-        if (!ALLOWED_EXTENSIONS.includes(ext)) {
-          return `Unsupported file type (.${ext || 'unknown'}). Allowed: PDF, JPG, PNG, DOCX, MP3, M4A.`;
-        }
-        if (file.size > MAX_FILE_BYTES) {
-          return `File is too large (${formatBytes(file.size)}). Maximum allowed size is 5 MB.`;
-        }
-        return null;
+        return window.AmboCMS.validateUploadFile(file);
       }
 
       function renderFileSelection() {
@@ -857,13 +850,14 @@
 
         if (!department) addError('departmentError', deptInput, 'department', 'Select your department.');
         if (!course) addError('courseError', courseSelect, 'course', 'Select the course.');
-        if (!teacherName) {
+        if (!teacherName || teacherName.length > 120) {
           const focusEl = (teacherSelect && teacherSelect.value === '__other__' && teacherOtherInput) ? teacherOtherInput : teacherSelect;
-          addError('teacherError', focusEl, 'teacher name', 'Select or enter the teacher this complaint concerns.');
+          addError('teacherError', focusEl, 'teacher name', !teacherName ? 'Select or enter the teacher this complaint concerns.' : 'Teacher name cannot exceed 120 characters.');
         }
-        if (!incidentDate || incidentDate > today) addError('dateError', incidentDateInput, 'incident date', 'Enter a valid date on or before today.');
-        if (!title) addError('titleError', titleInput, 'complaint title', 'Enter a subject for your complaint.');
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(incidentDate) || incidentDate > today) addError('dateError', incidentDateInput, 'incident date', 'Enter a valid date on or before today.');
+        if (!title || title.length > 160) addError('titleError', titleInput, 'complaint title', !title ? 'Enter a subject for your complaint.' : 'Title cannot exceed 160 characters.');
         if (message.length < 50) addError('messageError', messageTextarea, 'detailed description', `Enter at least 50 characters (${message.length} entered).`);
+        else if (message.length > 10000) addError('messageError', messageTextarea, 'detailed description', 'Description cannot exceed 10,000 characters.');
 
         const fileErr = validateSelectedFile(selectedFile);
         if (fileErr) {

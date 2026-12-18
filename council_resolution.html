@@ -252,8 +252,10 @@
           if (!form.councilReason.value.trim()) errors.push(['councilReason', "Give the Council's reason for changing the penalty."]);
         }
         if (!file) errors.push(['minutes', 'Upload the signed Council minutes.']);
-        else if (!/\.(pdf|jpe?g|png)$/i.test(file.name)) errors.push(['minutes', 'The minutes must be a PDF, JPG or PNG file.']);
-        else if (file.size > 5 * 1024 * 1024) errors.push(['minutes', 'The file is larger than 5 MB.']);
+        else {
+          const fileErr = AMBO.validateUploadFile(file, AMBO.MINUTES_UPLOAD_EXTENSIONS);
+          if (fileErr) errors.push(['minutes', fileErr]);
+        }
         if (!form.certify.checked) errors.push(['certify', 'Confirm that you copied the decision from the signed minutes.']);
 
         if (errors.length) {

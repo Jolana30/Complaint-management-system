@@ -128,6 +128,7 @@
         try {
           if (signedIn) {
             const semParam = useServerDefaultSemester ? '' : scope().sem;
+            if (!useServerDefaultSemester) A.assertSemester(semParam);
             const res = await A.fetchRosterOnServer(scope().dept, semParam);
             if (res.semester) {
               el('semester').value = res.semester;
@@ -197,16 +198,24 @@
         e.preventDefault();
         el('addError').textContent = '';
         const btn = e.target.querySelector('button[type="submit"]');
-        if (btn) btn.disabled = true;
         try {
-          const entryData = {
+          const cur = scope();
+          A.assertSemester(cur.sem);
+          const syntax = A.validateRosterSyntax({
             courseCode: el('addCode').value, section: el('addSection').value,
             courseName: el('addName').value, teacherStaffId: el('addStaffId').value
+          });
+          if (syntax.error) throw new Error(syntax.error);
+
+          if (btn) btn.disabled = true;
+          const entryData = {
+            courseCode: syntax.courseCode, section: syntax.section,
+            courseName: syntax.courseName, teacherStaffId: syntax.teacherStaffId
           };
           if (signedIn) {
-            await A.addRosterEntryOnServer(scope().dept, scope().sem, entryData);
+            await A.addRosterEntryOnServer(cur.dept, cur.sem, entryData);
           } else {
-            A.addRosterEntry(scope().dept, scope().sem, entryData);
+            A.addRosterEntry(cur.dept, cur.sem, entryData);
           }
           el('addForm').reset();
           A.showToast('Entry added.', 'success');

@@ -64,7 +64,7 @@
 
       <div class="card">
         <h2 class="sr-only">Hearing outcome</h2>
-        <form id="decisionForm">
+        <form id="decisionForm" novalidate>
           <div class="form-row">
             <div class="form-group">
               <label for="hearingDate">Hearing date <span class="required">*</span></label>
@@ -94,7 +94,7 @@
 
           <div class="form-group">
             <label for="decisionText">Facts found at the hearing <span class="required">*</span></label>
-            <textarea id="decisionText" name="decisionText" rows="6" placeholder="What witnesses said, the teacher's response, the evidence you checked, and why this penalty fits…" required></textarea>
+            <textarea id="decisionText" name="decisionText" rows="6" maxlength="4000" placeholder="What witnesses said, the teacher's response, the evidence you checked, and why this penalty fits…" required></textarea>
             <span class="form-hint">This is kept on the case file and goes to the University Council and the President.</span>
           </div>
 
@@ -163,10 +163,37 @@
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
 
-        const hearingDate = document.getElementById('hearingDate').value;
+        const hearingDateEl = document.getElementById('hearingDate');
+        const hearingDate = hearingDateEl.value.trim();
         const findingRuling = document.getElementById('findingRuling').value;
-        const actionRecommended = document.getElementById('actionRecommended').value;
-        const decisionText = document.getElementById('decisionText').value.trim();
+        const actionRecommended = document.getElementById('actionRecommended').value.trim();
+        const decisionTextEl = document.getElementById('decisionText');
+        const decisionText = decisionTextEl.value.trim();
+        const signoffCheck = document.getElementById('signoffCheck');
+
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(hearingDate) || isNaN(Date.parse(hearingDate))) {
+          window.AmboCMS.showToast('Enter a valid hearing date (YYYY-MM-DD).', 'danger');
+          hearingDateEl.focus();
+          return;
+        }
+        if (!['Substantiated', 'Partially Substantiated', 'Unsubstantiated'].includes(findingRuling)) {
+          window.AmboCMS.showToast('Select a valid committee finding.', 'danger');
+          return;
+        }
+        if (!actionRecommended || actionRecommended.length > 200) {
+          window.AmboCMS.showToast('Select a recommended penalty (up to 200 characters).', 'danger');
+          return;
+        }
+        if (!decisionText || decisionText.length > 3950) {
+          window.AmboCMS.showToast(!decisionText ? 'Enter the facts found at the hearing.' : 'Hearing facts cannot exceed 3,950 characters.', 'danger');
+          decisionTextEl.focus();
+          return;
+        }
+        if (!signoffCheck || !signoffCheck.checked) {
+          window.AmboCMS.showToast('Confirm that both sides were heard and the Committee agreed this outcome.', 'danger');
+          if (signoffCheck) signoffCheck.focus();
+          return;
+        }
 
         const applyLinkedEl = document.getElementById('checkApplyDcLinked');
         const applyToLinked = !!(applyLinkedEl && !document.getElementById('applyDcLinkedWrap').hidden && applyLinkedEl.checked);

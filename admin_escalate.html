@@ -64,7 +64,7 @@
 
       <div class="card">
         <h2 class="sr-only">Referral form</h2>
-        <form id="escalateForm">
+        <form id="escalateForm" novalidate>
           <div class="form-group">
             <label for="escalationAuthority">Send to <span class="required">*</span></label>
             <select id="escalationAuthority" name="escalationAuthority" required>
@@ -83,7 +83,7 @@
 
           <div class="form-group">
             <label for="escalationReason">Administrative Escalation Briefing & Justification <span class="required">*</span></label>
-            <textarea id="escalationReason" name="escalationReason" rows="5" placeholder="Detail why this complaint exceeds department-level mediation (e.g. allegations of severe intimidation, harassment, bribery, or persistent code of conduct breach)…" required></textarea>
+            <textarea id="escalationReason" name="escalationReason" rows="5" maxlength="2000" placeholder="Detail why this complaint exceeds department-level mediation (e.g. allegations of severe intimidation, harassment, bribery, or persistent code of conduct breach)…" required></textarea>
             <span class="form-hint">This justification is officially transmitted to the Committee Chair and logged in the tamper-evident audit history.</span>
           </div>
 
@@ -150,7 +150,13 @@
       const form = document.getElementById('escalateForm');
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const reason = document.getElementById('escalationReason').value.trim();
+        const reasonEl = document.getElementById('escalationReason');
+        const reason = reasonEl.value.trim();
+        if (!reason || reason.length > 2000) {
+          window.AmboCMS.showToast(!reason ? 'Enter an escalation justification before continuing.' : 'Justification cannot exceed 2,000 characters.', 'danger');
+          reasonEl.focus();
+          return;
+        }
         const authority = document.getElementById('escalationAuthority').value;
 
         try {

@@ -352,6 +352,7 @@
               appealBtn.textContent = 'Appeal to President (7-Day Window)';
               const form = document.createElement('form');
               form.hidden = true;
+              form.noValidate = true;
               form.style.cssText = 'margin-top:6px; display:flex; flex-direction:column; gap:8px;';
               const label = document.createElement('label');
               label.textContent = 'Grounds for appeal (minimum 20 characters)';
@@ -360,6 +361,7 @@
               textarea.rows = 3;
               textarea.required = true;
               textarea.minLength = 20;
+              textarea.maxLength = 2000;
               textarea.placeholder = 'State why you are appealing the final decision…';
               const errEl = document.createElement('span');
               errEl.className = 'field-error';

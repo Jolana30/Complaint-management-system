@@ -576,7 +576,7 @@
             </fieldset>
             <div class="form-group">
               <label for="declineFacts">Facts the decision rests on (the student will read this) <span class="required" aria-hidden="true">*</span></label>
-              <textarea id="declineFacts" name="declineFacts" rows="4" minlength="30" required aria-describedby="declineFactsError" placeholder="What you checked and what you found (at least 30 characters)…"></textarea>
+              <textarea id="declineFacts" name="declineFacts" rows="4" minlength="30" maxlength="4000" required aria-describedby="declineFactsError" placeholder="What you checked and what you found (at least 30 characters)…"></textarea>
               <span class="field-error" id="declineFactsError" role="alert" aria-live="polite"></span>
             </div>
             <div class="form-group" id="declineApplyLinkedWrap" hidden>
@@ -643,8 +643,10 @@
           e.preventDefault();
           const kind = panel.querySelector('input[name="declineKind"]:checked').value;
           const facts = factsEl.value.trim();
-          if (facts.length < 30) {
-            factsErr.textContent = 'State the facts in at least 30 characters. The student reads them.';
+          if (facts.length < 30 || facts.length > 4000) {
+            factsErr.textContent = facts.length < 30
+              ? 'State the facts in at least 30 characters. The student reads them.'
+              : 'Statement of facts cannot exceed 4,000 characters.';
             factsEl.setAttribute('aria-invalid', 'true');
             factsEl.focus();
             return;
@@ -707,7 +709,7 @@
             addAction('button', 'btn btn-secondary', 'Send to Academic Affairs (VPAA)', '<path d="M12 2l10 7-10 7-10-7 10-7z"></path><path d="M2 17l10 7 10-7"></path>', async () => {
               const reason = await window.AmboCMS.promptDialog({
                 title: 'Send to Academic Affairs (VPAA)', label: 'Explain the unresolved academic deadlock',
-                placeholder: 'Describe why this matter requires VPAA review...', inputType: 'textarea', confirmLabel: 'Send to VPAA', required: true
+                placeholder: 'Describe why this matter requires VPAA review...', inputType: 'textarea', maxLength: 2000, confirmLabel: 'Send to VPAA', required: true
               });
               if (reason) await tryReload(() => window.AmboCMS.escalateToAcademicAffairs(complaint.id, reason), 'Escalated to Vice President for Academic Affairs (VPAA)!');
             });
@@ -745,7 +747,7 @@
             addAction('button', 'btn btn-secondary', 'Return to HoD (academic matter)', '', async () => {
               const reason = await window.AmboCMS.promptDialog({
                 title: 'Return case to Head of Department', label: 'Why is this an academic matter rather than a disciplinary one?',
-                placeholder: 'State the reason for returning this case to HoD triage...', inputType: 'textarea', confirmLabel: 'Return to HoD', required: true
+                placeholder: 'State the reason for returning this case to HoD triage...', inputType: 'textarea', maxLength: 2000, confirmLabel: 'Return to HoD', required: true
               });
               if (reason) await tryReload(() => window.AmboCMS.returnToHod(complaint.id, reason), 'Returned to the Department Head.', 'info');
             });
@@ -856,12 +858,12 @@
                 const appealPenalty = await window.AmboCMS.promptDialog({
                   title: 'Step 1 of 2: Confirm final penalty',
                   message: 'Keep the Council-approved sanction below, or enter an amended sanction after considering the appeal.',
-                  label: 'Final penalty after appeal', defaultValue: currentPenalty, confirmLabel: 'Next: Ruling Notes', required: true
+                  label: 'Final penalty after appeal', defaultValue: currentPenalty, maxLength: 200, confirmLabel: 'Next: Ruling Notes', required: true
                 });
                 if (!appealPenalty) return;
                 const ruling = await window.AmboCMS.promptDialog({
                   title: 'Step 2 of 2: Save appeal decision', label: "President's office appellate ruling / directives",
-                  placeholder: 'Enter the official appellate ruling and any directives...', inputType: 'textarea', confirmLabel: 'Save Appeal Decision', required: true
+                  placeholder: 'Enter the official appellate ruling and any directives...', inputType: 'textarea', maxLength: 2000, confirmLabel: 'Save Appeal Decision', required: true
                 });
                 if (!ruling) return;
                 await window.AmboCMS.promulgatePresidentialDecree(complaint.id, { appealPenalty: appealPenalty.trim(), decreeText: ruling.trim() });
@@ -869,7 +871,7 @@
               } else {
                 const determination = await window.AmboCMS.promptDialog({
                   title: 'Save final decision', label: "VPAA's final decision",
-                  placeholder: 'Enter the official decision and any directives...', inputType: 'textarea', confirmLabel: 'Save Final Decision', required: true
+                  placeholder: 'Enter the official decision and any directives...', inputType: 'textarea', maxLength: 2000, confirmLabel: 'Save Final Decision', required: true
                 });
                 if (!determination) return;
                 await window.AmboCMS.submitVpaaDetermination(complaint.id, determination);
@@ -889,7 +891,7 @@
             const result = await window.AmboCMS.formDialog({
               title: 'Withdraw complaint', message: 'It will be closed and cannot be reopened. You can file a new one later.',
               label: 'Reason (optional)', placeholder: 'Optional note on why you are withdrawing...', inputType: 'textarea',
-              required: false, confirmLabel: 'Withdraw Complaint', tone: 'danger'
+              maxLength: 1000, required: false, confirmLabel: 'Withdraw Complaint', tone: 'danger'
             });
             if (result) await tryReload(() => window.AmboCMS.withdrawComplaint(complaint.id, result.value || ''), `${complaint.id} withdrawn.`, 'info');
           });
@@ -901,7 +903,7 @@
           addAction('button', 'btn btn-secondary', `Appeal to ${targetAuthority} (within 7 days)`, '<path d="M12 19l7-7 3 3-7 7-3-3z"></path><path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"></path><path d="M2 2l7.586 7.586"></path><circle cx="11" cy="11" r="2"></circle>', async () => {
             const grounds = await window.AmboCMS.promptDialog({
               title: `Appeal to ${targetAuthority}`, label: 'Grounds of appeal',
-              placeholder: 'State clearly why you are appealing this decision...', inputType: 'textarea', confirmLabel: 'Submit Appeal', required: true
+              placeholder: 'State clearly why you are appealing this decision...', inputType: 'textarea', maxLength: 2000, confirmLabel: 'Submit Appeal', required: true
             });
             if (grounds) await tryReload(() => window.AmboCMS.file7DayAppeal(complaint.id, { track: complaint.track, grounds, appellantRole: 'Complainant Student' }), `7-Day Appeal successfully submitted to ${targetAuthority}!`);
           });

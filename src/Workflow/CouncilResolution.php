@@ -58,6 +58,9 @@ final class CouncilResolution
         }
 
         $reason = trim((string) ($payload['council_reason'] ?? ''));
+        if (mb_strlen($reason) > 2000) {
+            throw new DomainException('Council reason cannot exceed 2,000 characters.', 422);
+        }
         if ($decision === 'kept') {
             // Keeping the penalty means exactly Disciplinary Committee's penalty, whatever was typed.
             $finalPenalty = $dcPenalty;
