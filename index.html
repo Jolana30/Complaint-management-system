@@ -979,6 +979,266 @@
       border-top: 1px solid var(--border-color);
       display: block;
     }
+
+    /* Role-matched post-login Home briefing */
+    .rh-wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 20px 0 48px;
+    }
+    .rh-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      padding-bottom: 22px;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .rh-head h1 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--text-main);
+      margin: 0 0 4px;
+      line-height: 1.2;
+    }
+    .rh-head-meta {
+      font-size: 0.88rem;
+      color: var(--text-muted);
+      margin: 0;
+    }
+    .rh-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.85fr);
+      gap: 32px;
+      align-items: start;
+    }
+    .rh-section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+    .rh-section-head h2 {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 0;
+    }
+    .rh-section-link {
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--primary);
+      text-decoration: none;
+    }
+    .rh-section-link:hover { text-decoration: underline; }
+    .rh-panel {
+      background: var(--surface);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+    }
+    .rh-empty {
+      padding: 24px 20px;
+      text-align: center;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+    .rh-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 15px 18px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .rh-row:last-child { border-bottom: none; }
+    .rh-row-main { min-width: 0; flex: 1; }
+    .rh-row-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 3px;
+    }
+    .rh-ref {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--primary);
+      background: var(--primary-subtle);
+      padding: 2px 7px;
+      border-radius: 5px;
+    }
+    .rh-row-title {
+      font-size: 0.92rem;
+      font-weight: 650;
+      color: var(--text-main);
+      margin: 0;
+    }
+    .rh-row-sub {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin: 2px 0 0;
+    }
+    .rh-due {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--warning);
+      white-space: nowrap;
+    }
+    .rh-due.is-urgent { color: var(--danger); }
+    .rh-due.is-ok { color: var(--success); }
+    .rh-focus {
+      background: var(--surface);
+      border: 1px solid var(--border-color);
+      border-top: 3px solid var(--primary);
+      border-radius: var(--radius-md);
+      padding: 20px 22px;
+      margin-bottom: 24px;
+    }
+    .rh-focus-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .rh-focus h3 {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 6px 0 2px;
+    }
+    .rh-stepper {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border-color);
+    }
+    .rh-step {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+    .rh-step-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--border-color);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.72rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .rh-step.completed { color: var(--text-main); font-weight: 600; }
+    .rh-step.completed .rh-step-dot {
+      background: var(--success);
+      border-color: var(--success);
+      color: #ffffff;
+    }
+    .rh-step.current { color: var(--primary); font-weight: 700; }
+    .rh-step.current .rh-step-dot {
+      background: var(--primary-subtle);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+    .rh-notice {
+      padding: 14px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-color);
+      border-left: 3px solid var(--primary);
+      background: var(--surface);
+      margin-top: 20px;
+      font-size: 0.85rem;
+      color: var(--text-main);
+    }
+    .rh-notice.is-warn { border-left-color: var(--misconduct); background: var(--misconduct-tint); }
+    .rh-notice strong { display: block; margin-bottom: 3px; }
+    .rh-notice span { color: var(--text-muted); font-size: 0.82rem; }
+    .rh-aside {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .rh-side-block {
+      padding-bottom: 18px;
+      border-bottom: 1px solid var(--border-color);
+    }
+    .rh-side-block:last-child { border-bottom: none; padding-bottom: 0; }
+    .rh-side-block h3 {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin: 0 0 8px;
+    }
+    .rh-side-block p {
+      font-size: 0.82rem;
+      line-height: 1.5;
+      color: var(--text-muted);
+      margin: 0 0 10px;
+    }
+    .rh-side-kv {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 0;
+      font-size: 0.83rem;
+      border-bottom: 1px dashed var(--border-color);
+    }
+    .rh-side-kv:last-child { border-bottom: none; }
+    .rh-side-kv span { color: var(--text-muted); }
+    .rh-side-kv strong { color: var(--text-main); font-variant-numeric: tabular-nums; }
+    .rh-track-inline {
+      display: flex;
+      gap: 8px;
+    }
+    .rh-track-inline input[type="text"] {
+      flex: 1 1 auto;
+      min-width: 0;
+      height: 38px;
+      min-height: 38px;
+      font-family: var(--font-mono);
+      font-size: 0.82rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 6px 10px;
+    }
+    .rh-track-inline .btn {
+      height: 38px;
+      padding: 0 14px;
+      flex-shrink: 0;
+    }
+    .rh-quick-links {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .rh-quick-links a {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--primary);
+      text-decoration: none;
+      padding: 4px 0;
+    }
+    .rh-quick-links a:hover { text-decoration: underline; }
+    @media (max-width: 880px) {
+      .rh-grid { grid-template-columns: 1fr; gap: 24px; }
+      .rh-stepper { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 560px) {
+      .rh-row { flex-direction: column; align-items: flex-start; }
+      .rh-stepper { grid-template-columns: 1fr; }
+    }
     </style>
 </head>
 <body>
@@ -1324,42 +1584,7 @@
       </section>
       </div>
 
-      <section class="auth-home-section" id="authHomeSection" style="display: none;">
-        
-        <div class="auth-welcome-banner" id="authWelcomeBanner">
-          <div class="auth-user-identity">
-            <div class="auth-user-avatar" id="authAvatar">U</div>
-            <div class="auth-user-meta">
-              <h2 id="authGreeting">Welcome</h2>
-              <p id="authMetaLine">
-                <span id="authIdLine">—</span>
-                <span>&bull;</span>
-                <span id="authDeptLine">—</span>
-              </p>
-            </div>
-          </div>
-          <span class="auth-user-role-badge" id="authRoleTag">Portal</span>
-        </div>
-
-        <div class="auth-metrics-grid" id="authMetricsGrid">
-          
-        </div>
-
-        <div class="auth-recent-box" id="authRecentBox">
-          <div class="auth-recent-header">
-            <h3 id="authRecentTitle">Your Active Complaints</h3>
-            <a id="authRecentViewAllBtn" href="my_complaints.html" class="btn btn-secondary" style="font-size: 0.84rem; padding: 6px 14px;">View All on Dashboard &rarr;</a>
-          </div>
-          <div class="auth-complaint-cards" id="authRecentList">
-            
-          </div>
-        </div>
-
-        <div class="auth-shortcuts-bar" id="authShortcutsBar">
-          <span class="auth-shortcuts-label">Academic Shortcuts:</span>
-          
-        </div>
-      </section>
+      <section class="rh-wrap" id="authHomeSection" style="display: none;"></section>
 
       </div>
   </main>
@@ -1476,7 +1701,7 @@
         if (guestHero) guestHero.style.display = 'none';
         if (authHome) authHome.style.display = 'block';
         stopAutoPlay();
-        renderAuthenticatedHome(user, allComplaints);
+        await renderAuthenticatedHome(user, allComplaints);
       } else {
         if (guestHero) guestHero.style.display = 'block';
         if (authHome) authHome.style.display = 'none';
@@ -1484,205 +1709,458 @@
         startAutoPlay();
       }
 
-      function renderAuthenticatedHome(currentUser, complaints) {
-        const avatarEl = document.getElementById('authAvatar');
-        if (avatarEl) avatarEl.textContent = (currentUser.name || 'U').charAt(0).toUpperCase();
+      async function renderAuthenticatedHome(currentUser, complaints) {
+        const host = document.getElementById('authHomeSection');
+        if (!host) return;
+        const esc = cms.escapeHtml;
+        const role = currentUser.role;
+        const idVal = currentUser.institutional_id || currentUser.staffId || currentUser.studentId || '';
+        const sem = cms.getCurrentSemester ? cms.getCurrentSemester() : '';
+        const isClosed = s => ['resolved', 'declined', 'withdrawn'].includes(s);
 
-        const roles = {
-          student: () => {
-            const mine = complaints.filter(c =>
-              c.studentName === currentUser.name ||
-              (currentUser.studentId && c.studentId === currentUser.studentId) ||
-              (currentUser.id && c.studentUuid && String(c.studentUuid) === String(currentUser.id))
-            );
-            const active = mine.filter(c => ['pending', 'in_progress', 'escalated'].includes(cms.getDisplayStatus(c.status, 'student'))).length;
-            return {
-              greeting: `Welcome back, ${currentUser.name}`,
-              idLine: currentUser.studentId ? `Student ID: ${currentUser.studentId}` : '',
-              deptLine: currentUser.department ? `Department: ${currentUser.department}` : '',
-              roleTag: 'Student Portal',
-              metrics: [[mine.length, 'Total Complaints Submitted'], [active, 'Under Active Review', 'var(--warning)'], [mine.filter(c => c.status === 'resolved').length, 'Resolved Complaints', 'var(--success)']],
-              actionCard: ['submit_complaint.html', '+', 'File New Complaint', 'var(--primary)'],
-              recentTitle: 'Your Active Complaints',
-              viewAll: ['my_complaints.html', 'View All on Dashboard →'],
-              items: mine,
-              empty: 'You currently have no registered complaints. Use the button above to submit a new complaint if needed.',
-              meta: c => `${c.department} &bull; Course: <strong>${c.course}</strong> &bull; Filed: ${c.submittedDate || c.date || '-'}`,
-              badge: c => cms.statusBadge(c.status, 'student', true),
-              action: c => [`complaint_details.html?id=${c.id}`, 'Details &rarr;', 'btn-secondary'],
-              shortcutsLabel: 'Academic Shortcuts:',
-              shortcuts: [['submit_complaint.html', '+ File Academic Complaint', 'primary'], ['my_complaints.html', 'My Complaints Timeline'], ['student_dashboard.html', 'Student Dashboard'], ['submission_guide.html', 'Review Complaint SLAs &amp; Guide']],
-            };
-          },
-          teacher: () => {
-            const awaiting = complaints.filter(c => c.status === 'assigned' || c.status === 'in_progress').length;
-            return {
-              idLine: currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '',
-              deptLine: currentUser.department ? `Teacher • ${currentUser.department}` : 'Teacher',
-              roleTag: 'Faculty Portal',
-              metrics: [[complaints.length, 'Assigned In Queue'], [awaiting, 'Awaiting Your Reply', 'var(--warning)'], [complaints.filter(c => c.status === 'resolved').length, 'Resolved / Closed', 'var(--success)']],
-              actionCard: ['teacher_dashboard.html#assignedTable', '&rarr;', 'Open Assigned Queue', 'var(--primary)'],
-              recentTitle: 'Cases Requiring Your Faculty Clarification',
-              viewAll: ['teacher_dashboard.html', 'Go to Teacher Dashboard →'],
-              items: complaints,
-              empty: 'No complaints currently assigned to you.',
-              meta: c => `Student: ${(c.isIdentitySealed || c.isAnonymous || c.severity === 'serious') ? '<span class="badge-sealed">Sealed Identity</span>' : `<strong>${c.studentName}</strong>`} &bull; Course: ${c.course} &bull; Urgency: ${c.urgency}`,
-              badge: c => cms.statusBadge(c.status, 'teacher'),
-              action: c => [`teacher_respond.html?id=${c.id}`, 'Respond &rarr;', 'btn-primary'],
-              shortcutsLabel: 'Faculty Shortcuts:',
-              shortcuts: [['teacher_dashboard.html#assignedTable', `Assigned Queue (${complaints.length})`, 'primary'], ['teacher_dashboard.html', 'Faculty Dashboard'], ['submission_guide.html', 'How cases move']],
-            };
-          },
-          hod: () => {
-            const acad = complaints.filter(c => c.track !== 'disciplinary');
-            return {
-              idLine: currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '',
-              deptLine: `Head of Department${currentUser.department ? ' • ' + currentUser.department : ''}`,
-              roleTag: 'Department Head',
-              metrics: [
-                [acad.filter(c => c.status === 'pending').length, 'Pending Triage', 'var(--danger)'],
-                [acad.filter(c => c.status === 'needs_confirmation').length, 'Endorsements Waiting', 'var(--warning)'],
-                [acad.filter(c => c.status === 'withdrawn').length, 'Withdrawn by Student', 'var(--danger)'],
-              ],
-              actionCard: ['admin_all_complaints.html', '&rarr;', 'All Complaints Log', 'var(--primary)'],
-              recentTitle: 'Waiting for you',
-              viewAll: ['admin_dashboard.html', 'HoD Dashboard →'],
-              items: acad.filter(c => c.status === 'pending' || c.status === 'needs_confirmation'),
-              empty: 'No pending triage or confirmation tasks at this time.',
-              meta: c => `Student: ${c.studentName} &bull; Dept: ${c.department} &bull; Course: ${c.course}`,
-              badge: c => cms.statusBadge(c.status, 'hod'),
-              action: c => c.status === 'pending' ? [`admin_assign.html?id=${c.id}`, 'Assign &rarr;', 'btn-primary'] : [`admin_confirm.html?id=${c.id}`, 'Review &rarr;', 'btn-secondary'],
-              shortcutsLabel: 'Admin Shortcuts:',
-              shortcuts: [['admin_dashboard.html', 'My Dashboard', 'primary'], ['admin_all_complaints.html', 'All Complaints'], ['submission_guide.html', 'How cases move']],
-            };
-          },
-          gender: () => ({
-            idLine: currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '',
-            deptLine: 'Gender Directorate (read-only on gender-related cases)',
-            roleTag: 'Gender Directorate',
-            bannerClass: 'auth-welcome-banner committee-banner',
-            metrics: [
-              [complaints.filter(c => c.status === 'dc_intake').length, 'New at Disciplinary Committee', 'var(--danger)'],
-              [complaints.filter(c => c.status === 'dc_hearing').length, 'In Hearing', 'var(--link)'],
-              [complaints.filter(c => ['sanction_recommended', 'council_decided', 'president_review'].includes(c.status)).length, 'With the President', 'var(--danger)'],
-            ],
-            actionCard: ['admin_dashboard.html', '&rarr;', 'Open Case List', 'var(--primary)'],
-            recentTitle: 'Open Gender-Related Cases (read-only)',
-            viewAll: ['admin_dashboard.html', 'All Gender-Related Cases →'],
-            items: complaints.filter(c => !['resolved', 'declined'].includes(c.status)),
-            empty: 'No open gender-related cases.',
-            meta: c => `Complainant: ${c.studentName} &bull; Dept: ${c.department}`,
-            badge: c => cms.statusBadge(c.status, 'gender'),
-            action: c => [`complaint_details.html?id=${c.id}`, 'Read &rarr;', 'btn-primary'],
-            shortcutsLabel: 'Gender Office Shortcuts:',
-            shortcuts: [['admin_dashboard.html', 'Gender-Related Cases', 'primary']],
-          }),
-          dc: () => {
-            const activeDocket = complaints.filter(c => ['dc_intake', 'flagged_investigation', 'joint_docket', 'dc_hearing', 'escalated', 'committee_review'].includes(c.status));
-            return {
-              idLine: currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '',
-              deptLine: 'Disciplinary Committee',
-              roleTag: 'Disciplinary Committee',
-              bannerClass: 'auth-welcome-banner committee-banner',
-              metrics: [
-                [activeDocket.length, 'Waiting for a hearing', 'var(--danger)'],
-                [complaints.filter(c => c.status === 'sanction_recommended' || c.status === 'council_decided').length, 'With the Council or President', 'var(--warning)'],
-                [complaints.filter(c => c.status === 'resolved').length, 'Closed', 'var(--success)'],
-              ],
-              actionCard: ['committee_dashboard.html', '&rarr;', 'Open Conduct Cases', 'var(--danger)'],
-              recentTitle: 'Conduct cases waiting for a hearing',
-              viewAll: ['committee_dashboard.html', 'All conduct cases →'],
-              items: activeDocket,
-              empty: 'No cases currently pending a Disciplinary Committee hearing.',
-              meta: c => `Complainant: ${c.studentName} &bull; Dept: ${c.department} &bull; Severity: <strong>${(c.severity || 'serious').toUpperCase()}</strong>`,
-              badge: c => cms.statusBadge(c.status, 'dc'),
-              action: c => [`complaint_details.html?id=${c.id}`, 'Open Case &rarr;', 'btn-secondary'],
-              shortcutsLabel: 'Disciplinary Committee Shortcuts:',
-              shortcuts: [['committee_dashboard.html', 'Conduct Cases', 'primary', 'background:var(--danger-fill); border-color:var(--danger);'], ['submission_guide.html', 'How cases move']],
-            };
-          },
-          president: () => {
-            const pendingDecree = complaints.filter(c => c.status === 'sanction_recommended' || c.status === 'council_decided');
-            const pendingAppeals = complaints.filter(c => c.status === 'academic_appeal' || c.status === 'president_review');
-            return {
-              idLine: currentUser.staffId ? `Staff ID: ${currentUser.staffId}` : '',
-              deptLine: 'Office of the President (also acts as VPAA in this system)',
-              roleTag: 'Office of the President',
-              bannerClass: 'auth-welcome-banner committee-banner',
-              metrics: [
-                [pendingDecree.length, 'Council decision to record or endorse', 'var(--link)'],
-                [pendingAppeals.length, 'Appeals to decide', 'var(--link)'],
-                [complaints.filter(c => c.status === 'resolved').length, 'Closed', 'var(--success)'],
-              ],
-              actionCard: ['committee_dashboard.html?view=executive', '&rarr;', 'Open My Cases', 'var(--danger)'],
-              recentTitle: "Cases waiting for the President's office",
-              viewAll: ['committee_dashboard.html?view=executive', 'All my cases →'],
-              items: [...pendingDecree, ...pendingAppeals],
-              empty: 'Nothing waiting for you right now.',
-              meta: c => `Dept: ${c.department} &bull; Track: <strong>${(c.track || 'academic').toUpperCase()}</strong>`,
-              badge: c => cms.statusBadge(c.status, 'president'),
-              action: c => [`complaint_details.html?id=${c.id}`, 'Open Case &rarr;', 'btn-primary'],
-              shortcutsLabel: 'Shortcuts:',
-              shortcuts: [['committee_dashboard.html?view=executive', 'My Cases', 'primary'], ['admin_all_complaints.html', 'All Complaints']],
-            };
-          },
+        const formatDue = (isoStr, status) => {
+          if (isClosed(status)) return { text: 'Closed', cls: 'is-ok' };
+          if (!isoStr) return null;
+          const diffMs = new Date(isoStr).getTime() - Date.now();
+          if (Number.isNaN(diffMs)) return null;
+          if (diffMs <= 0) return { text: 'Overdue', cls: 'is-urgent' };
+          const hrs = Math.max(1, Math.floor(diffMs / 3600000));
+          return { text: hrs < 24 ? `Due in ${hrs}h` : `Due in ${Math.floor(hrs / 24)}d ${hrs % 24}h`, cls: hrs <= 16 ? 'is-urgent' : '' };
         };
 
-        const build = roles[currentUser.role];
-        if (!build) return;
-        const cfg = build();
-
-        document.getElementById('authGreeting').textContent = cfg.greeting || `Welcome, ${currentUser.name}`;
-        document.getElementById('authIdLine').textContent = cfg.idLine;
-        document.getElementById('authDeptLine').textContent = cfg.deptLine;
-        document.getElementById('authRoleTag').textContent = cfg.roleTag;
-        const bannerEl = document.getElementById('authWelcomeBanner');
-        if (bannerEl) bannerEl.className = cfg.bannerClass || 'auth-welcome-banner';
-
-        const [actHref, actIcon, actLabel, actColor] = cfg.actionCard;
-        document.getElementById('authMetricsGrid').innerHTML = cfg.metrics.map(([val, label, color]) => `
-          <div class="auth-metric-card">
-            <span class="auth-metric-val"${color ? ` style="color: ${color};"` : ''}>${val}</span>
-            <span class="auth-metric-label">${label}</span>
-          </div>
-        `).join('') + `
-          <a href="${actHref}" class="auth-metric-card action-card">
-            <span style="font-size: 1.5rem; color: ${actColor}; margin-bottom: 4px;">${actIcon}</span>
-            <span class="auth-metric-label" style="color: ${actColor};">${actLabel}</span>
-          </a>
-        `;
-
-        document.getElementById('authRecentTitle').textContent = cfg.recentTitle;
-        const recentViewAllBtn = document.getElementById('authRecentViewAllBtn');
-        recentViewAllBtn.href = cfg.viewAll[0];
-        recentViewAllBtn.textContent = cfg.viewAll[1];
-
-        const recentList = document.getElementById('authRecentList');
-        recentList.innerHTML = cfg.items.length === 0
-          ? `<div style="text-align:center; padding: 24px; color: var(--text-muted);${currentUser.role === 'student' ? ' font-size: 0.92rem;' : ''}">${cfg.empty}</div>`
-          : cfg.items.slice(0, 4).map(c => {
-              const [btnHref, btnLabel, btnCls] = cfg.action(c);
-              return `
-                <div class="auth-complaint-item">
-                  <div class="auth-complaint-info">
-                    <span class="auth-complaint-id">${c.id}</span>
-                    <div>
-                      <h4 class="auth-complaint-title">${c.title}</h4>
-                      <p class="auth-complaint-meta">${cfg.meta(c)}</p>
-                    </div>
-                  </div>
-                  <div class="auth-complaint-actions">
-                    ${cfg.badge(c)}
-                    <a href="${btnHref}" class="btn btn-sm ${btnCls}" style="font-size: 0.8rem; padding: 4px 10px;">${btnLabel}</a>
-                  </div>
+        const rowHtml = (c, subHtml, btnHref, btnLabel, btnCls = 'btn-secondary', rightBadgeHtml = '') => {
+          const due = formatDue(c.slaDueAt, c.status);
+          return `
+            <div class="rh-row">
+              <div class="rh-row-main">
+                <div class="rh-row-top">
+                  <span class="rh-ref">${esc(c.id)}</span>
+                  ${rightBadgeHtml || (due ? `<span class="rh-due${due.cls ? ' ' + due.cls : ''}">${esc(due.text)}</span>` : '')}
                 </div>
-              `;
-            }).join('');
+                <p class="rh-row-title">${esc(c.title || 'Untitled complaint')}</p>
+                <p class="rh-row-sub">${subHtml}</p>
+              </div>
+              ${btnHref ? `<a href="${esc(btnHref)}" class="btn btn-sm ${btnCls}">${esc(btnLabel)}</a>` : ''}
+            </div>
+          `;
+        };
 
-        document.getElementById('authShortcutsBar').innerHTML = `<span class="auth-shortcuts-label">${cfg.shortcutsLabel}</span>` +
-          cfg.shortcuts.map(([href, label, cls, style]) =>
-            `<a href="${href}" class="auth-shortcut-pill${cls ? ` ${cls}` : ''}"${style ? ` style="${style}"` : ''}>${label}</a>`
-          ).join('');
+        const panelOrEmpty = (rows, emptyMsg) => rows.length
+          ? `<div class="rh-panel">${rows.join('')}</div>`
+          : `<div class="rh-panel"><div class="rh-empty">${esc(emptyMsg)}</div></div>`;
+
+        const kv = (k, v) => `<div class="rh-side-kv"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`;
+        const metaParts = (...parts) => parts.filter(Boolean).map(esc).join(' &bull; ');
+
+        let view = null;
+
+        if (role === 'student') {
+          const mine = complaints.filter(c =>
+            c.studentName === currentUser.name ||
+            (currentUser.studentId && c.studentId === currentUser.studentId) ||
+            (currentUser.id && c.studentUuid && String(c.studentUuid) === String(currentUser.id))
+          );
+          const activeList = mine.filter(c => !isClosed(c.status));
+          const focus = activeList[0] || null;
+          const stages = focus ? cms.buildTrackingStages(focus.track, focus.status).slice(0, 4) : [];
+          let activeWarnings = 0;
+          try {
+            if (cms.fetchConductData) {
+              const cond = await cms.fetchConductData();
+              const warns = (cond && Array.isArray(cond.warnings)) ? cond.warnings : [];
+              activeWarnings = warns.filter(w => w.status === 'confirmed' && w.is_active !== false).length;
+            }
+          } catch (_) {}
+
+          const focusHtml = focus ? `
+            <div class="rh-focus">
+              <div class="rh-focus-top">
+                <div>
+                  <span class="rh-ref">${esc(focus.id)}</span>
+                  <h3>${esc(focus.title)}</h3>
+                  <p class="rh-row-sub">${metaParts(focus.course, focus.track === 'disciplinary' ? 'Ethics & Misconduct' : 'Academic & Assessment', focus.submittedDate || focus.date)}</p>
+                </div>
+                <a href="complaint_details.html?id=${encodeURIComponent(focus.id)}" class="btn btn-secondary btn-sm">View case</a>
+              </div>
+              <div class="rh-stepper">
+                ${stages.map((s, idx) => `
+                  <div class="rh-step ${esc(s.state)}">
+                    <span class="rh-step-dot">${s.state === 'completed' ? '&#10003;' : idx + 1}</span>
+                    <span>${esc(s.label)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          ` : '';
+
+          const recentRows = mine.slice(0, 4).map(c => rowHtml(
+            c,
+            metaParts(c.course, c.department, c.submittedDate || c.date),
+            `complaint_details.html?id=${encodeURIComponent(c.id)}`,
+            'Open',
+            'btn-secondary',
+            cms.statusBadge(c.status, 'student')
+          ));
+
+          view = {
+            meta: metaParts('Undergraduate Student', idVal, currentUser.department, sem ? `AY ${sem}` : ''),
+            cta: ['submit_complaint.html', 'File a complaint', 'btn'],
+            body: `
+              ${focusHtml}
+              <div class="rh-section-head">
+                <h2>Recent complaints</h2>
+                <a href="my_complaints.html" class="rh-section-link">All complaints</a>
+              </div>
+              ${panelOrEmpty(recentRows, 'No complaints submitted yet. Use "File a complaint" if you have a grading or conduct issue.')}
+            `,
+            aside: `
+              <div class="rh-side-block">
+                <h3>Track a case</h3>
+                <p>Check any complaint using its reference code.</p>
+                <form class="rh-track-inline" action="track_complaint.html" method="get">
+                  <input type="text" name="id" placeholder="AMB-XXXX-XXXX" maxlength="20" autocomplete="off" spellcheck="false" aria-label="Case reference code">
+                  <button type="submit" class="btn btn-sm">Check</button>
+                </form>
+              </div>
+              <div class="rh-side-block">
+                <h3>Your standing</h3>
+                ${kv('Active complaints', String(activeList.length))}
+                ${kv('Active warnings', `${activeWarnings} / 2`)}
+                ${kv('Sealed identity', 'Available')}
+              </div>
+              <div class="rh-side-block">
+                <h3>Helpful links</h3>
+                <div class="rh-quick-links">
+                  <a href="student_dashboard.html">Student dashboard</a>
+                  <a href="submission_guide.html">Submission guide &amp; deadlines</a>
+                  <a href="student_conduct.html">Conduct &amp; warnings</a>
+                </div>
+              </div>
+            `,
+          };
+        } else if (role === 'teacher') {
+          const waiting = complaints.filter(c => c.status === 'assigned' || c.status === 'in_progress');
+          const pendingHod = complaints.filter(c => c.status === 'needs_confirmation').length;
+          const closed = complaints.filter(c => isClosed(c.status)).length;
+          let notices = [];
+          try {
+            if (cms.getDisciplinaryDecisionsForTeacher) {
+              const res = await cms.getDisciplinaryDecisionsForTeacher();
+              notices = Array.isArray(res) ? res : [];
+            }
+          } catch (_) {}
+
+          const rows = waiting.slice(0, 4).map(c => {
+            const sealed = c.isIdentitySealed || c.isAnonymous || c.severity === 'serious';
+            return rowHtml(
+              c,
+              `${esc(c.course || 'General')} &bull; ${sealed ? 'Verified Enrolled Student (Sealed)' : esc(c.studentName || 'Student')}`,
+              `teacher_respond.html?id=${encodeURIComponent(c.id)}`,
+              c.status === 'in_progress' ? 'Revise' : 'Reply',
+              c.status === 'in_progress' ? 'btn-secondary' : 'btn'
+            );
+          });
+
+          view = {
+            meta: metaParts('Course Instructor', idVal, currentUser.department, sem ? `AY ${sem}` : ''),
+            cta: ['teacher_dashboard.html', 'Faculty Dashboard', 'btn btn-secondary'],
+            body: `
+              <div class="rh-section-head">
+                <h2>Waiting for your reply</h2>
+                <span class="rh-row-sub">${waiting.length} academic case${waiting.length === 1 ? '' : 's'}</span>
+              </div>
+              ${panelOrEmpty(rows, 'No complaints are waiting for your reply right now.')}
+              <div class="rh-notice is-warn">
+                <strong>Disciplinary Notice Board</strong>
+                <span>${notices.length ? `${notices.length} hearing or decision notice${notices.length === 1 ? '' : 's'} posted on your Faculty Dashboard.` : 'No upcoming in-person hearings or final decisions posted for you right now.'}</span>
+              </div>
+            `,
+            aside: `
+              <div class="rh-side-block">
+                <h3>Your queue</h3>
+                ${kv('Needs your reply', String(waiting.length))}
+                ${kv('Waiting on HoD', String(pendingHod))}
+                ${kv('Closed', String(closed))}
+              </div>
+              <div class="rh-side-block">
+                <h3>Reminders</h3>
+                <p>Mark changes are proposed to the Department Head, who signs and sends them to the Registrar.</p>
+                <p style="margin-bottom:0;">Sealed student names and IDs remain hidden throughout review.</p>
+              </div>
+            `,
+          };
+        } else if (role === 'hod') {
+          const acad = complaints.filter(c => c.track !== 'disciplinary');
+          const toAssign = acad.filter(c => c.status === 'pending');
+          const toConfirm = acad.filter(c => c.status === 'needs_confirmation');
+          const withTeachers = acad.filter(c => c.status === 'assigned' || c.status === 'in_progress').length;
+
+          const assignRows = toAssign.slice(0, 3).map(c => rowHtml(
+            c,
+            metaParts(c.course || 'General', c.category, (c.isIdentitySealed || c.isAnonymous) ? 'Sealed identity' : 'Unsealed'),
+            `admin_assign.html?id=${encodeURIComponent(c.id)}`,
+            'Review & Assign',
+            'btn'
+          ));
+          const confirmRows = toConfirm.slice(0, 3).map(c => rowHtml(
+            c,
+            metaParts(c.course || 'General', c.assignedTeacher ? `Reply from ${c.assignedTeacher}` : 'Teacher replied'),
+            `admin_confirm.html?id=${encodeURIComponent(c.id)}`,
+            'Approve or Revise',
+            'btn-secondary'
+          ));
+
+          view = {
+            meta: metaParts('Head of Department', idVal, currentUser.department, sem ? `AY ${sem}` : ''),
+            cta: ['roster.html', 'Course List', 'btn btn-secondary'],
+            body: `
+              <div class="rh-section-head">
+                <h2>New — needs teacher assignment</h2>
+                <a href="admin_all_complaints.html" class="rh-section-link">Open full list</a>
+              </div>
+              <div style="margin-bottom: 24px;">
+                ${panelOrEmpty(assignRows, 'No new complaints waiting for assignment.')}
+              </div>
+              <div class="rh-section-head">
+                <h2>Teacher replied — ready for your approval</h2>
+              </div>
+              ${panelOrEmpty(confirmRows, 'No teacher replies waiting for endorsement.')}
+            `,
+            aside: `
+              <div class="rh-side-block">
+                <h3>Department snapshot</h3>
+                ${kv('New to assign', String(toAssign.length))}
+                ${kv('Ready to endorse', String(toConfirm.length))}
+                ${kv('With teachers', String(withTeachers))}
+              </div>
+              <div class="rh-side-block">
+                <h3>Academic scope</h3>
+                <p>Each step has a 72-hour deadline. Reports naming you as the teacher go straight to the VPAA.</p>
+                <div class="rh-quick-links">
+                  <a href="roster.html">Manage semester course list</a>
+                  <a href="admin_all_complaints.html">All academic complaints</a>
+                </div>
+              </div>
+            `,
+          };
+        } else if (role === 'gender') {
+          const openCases = complaints.filter(c => !isClosed(c.status));
+          const inHearing = openCases.filter(c => c.status === 'dc_hearing').length;
+          const awaitingDecree = openCases.filter(c => ['sanction_recommended', 'council_decided', 'president_review'].includes(c.status)).length;
+          const rows = openCases.slice(0, 5).map(c => rowHtml(
+            c,
+            metaParts(c.department, 'Sealed'),
+            `complaint_details.html?id=${encodeURIComponent(c.id)}`,
+            'Read file',
+            'btn-secondary',
+            cms.statusBadge(c.status, 'gender')
+          ));
+
+          view = {
+            meta: metaParts('Gender Directorate', idVal, 'Read-only oversight'),
+            cta: ['admin_dashboard.html', 'All gender-related cases', 'btn btn-secondary'],
+            body: `
+              <div class="rh-section-head">
+                <h2>Active gender-related reports</h2>
+                <span class="rh-row-sub">Read-only access</span>
+              </div>
+              ${panelOrEmpty(rows, 'No open gender-related reports at this time.')}
+              <div class="rh-notice">
+                <strong>Oversight role</strong>
+                <span>The Disciplinary Committee runs hearings and records Council decisions. To advise on a case, contact the Committee chair directly.</span>
+              </div>
+            `,
+            aside: `
+              <div class="rh-side-block">
+                <h3>Oversight summary</h3>
+                ${kv('Active gender-related', String(openCases.length))}
+                ${kv('In DC hearing', String(inHearing))}
+                ${kv('Awaiting decree', String(awaitingDecree))}
+              </div>
+              <div class="rh-side-block">
+                <h3>Privacy guarantee</h3>
+                <p style="margin-bottom:0;">The accused teacher is never notified about pending disciplinary reports or given access to complainant identity.</p>
+              </div>
+            `,
+          };
+        } else if (role === 'dc') {
+          const toSchedule = complaints.filter(c => ['dc_intake', 'flagged_investigation'].includes(c.status));
+          const inHearing = complaints.filter(c => ['joint_docket', 'dc_hearing', 'escalated', 'committee_review'].includes(c.status));
+          const councilWait = complaints.filter(c => c.status === 'sanction_recommended');
+          let openConduct = [];
+          try {
+            if (cms.fetchConductData) {
+              const cond = await cms.fetchConductData();
+              openConduct = ((cond && Array.isArray(cond.cases)) ? cond.cases : []).filter(x => x.status === 'open');
+            }
+          } catch (_) {}
+
+          const actionItems = [
+            ...toSchedule.slice(0, 2).map(c => rowHtml(c, metaParts(c.department, 'Give at least 48h notice before hearing'), `complaint_details.html?id=${encodeURIComponent(c.id)}`, 'Schedule', 'btn')),
+            ...councilWait.slice(0, 2).map(c => rowHtml(c, metaParts(c.department, 'Upload signed Council minutes (PDF/JPG/PNG)'), `council_resolution.html?id=${encodeURIComponent(c.id)}`, 'Record decision', 'btn-secondary')),
+            ...openConduct.slice(0, 2).map(cc => `
+              <div class="rh-row">
+                <div class="rh-row-main">
+                  <div class="rh-row-top"><span class="rh-ref">${esc(cc.id)}</span><span class="rh-due">Student conduct</span></div>
+                  <p class="rh-row-title">Confirmed false-complaint warnings</p>
+                  <p class="rh-row-sub">Record penalty and cite exact rule or proclamation article</p>
+                </div>
+                <a href="student_conduct.html?id=${encodeURIComponent(cc.id)}" class="btn btn-sm btn-secondary">Decide penalty</a>
+              </div>
+            `),
+          ];
+
+          view = {
+            meta: metaParts('Disciplinary Committee', idVal, '48-hour steps'),
+            cta: ['student_conduct.html', 'Student Conduct Cases', 'btn btn-secondary'],
+            body: `
+              <div class="rh-section-head">
+                <h2>Action required</h2>
+                <span class="rh-row-sub">${toSchedule.length + councilWait.length + openConduct.length} case${(toSchedule.length + councilWait.length + openConduct.length) === 1 ? '' : 's'}</span>
+              </div>
+              ${panelOrEmpty(actionItems, 'No hearings, Council minutes, or conduct cases need action right now.')}
+            `,
+            aside: `
+              <div class="rh-side-block">
+                <h3>Docket snapshot</h3>
+                ${kv('To schedule', String(toSchedule.length))}
+                ${kv('In hearing', String(inHearing.length))}
+                ${kv('Awaiting Council minutes', String(councilWait.length))}
+                ${kv('Open conduct cases', String(openConduct.length))}
+              </div>
+              <div class="rh-side-block">
+                <h3>Rules</h3>
+                <p style="margin-bottom:0;">In-person hearings require at least 48 hours notice. Council minutes must be uploaded before the President can issue a decree.</p>
+              </div>
+            `,
+          };
+        } else if (role === 'vpaa') {
+          const appeals = complaints.filter(c => c.status === 'academic_appeal' && c.handlerRole !== 'vpaa');
+          const stepAside = complaints.filter(c => c.handlerRole === 'vpaa' && !isClosed(c.status));
+          const appealRows = appeals.slice(0, 4).map(c => rowHtml(c, metaParts(c.department, c.course), `complaint_details.html?id=${encodeURIComponent(c.id)}`, 'Decide appeal', 'btn'));
+          const stepRows = stepAside.slice(0, 3).map(c => rowHtml(c, metaParts(c.department, 'Names Department Head'), `complaint_details.html?id=${encodeURIComponent(c.id)}`, 'Open file', 'btn-secondary'));
+
+          view = {
+            meta: metaParts('Vice President for Academic Affairs', idVal),
+            cta: ['admin_all_complaints.html', 'All Academic Cases', 'btn btn-secondary'],
+            body: `
+              <div class="rh-section-head">
+                <h2>Academic appeals awaiting your decision</h2>
+              </div>
+              <div style="margin-bottom: 24px;">
+                ${panelOrEmpty(appealRows, 'No academic appeals waiting for your decision.')}
+              </div>
+              <div class="rh-section-head">
+                <h2>Step-aside cases (naming a Department Head)</h2>
+              </div>
+              ${panelOrEmpty(stepRows, 'No step-aside cases assigned to you right now.')}
+            `,
+            aside: `
+              <div class="rh-side-block">
+                <h3>Academic Affairs queue</h3>
+                ${kv('Appeals to decide', String(appeals.length))}
+                ${kv('Step-aside HoD cases', String(stepAside.length))}
+                ${kv('Closed', String(complaints.filter(c => isClosed(c.status)).length))}
+              </div>
+              <div class="rh-side-block">
+                <h3>Impartiality rule</h3>
+                <p style="margin-bottom:0;">Appeals on cases you handled in place of a Department Head are automatically routed to the Office of the President.</p>
+              </div>
+            `,
+          };
+        } else if (role === 'president') {
+          const decrees = complaints.filter(c => c.status === 'council_decided');
+          const discAppeals = complaints.filter(c => c.status === 'president_review' || (c.status === 'academic_appeal' && c.handlerRole === 'vpaa'));
+          let conductAppeals = [];
+          try {
+            if (cms.fetchConductData) {
+              const cond = await cms.fetchConductData();
+              conductAppeals = ((cond && Array.isArray(cond.cases)) ? cond.cases : []).filter(x => x.status === 'appealed');
+            }
+          } catch (_) {}
+
+          const rows = [
+            ...decrees.slice(0, 3).map(c => rowHtml(c, metaParts(c.department, 'Council resolution ready for endorsement or remand'), `complaint_details.html?id=${encodeURIComponent(c.id)}`, 'Review & Decide', 'btn', cms.statusBadge(c.status, 'president'))),
+            ...discAppeals.slice(0, 3).map(c => rowHtml(c, metaParts(c.department, 'Appeal awaiting ruling'), `complaint_details.html?id=${encodeURIComponent(c.id)}`, 'Decide appeal', 'btn-secondary', cms.statusBadge(c.status, 'president'))),
+            ...conductAppeals.slice(0, 2).map(cc => `
+              <div class="rh-row">
+                <div class="rh-row-main">
+                  <div class="rh-row-top"><span class="rh-ref">${esc(cc.id)}</span><span class="rh-due">Student appeal</span></div>
+                  <p class="rh-row-title">Student conduct penalty appeal waiting for ruling</p>
+                  <p class="rh-row-sub">Uphold, change, or overturn the Committee penalty</p>
+                </div>
+                <a href="student_conduct.html?id=${encodeURIComponent(cc.id)}" class="btn btn-sm btn-secondary">Decide appeal</a>
+              </div>
+            `),
+          ];
+
+          view = {
+            meta: metaParts('Office of the President', idVal),
+            cta: ['admin_all_complaints.html', 'All Complaints', 'btn btn-secondary'],
+            body: `
+              <div class="rh-section-head">
+                <h2>Ready for final endorsement</h2>
+              </div>
+              ${panelOrEmpty(rows, 'No Council resolutions or appeals are waiting for you right now.')}
+            `,
+            aside: `
+              <div class="rh-side-block">
+                <h3>Executive desk</h3>
+                ${kv('Council decrees', String(decrees.length))}
+                ${kv('Complaint appeals', String(discAppeals.length))}
+                ${kv('Conduct appeals', String(conductAppeals.length))}
+              </div>
+              <div class="rh-side-block">
+                <h3>Statutory check</h3>
+                <p style="margin-bottom:0;">A decree can only be issued after the University Council’s signed minutes are recorded by the Disciplinary Committee.</p>
+              </div>
+            `,
+          };
+        } else {
+          // Sysadmin has no complaint access
+          const logs = (cms.getAdminLog ? cms.getAdminLog() : []).slice(0, 4);
+          const logRows = logs.map(x => `
+            <div class="rh-row">
+              <div class="rh-row-main">
+                <p class="rh-row-title">${esc(x.action || 'Admin action')}${x.target ? ` — ${esc(x.target)}` : ''}</p>
+                <p class="rh-row-sub">${esc(x.details || '')}</p>
+              </div>
+              <span class="rh-row-sub">${esc(x.at || '')}</span>
+            </div>
+          `);
+          view = {
+            meta: metaParts('ICT Directorate', idVal, 'No access to complaint files'),
+            cta: ['sysadmin_dashboard.html', 'Open Accounts & Roles', 'btn'],
+            body: `
+              <div class="rh-section-head">
+                <h2>Recent administrative activity</h2>
+                <a href="sysadmin_dashboard.html" class="rh-section-link">Manage accounts</a>
+              </div>
+              ${panelOrEmpty(logRows, 'No administrative actions recorded in this browser yet.')}
+            `,
+            aside: `
+              <div class="rh-side-block">
+                <h3>System status</h3>
+                ${kv('Current semester', sem || '—')}
+                ${kv('Complaint access', 'None')}
+              </div>
+            `,
+          };
+        }
+
+        host.innerHTML = `
+          <header class="rh-head">
+            <div>
+              <h1>${esc(currentUser.name || 'Welcome')}</h1>
+              <p class="rh-head-meta">${view.meta}</p>
+            </div>
+            <a href="${esc(view.cta[0])}" class="${esc(view.cta[2])}">${esc(view.cta[1])}</a>
+          </header>
+          <div class="rh-grid">
+            <section>${view.body}</section>
+            <aside class="rh-aside">${view.aside}</aside>
+          </div>
+        `;
       }
     });
   </script>
