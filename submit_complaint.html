@@ -22,284 +22,290 @@
   <nav class="main-nav"></nav>
 
   <main class="main-content">
-    <div class="container container-narrow">
-      <section class="submit-header-banner" id="pageHeader">
-        <div class="submit-kicker">
-          <span class="kicker-dot"></span>
-          <span>Student Portal</span>
-        </div>
-        <h1 id="pageTitle">File a Complaint</h1>
-        <p id="pageDesc">Marking errors, missing assessment marks, attendance problems, or misconduct by a teacher. Every step is recorded in the case history.</p>
+    <div class="container">
+      <div class="sc-shell">
+        <header class="sc-header" id="pageHeader">
+          <h1 id="pageTitle">File a complaint</h1>
+          <p id="pageDesc">Report a grading or teaching issue, or escalate misconduct directly to the Disciplinary Committee.</p>
+        </header>
 
-        <div class="submit-stepper-row" aria-label="Submission stages">
-          <div class="step-chip active" id="stepChip1">
-            <span class="step-chip-num">1</span>
-            <span>Complaint Details</span>
-          </div>
-          <div class="step-chip" id="stepChip2">
-            <span class="step-chip-num">2</span>
-            <span>Documentary Evidence</span>
-          </div>
-          <div class="step-chip" id="stepChip3">
-            <span class="step-chip-num">3</span>
-            <span>Review &amp; Submit</span>
-          </div>
-        </div>
-      </section>
+        <div class="sc-sheet">
+          <form id="complaintForm" class="submit-form" novalidate>
+            <div class="error-summary" id="formErrorSummary" role="alert" tabindex="-1"></div>
 
-      <div class="card card-elevated">
-        <form id="complaintForm" class="submit-form" novalidate>
-          <div class="error-summary" id="formErrorSummary" role="alert" tabindex="-1"></div>
+            <!-- Hidden/readonly fields preserved for existing validation & submission logic -->
+            <input type="hidden" id="studentName" name="studentName" required>
+            <input type="hidden" id="studentId" name="studentId" required>
 
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label for="studentName">Full Student Name <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="studentName" name="studentName" class="readonly-field" readonly required>
-            </div>
-            <div class="form-group">
-              <label for="studentId">Student ID Number <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="studentId" name="studentId" class="readonly-field case-code-input" readonly required>
-            </div>
-          </div>
-
-          <fieldset class="form-fieldset">
-            <legend>Complaint Track <span class="required" aria-hidden="true">*</span></legend>
-            <div class="track-switch">
-              <label class="track-segment" id="trackAcademicLabel" for="trackAcademic">
-                <span class="track-card-top">
-                  <span class="track-card-heading">
-                    <span class="track-icon-badge" aria-hidden="true">
-                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-                      </svg>
-                    </span>
-                    <span class="track-segment-title">Academic &amp; Assessment</span>
+            <!-- Quiet student identity strip -->
+            <div class="sc-section">
+              <div class="sc-who">
+                <div class="sc-who-left">
+                  <span class="sc-avatar" id="identityAvatar" aria-hidden="true">S</span>
+                  <span class="sc-who-meta">
+                    <strong id="identityNameText">Student</strong>
+                    <span id="identityMetaText">&mdash;</span>
                   </span>
+                </div>
+                <span class="sc-who-role">Filing as student</span>
+              </div>
+            </div>
+
+            <!-- Track selector: unified segmented control with duotone icons -->
+            <div class="sc-section">
+              <div class="sc-label-row">
+                <p class="sc-label">What is this about?<span class="sc-req" aria-hidden="true">*</span></p>
+                <button type="button" class="sc-link-toggle" id="compareTracksBtn" aria-expanded="false">Compare tracks</button>
+              </div>
+
+              <div class="sc-track-group" role="radiogroup" aria-label="Complaint Track">
+                <label class="sc-track" id="trackAcademicLabel" for="trackAcademic">
                   <input type="radio" name="complaintTrack" id="trackAcademic" value="academic" checked>
-                </span>
-                <span class="track-segment-sub">Grades, labs, or attendance (Department Head)</span>
-              </label>
+                  <span class="sc-track-icon" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                      <path d="M12 3L2 8l10 5 10-5-10-5z" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+                      <path d="M6 10.5V16c0 1.8 2.7 3.5 6 3.5s6-1.7 6-3.5v-5.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M22 8v6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  <span class="sc-track-text">
+                    <span class="sc-track-title">Academic</span>
+                    <span class="sc-track-sub">Grades, labs &amp; attendance</span>
+                  </span>
+                </label>
 
-              <label class="track-segment track-segment--misconduct" id="trackMisconductLabel" for="trackMisconduct">
-                <span class="track-card-top">
-                  <span class="track-card-heading">
-                    <span class="track-icon-badge" aria-hidden="true">
-                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                        <line x1="12" y1="8" x2="12" y2="12"></line>
-                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                <label class="sc-track sc-track--ethics" id="trackMisconductLabel" for="trackMisconduct">
+                  <input type="radio" name="complaintTrack" id="trackMisconduct" value="disciplinary">
+                  <span class="sc-track-icon" aria-hidden="true">
+                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                      <path d="M12 3v18M7 21h10M4 7h16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                      <path d="M4 7l-2.5 6.5a2.8 2.8 0 0 0 5 0L4 7z" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                      <path d="M20 7l-2.5 6.5a2.8 2.8 0 0 0 5 0L20 7z" fill="currentColor" fill-opacity="0.24" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+                    </svg>
+                  </span>
+                  <span class="sc-track-text">
+                    <span class="sc-track-title">Ethics &amp; misconduct</span>
+                    <span class="sc-track-sub">Harassment or threats</span>
+                  </span>
+                </label>
+              </div>
+
+              <p id="seriousBypassNotice" class="sc-track-note" hidden>Sent straight to the Disciplinary Committee. The teacher is not notified, supporting evidence is required, and it cannot be withdrawn.</p>
+
+              <div class="sc-compare" id="compareTracksPanel" hidden>
+                <strong>Academic:</strong> Exam or continuous assessment mark errors, missing grades, attendance disputes, lab resources, or teaching quality. Reviewed by your Department Head and teacher (or the VPAA if your complaint names the Department Head).<br>
+                <strong>Ethics &amp; misconduct:</strong> Harassment, intimidation, extortion, retaliatory grading threats, or gender-based misconduct. Sent straight to the Disciplinary Committee and cannot be withdrawn.
+              </div>
+            </div>
+
+            <!-- Seal my identity: clean pill toggle switch -->
+            <div class="sc-section">
+              <label class="sc-switch-row" id="sealedPlate" for="anonymousToggle">
+                <span class="sc-switch-left">
+                  <span class="sc-switch-icon" aria-hidden="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                      <rect x="4" y="10" width="16" height="11" rx="2.5" fill="currentColor" fill-opacity="0.2" stroke="currentColor" stroke-width="1.8"/>
+                      <path d="M8 10V7a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+                    </svg>
+                  </span>
+                  <span class="sc-switch-text">
+                    <strong>Seal my identity</strong>
+                    <span id="sealedSubText">Hide your name and ID from the teacher</span>
+                  </span>
+                </span>
+                <input type="checkbox" id="anonymousToggle" name="isIdentitySealed" class="sc-switch-input">
+                <span class="sc-toggle" aria-hidden="true"></span>
+              </label>
+            </div>
+
+            <!-- Department, Course, Teacher, Date, Title, Urgency -->
+            <div class="sc-section">
+              <div class="form-grid-2">
+                <div class="form-group">
+                  <label for="department">Department <span class="required" aria-hidden="true">*</span></label>
+                  <select id="department" name="department" required>
+                    <option value="" disabled selected>Select department</option>
+                    <option value="Information Technology">Information Technology (IT)</option>
+                    <option value="Computer Science">Computer Science (CS)</option>
+                    <option value="Electrical and Computer Engineering">Electrical &amp; Computer Engineering (ECE)</option>
+                    <option value="Civil Engineering">Civil Engineering (CE)</option>
+                    <option value="Mechanical Engineering">Mechanical Engineering (ME)</option>
+                    <option value="Water Resources Engineering">Water Resources Engineering (HWRE)</option>
+                  </select>
+                  <span class="field-error" id="departmentError"></span>
+                </div>
+
+                <div class="form-group">
+                  <label for="courseName">Course Name / Code <span class="required" aria-hidden="true">*</span></label>
+                  <select id="courseName" name="course" required>
+                    <option value="" disabled selected>Select course</option>
+                    <option value="SAD">System Analysis &amp; Design (SAD)</option>
+                    <option value="IP">Internet Programming (IP)</option>
+                    <option value="DSA">Data Structures &amp; Algorithms (DSA)</option>
+                    <option value="FDBS">Fundamentals of Database Systems (FDBS)</option>
+                    <option value="OS">Operating Systems (OS)</option>
+                    <option value="Discrete Maths">Discrete Mathematics</option>
+                    <option value="Other">Other Academic Subject</option>
+                  </select>
+                  <span class="field-error" id="courseError"></span>
+                </div>
+
+                <div class="form-group">
+                  <label for="teacherName">Teacher Concerned <span class="required" aria-hidden="true">*</span></label>
+                  <select id="teacherName" name="teacherName" required>
+                    <option value="" disabled selected>Select teacher</option>
+                  </select>
+                  <div id="teacherOtherWrap" style="margin-top: 8px;" hidden>
+                    <label for="teacherOtherInput" class="sr-only">Enter teacher's full name</label>
+                    <input type="text" id="teacherOtherInput" maxlength="120" autocomplete="off" placeholder="Enter teacher's full name">
+                  </div>
+                  <span class="field-error" id="teacherError"></span>
+                </div>
+
+                <div class="form-group">
+                  <label for="incidentDate">Incident / Assessment Date <span class="required" aria-hidden="true">*</span></label>
+                  <input type="date" id="incidentDate" name="incidentDate" required>
+                  <span class="field-error" id="dateError"></span>
+                </div>
+              </div>
+
+              <div class="form-row-title-urgency" style="margin-top: 16px;">
+                <div class="form-group">
+                  <label for="complaintTitle">Complaint Subject / Title <span class="required" aria-hidden="true">*</span></label>
+                  <input type="text" id="complaintTitle" name="title" maxlength="160" placeholder="Brief summary of the issue" required>
+                  <span class="field-error" id="titleError"></span>
+                </div>
+
+                <div class="form-group">
+                  <label for="urgency">Urgency Level <span class="required" aria-hidden="true">*</span></label>
+                  <select id="urgency" name="urgency" required>
+                    <option value="low">Low (General inquiry)</option>
+                    <option value="medium" selected>Medium (Standard)</option>
+                    <option value="high">High (Affects grading)</option>
+                    <option value="critical">Critical (Immediate deadline)</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Category: 2-column horizontal cards with icons & circular checkmarks -->
+            <div class="sc-section">
+              <fieldset class="form-fieldset" style="margin: 0;">
+                <legend class="sc-label" style="margin-bottom: 12px;">Complaint Category <span class="sc-req" aria-hidden="true">*</span></legend>
+                <div class="category-list">
+                  <label class="category-item">
+                    <input type="radio" name="category" value="Assessment & Grading" checked>
+                    <span class="category-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="15" x2="15" y2="15"/><line x1="9" y1="11" x2="12" y2="11"/></svg></span>
+                    <span class="category-label">Assessment &amp; Grading</span>
+                    <span class="category-check" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  </label>
+                  <label class="category-item">
+                    <input type="radio" name="category" value="Attendance Policy">
+                    <span class="category-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+                    <span class="category-label">Attendance Policy</span>
+                    <span class="category-check" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  </label>
+                  <label class="category-item">
+                    <input type="radio" name="category" value="Communication">
+                    <span class="category-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
+                    <span class="category-label">Communication &amp; Announcements</span>
+                    <span class="category-check" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  </label>
+                  <label class="category-item">
+                    <input type="radio" name="category" value="Teaching Quality">
+                    <span class="category-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg></span>
+                    <span class="category-label">Teaching Quality &amp; Content</span>
+                    <span class="category-check" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  </label>
+                  <label class="category-item">
+                    <input type="radio" name="category" value="Lab Resources">
+                    <span class="category-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6"/><path d="M10 3v6.5L5 19a2 2 0 0 0 1.8 2.9h10.4A2 2 0 0 0 19 19l-5-9.5V3"/></svg></span>
+                    <span class="category-label">Lab &amp; Practical Resources</span>
+                    <span class="category-check" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  </label>
+                  <label class="category-item category-item--misconduct">
+                    <input type="radio" name="category" value="Severe Misconduct / Harassment">
+                    <span class="category-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>
+                    <span class="category-label">Severe Misconduct / Ethics</span>
+                    <span class="category-check" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  </label>
+                  <label class="category-item category-item--misconduct">
+                    <input type="radio" name="category" value="Sexual Harassment / Gender-Based">
+                    <span class="category-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></span>
+                    <span class="category-label">Sexual Harassment / Gender-Based</span>
+                    <span class="category-check" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  </label>
+                  <label class="category-item">
+                    <input type="radio" name="category" value="Other">
+                    <span class="category-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+                    <span class="category-label">Other Academic Issue</span>
+                    <span class="category-check" aria-hidden="true"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg></span>
+                  </label>
+                </div>
+              </fieldset>
+            </div>
+
+            <!-- Description & Supporting Evidence -->
+            <div class="sc-section">
+              <div class="form-group">
+                <div class="field-header-row">
+                  <label for="complaintMessage">Detailed Complaint Description <span class="required" aria-hidden="true">*</span></label>
+                  <span id="charCountLabel" class="char-counter" aria-live="polite">0 / 20 min characters</span>
+                </div>
+                <textarea id="complaintMessage" name="message" rows="5" minlength="20" maxlength="10000" placeholder="Describe what happened, including dates and assessment details (minimum 20 characters)." required></textarea>
+                <span class="field-error" id="messageError"></span>
+              </div>
+
+              <div class="form-group" style="margin-top: 18px;">
+                <label for="attachment" id="attachmentLabel">Supporting Document / Evidence (Optional)</label>
+                <div class="file-upload-bar" id="fileUploadZone">
+                  <input type="file" id="attachment" name="attachment" class="file-upload-input" accept=".pdf,.png,.jpg,.jpeg,.docx,.mp3,.m4a" aria-describedby="attachmentError">
+                  <span class="file-upload-left">
+                    <span class="file-upload-icon" aria-hidden="true">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                        <polyline points="17 8 12 3 7 8"></polyline>
+                        <line x1="12" y1="3" x2="12" y2="15"></line>
                       </svg>
                     </span>
-                    <span class="track-segment-title">Ethics &amp; Misconduct</span>
+                    <span class="file-upload-prompt">Choose file or drop here</span>
                   </span>
-                  <input type="radio" name="complaintTrack" id="trackMisconduct" value="disciplinary">
-                </span>
-                <span class="track-segment-sub">Harassment or threats (Disciplinary Committee)</span>
-              </label>
-            </div>
-
-            <details class="track-guide">
-              <summary class="track-guide-toggle">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <circle cx="12" cy="12" r="10"></circle>
-                  <line x1="12" y1="16" x2="12" y2="12"></line>
-                  <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                </svg>
-                <span>Not sure which track applies? Learn more</span>
-                <svg class="track-guide-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="6 9 12 15 18 9"></polyline>
-                </svg>
-              </summary>
-              <div class="track-guide-panel">
-                <div class="track-guide-col">
-                  <h4>Academic &amp; Assessment</h4>
-                  <p>Choose this for exam or continuous assessment mark errors, missing grades, attendance calculation disputes, lab resources, or teaching delivery. Reviewed by your Department Head and Teacher (or the VPAA if your complaint names the Department Head).</p>
+                  <span class="file-upload-meta">PDF, JPG, PNG, DOCX, MP3, M4A (max 5 MB)</span>
                 </div>
-                <div class="track-guide-col track-guide-col--misconduct">
-                  <h4>Ethics &amp; Misconduct</h4>
-                  <p>Choose this for harassment, intimidation, extortion, retaliatory grading threats, or gender-based misconduct. Sent straight to the Disciplinary Committee (with Gender Directorate oversight for gender-based cases); the teacher is not notified and evidence is required.</p>
+                <div class="file-selected-bar" id="fileSelectedBar" hidden>
+                  <div class="file-selected-info">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                    </svg>
+                    <span class="file-selected-name" id="fileSelectedName"></span>
+                    <span class="file-selected-size" id="fileSelectedSize"></span>
+                  </div>
+                  <button type="button" class="file-remove-btn" id="fileRemoveBtn">Remove</button>
                 </div>
+                <span class="field-error" id="attachmentError"></span>
               </div>
-            </details>
-
-            <p id="seriousBypassNotice" class="track-inline-note" hidden>Sent straight to the Disciplinary Committee. The teacher is not notified, supporting evidence is required, and it cannot be withdrawn.</p>
-          </fieldset>
-
-          <label class="sealed-box" id="sealedPlate" for="anonymousToggle">
-            <span class="sealed-box-main">
-              <input type="checkbox" id="anonymousToggle" name="isIdentitySealed">
-              <span class="sealed-box-text">
-                <span>Seal my identity</span>
-                <span class="sealed-box-sub">Hide your name and ID from the teacher (if an individual mark needs your ID, the HoD may ask you to re-submit unsealed)</span>
-              </span>
-            </span>
-            <span class="badge-sealed">Identity Protected</span>
-          </label>
-
-          <hr class="form-section-divider">
-
-          <div class="form-grid-2">
-            <div class="form-group">
-              <label for="department">Department <span class="required" aria-hidden="true">*</span></label>
-              <select id="department" name="department" required>
-                <option value="" disabled selected>Select department</option>
-                <option value="Information Technology">Information Technology (IT)</option>
-                <option value="Computer Science">Computer Science (CS)</option>
-                <option value="Electrical and Computer Engineering">Electrical &amp; Computer Engineering (ECE)</option>
-                <option value="Civil Engineering">Civil Engineering (CE)</option>
-                <option value="Mechanical Engineering">Mechanical Engineering (ME)</option>
-                <option value="Water Resources Engineering">Water Resources Engineering (HWRE)</option>
-              </select>
-              <span class="field-error" id="departmentError"></span>
             </div>
 
-            <div class="form-group">
-              <label for="courseName">Course Name / Code <span class="required" aria-hidden="true">*</span></label>
-              <select id="courseName" name="course" required>
-                <option value="" disabled selected>Select course</option>
-                <option value="SAD">System Analysis &amp; Design (SAD)</option>
-                <option value="IP">Internet Programming (IP)</option>
-                <option value="DSA">Data Structures &amp; Algorithms (DSA)</option>
-                <option value="FDBS">Fundamentals of Database Systems (FDBS)</option>
-                <option value="OS">Operating Systems (OS)</option>
-                <option value="Discrete Maths">Discrete Mathematics</option>
-                <option value="Other">Other Academic Subject</option>
-              </select>
-              <span class="field-error" id="courseError"></span>
-            </div>
-
-            <div class="form-group">
-              <label for="teacherName">Teacher Concerned <span class="required" aria-hidden="true">*</span></label>
-              <select id="teacherName" name="teacherName" required>
-                <option value="" disabled selected>Select teacher</option>
-              </select>
-              <div id="teacherOtherWrap" style="margin-top: 8px;" hidden>
-                <label for="teacherOtherInput" class="sr-only">Enter teacher's full name</label>
-                <input type="text" id="teacherOtherInput" maxlength="120" autocomplete="off" placeholder="Enter teacher's full name">
-              </div>
-              <span class="field-error" id="teacherError"></span>
-            </div>
-
-            <div class="form-group">
-              <label for="incidentDate">Incident / Assessment Date <span class="required" aria-hidden="true">*</span></label>
-              <input type="date" id="incidentDate" name="incidentDate" required>
-              <span class="field-error" id="dateError"></span>
-            </div>
-          </div>
-
-          <div class="form-row-title-urgency">
-            <div class="form-group">
-              <label for="complaintTitle">Complaint Subject / Title <span class="required" aria-hidden="true">*</span></label>
-              <input type="text" id="complaintTitle" name="title" maxlength="160" placeholder="Brief summary of the issue" required>
-              <span class="field-error" id="titleError"></span>
-            </div>
-
-            <div class="form-group">
-              <label for="urgency">Urgency Level <span class="required" aria-hidden="true">*</span></label>
-              <select id="urgency" name="urgency" required>
-                <option value="low">Low (General inquiry)</option>
-                <option value="medium" selected>Medium (Standard)</option>
-                <option value="high">High (Affects grading)</option>
-                <option value="critical">Critical (Immediate deadline)</option>
-              </select>
-            </div>
-          </div>
-
-          <fieldset class="form-fieldset">
-            <legend>Complaint Category <span class="required" aria-hidden="true">*</span></legend>
-            <div class="category-list">
-              <label class="category-item">
-                <input type="radio" name="category" value="Assessment & Grading" checked>
-                <span>Assessment &amp; Grading</span>
-              </label>
-              <label class="category-item">
-                <input type="radio" name="category" value="Attendance Policy">
-                <span>Attendance Policy</span>
-              </label>
-              <label class="category-item">
-                <input type="radio" name="category" value="Communication">
-                <span>Communication &amp; Announcements</span>
-              </label>
-              <label class="category-item">
-                <input type="radio" name="category" value="Teaching Quality">
-                <span>Teaching Quality &amp; Content</span>
-              </label>
-              <label class="category-item">
-                <input type="radio" name="category" value="Lab Resources">
-                <span>Lab &amp; Practical Resources</span>
-              </label>
-              <label class="category-item">
-                <input type="radio" name="category" value="Severe Misconduct / Harassment">
-                <span>Severe Misconduct / Ethics</span>
-              </label>
-              <label class="category-item">
-                <input type="radio" name="category" value="Sexual Harassment / Gender-Based">
-                <span>Sexual Harassment / Gender-Based</span>
-              </label>
-              <label class="category-item">
-                <input type="radio" name="category" value="Other">
-                <span>Other Academic Issue</span>
-              </label>
-            </div>
-          </fieldset>
-
-          <div class="form-group">
-            <div class="field-header-row">
-              <label for="complaintMessage">Detailed Complaint Description <span class="required" aria-hidden="true">*</span></label>
-              <span id="charCountLabel" class="char-counter" aria-live="polite">0 / 50 min characters</span>
-            </div>
-            <textarea id="complaintMessage" name="message" rows="5" minlength="50" maxlength="10000" placeholder="Describe what happened, including dates and assessment details (minimum 50 characters)." required></textarea>
-            <span class="field-error" id="messageError"></span>
-          </div>
-
-          <hr class="form-section-divider">
-
-          <div class="form-group">
-            <label for="attachment" id="attachmentLabel">Supporting Document / Evidence (Optional)</label>
-            <div class="file-upload-bar" id="fileUploadZone">
-              <input type="file" id="attachment" name="attachment" class="file-upload-input" accept=".pdf,.png,.jpg,.jpeg,.docx,.mp3,.m4a" aria-describedby="attachmentError">
-              <span class="file-upload-left">
-                <span class="file-upload-icon" aria-hidden="true">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                    <polyline points="17 8 12 3 7 8"></polyline>
-                    <line x1="12" y1="3" x2="12" y2="15"></line>
-                  </svg>
+            <!-- Declaration -->
+            <div class="sc-section" id="declarationBox">
+              <label class="sc-declare" for="defamationAckCheck">
+                <input type="checkbox" id="defamationAckCheck" name="defamationAck" required>
+                <span class="sc-check" aria-hidden="true">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"></polyline></svg>
                 </span>
-                <span class="file-upload-prompt">Choose file or drop here</span>
-              </span>
-              <span class="file-upload-meta">PDF, JPG, PNG, DOCX, MP3, M4A (max 5 MB)</span>
+                <span class="sc-declare-text"><strong>Good-faith declaration:</strong> I confirm this complaint is true and made in good faith. A complaint knowingly made falsely can carry a penalty under Ambo University rules; an honest complaint that is not upheld carries no penalty.</span>
+              </label>
+              <span class="field-error" id="declarationError"></span>
             </div>
-            <div class="file-selected-bar" id="fileSelectedBar" hidden>
-              <div class="file-selected-info">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                  <polyline points="14 2 14 8 20 8"></polyline>
-                </svg>
-                <span class="file-selected-name" id="fileSelectedName"></span>
-                <span class="file-selected-size" id="fileSelectedSize"></span>
-              </div>
-              <button type="button" class="file-remove-btn" id="fileRemoveBtn">Remove</button>
+
+            <div class="sc-actions">
+              <a href="student_dashboard.html" class="btn btn-secondary">Cancel</a>
+              <button type="submit" id="submitComplaintBtn" class="btn btn-primary">
+                <span id="submitBtnText">Submit Complaint</span>
+              </button>
             </div>
-            <span class="field-error" id="attachmentError"></span>
-          </div>
-
-          <div class="declaration-box">
-            <label class="declaration-check-label" for="defamationAckCheck">
-              <input type="checkbox" id="defamationAckCheck" name="defamationAck" required>
-              <span><strong>Declaration:</strong> I confirm this complaint is true and made in good faith. A complaint knowingly made falsely can carry a penalty under Ambo University rules and the Ethiopian Higher Education Proclamation; an honest complaint that is not upheld carries no penalty.</span>
-            </label>
-            <span class="field-error" id="declarationError"></span>
-          </div>
-
-          <div class="form-actions-split">
-            <a href="student_dashboard.html" class="btn btn-secondary">Cancel</a>
-            <button type="submit" id="submitComplaintBtn" class="btn btn-primary">
-              <span id="submitBtnText">Submit Complaint</span>
-            </button>
-          </div>
-        </form>
+          </form>
 
         <div id="submissionSuccessCard" class="submission-success-card" hidden>
           <div class="success-icon-badge">
@@ -363,6 +369,7 @@
             <a href="student_dashboard.html" class="btn btn-secondary">Student Dashboard</a>
             <button type="button" id="submitAnotherBtn" class="btn btn-secondary">Submit Another Complaint</button>
           </div>
+        </div>
         </div>
       </div>
     </div>
@@ -446,14 +453,44 @@
 
       const today = localTodayIso();
 
+      function resolveDepartmentValue(selectEl, rawDept) {
+        if (!selectEl || !rawDept) return '';
+        const cleaned = String(rawDept).trim();
+        if (!cleaned) return '';
+        const lower = cleaned.toLowerCase();
+        const opts = Array.from(selectEl.options).filter(opt => opt.value);
+        const exact = opts.find(opt => opt.value === cleaned);
+        if (exact) return exact.value;
+        const ci = opts.find(opt =>
+          opt.value.toLowerCase() === lower ||
+          opt.textContent.toLowerCase() === lower ||
+          opt.textContent.toLowerCase().includes(`(${lower})`) ||
+          opt.value.toLowerCase().includes(lower)
+        );
+        return ci ? ci.value : cleaned;
+      }
+
       function populateStudentIdentity() {
         const accountName = user.name || '';
         const accountId = user.studentId || user.institutional_id || '';
+        const rawDept = user.department || user.dept || '';
         if (nameInput) nameInput.value = accountName;
         if (idInput) idInput.value = accountId;
-        if (deptInput && user.department) {
-          ensureSelectOption(deptInput, user.department);
-          if (!deptInput.value) deptInput.value = user.department;
+
+        const avatarEl = document.getElementById('identityAvatar');
+        const nameTextEl = document.getElementById('identityNameText');
+        const metaTextEl = document.getElementById('identityMetaText');
+        if (avatarEl && accountName) avatarEl.textContent = accountName.trim().charAt(0).toUpperCase();
+        if (nameTextEl) nameTextEl.textContent = accountName || 'Student';
+        if (metaTextEl) {
+          const parts = [accountId, rawDept].filter(Boolean);
+          metaTextEl.textContent = parts.length ? parts.join(' \u00B7 ') : '\u2014';
+        }
+
+        if (deptInput && rawDept) {
+          const matched = resolveDepartmentValue(deptInput, rawDept);
+          ensureSelectOption(deptInput, matched);
+          deptInput.value = matched;
         }
       }
 
@@ -472,6 +509,23 @@
         if (sealedPlate && anonToggle) {
           sealedPlate.classList.toggle('is-sealed', anonToggle.checked);
         }
+        const sub = document.getElementById('sealedSubText');
+        if (sub && anonToggle) {
+          sub.textContent = anonToggle.checked
+            ? 'Your name and ID are hidden from the teacher'
+            : 'Hide your name and ID from the teacher';
+        }
+      }
+
+      const compareTracksBtn = document.getElementById('compareTracksBtn');
+      const compareTracksPanel = document.getElementById('compareTracksPanel');
+      if (compareTracksBtn && compareTracksPanel) {
+        compareTracksBtn.addEventListener('click', () => {
+          const opening = compareTracksPanel.hidden;
+          compareTracksPanel.hidden = !opening;
+          compareTracksBtn.setAttribute('aria-expanded', String(opening));
+          compareTracksBtn.textContent = opening ? 'Hide details' : 'Compare tracks';
+        });
       }
 
       function selectedCategory() {
@@ -486,8 +540,8 @@
       function updateCharCount() {
         if (!messageTextarea || !charCountLabel) return;
         const len = messageTextarea.value.trim().length;
-        charCountLabel.textContent = `${len} / 50 min characters`;
-        charCountLabel.classList.toggle('is-valid', len >= 50);
+        charCountLabel.textContent = `${len} / 20 min characters`;
+        charCountLabel.classList.toggle('is-valid', len >= 20);
       }
 
       function formatBytes(bytes) {
@@ -856,7 +910,7 @@
         }
         if (!/^\d{4}-\d{2}-\d{2}$/.test(incidentDate) || incidentDate > today) addError('dateError', incidentDateInput, 'incident date', 'Enter a valid date on or before today.');
         if (!title || title.length > 160) addError('titleError', titleInput, 'complaint title', !title ? 'Enter a subject for your complaint.' : 'Title cannot exceed 160 characters.');
-        if (message.length < 50) addError('messageError', messageTextarea, 'detailed description', `Enter at least 50 characters (${message.length} entered).`);
+        if (message.length < 20) addError('messageError', messageTextarea, 'detailed description', `Enter at least 20 characters (${message.length} entered).`);
         else if (message.length > 10000) addError('messageError', messageTextarea, 'detailed description', 'Description cannot exceed 10,000 characters.');
 
         const fileErr = validateSelectedFile(selectedFile);
