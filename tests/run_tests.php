@@ -1450,7 +1450,7 @@ if (in_array('sqlite', PDO::getAvailableDrivers(), true)) {
 
     $nd->dispatchComplaintCreated($case);
     assertSame(['u-h-it', 'u-s1'], $toldFor($ndb, 'created'), 'New complaint: the student and the Head of its own department only (not another department, not a deactivated Head)');
-    assertSame(0, $studentEmails($ndb, 'created'), 'The student\'s receipt goes to Telegram, not email (a step, not a decision)');
+    assertSame(1, $studentEmails($ndb, 'created'), 'The student\'s receipt is emailed on submission');
     assertSame(1, (int) $ndb->query("SELECT COUNT(*) AS n FROM notification_outbox WHERE recipient_uuid = 'u-h-it' AND channel = 'email'")->fetch()['n'], 'Staff are emailed');
 
     $hodUser = ['id' => 'u-h-it', 'role' => 'hod', 'name' => 'Dr. Gemechu'];

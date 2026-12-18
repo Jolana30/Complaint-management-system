@@ -21,9 +21,9 @@ use PDO;
  *   handler    the Head of Department of the complaint's department, or every VPAA account
  *              when the complaint names that HoD
  *   dc, vpaa, president, gender   every active account with that role
- * Students are emailed only for decisions (the case is resolved or declined), because a
- * decision starts the 7-day appeal window; every other step reaches them on Telegram and
- * in the portal (decided 6 Dec 2026). Staff get every notice by email.
+ * Students are emailed on submission (created) and for decisions (the case is resolved or
+ * declined), because a decision starts the 7-day appeal window; every other step reaches
+ * them on Telegram and in the portal. Staff get every notice by email.
  * Deactivated accounts and the person who took the action are never told. On a
  * disciplinary case the teacher concerned is notified only when a hearing is scheduled
  * (redacted in-person defense notice) and when the final decision is issued, even if
@@ -297,7 +297,7 @@ final class NotificationDispatcher
                     continue;
                 }
                 $told[$id] = true;
-                $email = $audience !== 'student' || ComplaintStateMachine::isDecisionAction($event);
+                $email = $audience !== 'student' || $event === 'created' || ComplaintStateMachine::isDecisionAction($event);
                 $results[] = $this->notifyWithContent($profile, $ref, $event, $content, sendEmail: $email) + ['audience' => $audience];
             }
         }
