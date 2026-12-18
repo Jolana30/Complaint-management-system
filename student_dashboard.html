@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
   <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
-  <title>Student Command Center - Ambo University CMS</title>
+  <title>Student Dashboard - Ambo University CMS</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -357,7 +357,9 @@
       border-radius: 6px;
       background: var(--surface);
       color: var(--text-main);
-      width: 220px;
+      width: 250px;
+      max-width: 100%;
+      min-height: 36px;
       transition: border-color 0.15s ease;
     }
     .search-input-box input:focus {
@@ -381,16 +383,17 @@
     }
     .ledger-table th {
       background: var(--surface);
-      padding: 12px 18px;
+      padding: 12px 14px;
       font-size: 0.74rem;
       font-weight: 700;
       text-transform: uppercase;
-      letter-spacing: 0.05em;
+      letter-spacing: 0.04em;
       color: var(--text-muted);
       border-bottom: 1px solid var(--border-color);
+      white-space: nowrap;
     }
     .ledger-table td {
-      padding: 14px 18px;
+      padding: 14px 14px;
       font-size: 0.86rem;
       color: var(--text-main);
       border-bottom: 1px solid var(--border-color);
@@ -519,6 +522,15 @@
       .metrics-ribbon {
         grid-template-columns: 1fr;
       }
+      .ledger-filters {
+        width: 100%;
+      }
+      .search-input-box {
+        flex: 1 1 100%;
+      }
+      .search-input-box input {
+        width: 100%;
+      }
     }
   </style>
 </head>
@@ -548,7 +560,7 @@
                   Department
                 </span>
                 <span class="dossier-chip" style="background: var(--success-tint); border-color: var(--rule); color: var(--success);">
-                  &bull; Enrolled &bull; AY 2026/27
+                  Enrolled &bull; AY 2026/27
                 </span>
               </div>
             </div>
@@ -592,7 +604,7 @@
             </div>
             <div class="kpi-data">
               <span class="kpi-value" id="valResolved">—</span>
-              <span class="kpi-label">Certified &amp; Resolved</span>
+              <span class="kpi-label">Resolved</span>
             </div>
           </div>
 
@@ -720,8 +732,8 @@
           <div class="support-card">
             <svg class="support-icon" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path></svg>
             <div class="support-content">
-              <h4>Need Submission Guidance?</h4>
-              <p><a href="submission_guide.html" style="color: var(--primary); font-weight: 700; text-decoration: none;">Read the submission guide &rarr;</a></p>
+              <h4>Submission Guide</h4>
+              <p><a href="submission_guide.html" style="color: var(--primary); font-weight: 700; text-decoration: none;">Learn how tracks, deadlines &amp; sealed identity work &rarr;</a></p>
             </div>
           </div>
         </section>
@@ -840,8 +852,8 @@
           tbody.innerHTML = `
             <tr>
               <td colspan="7" style="text-align: center; padding: 36px 20px; color: var(--text-muted);">
-                <div style="font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">No complaints found</div>
-                <p style="font-size: 0.86rem; margin: 0 0 14px;">Use the button above to submit a new complaint if you have an assessment or grading issue.</p>
+                <div style="font-size: 1.05rem; font-weight: 700; color: var(--text-main); margin-bottom: 6px;">No complaints submitted yet</div>
+                <p style="font-size: 0.86rem; margin: 0 0 14px;">Submit a complaint above to report an academic, grading, or misconduct issue.</p>
                 <a href="submit_complaint.html" class="btn btn-sm btn-primary">+ Submit Complaint</a>
               </td>
             </tr>

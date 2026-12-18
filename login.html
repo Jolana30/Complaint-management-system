@@ -10,7 +10,7 @@
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/images/favicon-32.png">
   <link rel="apple-touch-icon" href="assets/images/apple-touch-icon.png">
-  <title>Login - Ambo University CMS</title>
+  <title>Sign In - Ambo University CMS</title>
   <link rel="stylesheet" href="assets/css/style.css">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -26,9 +26,9 @@
       <div class="login-wrapper">
         <div class="card">
           <div style="text-align: center; margin-bottom: var(--space-6);">
-            <img src="assets/images/logo.png" alt="" width="64" height="64" style="width: 64px; height: 64px; border-radius: var(--radius-lg); margin-bottom: var(--space-3);">
-            <h1 id="authCardTitle" style="font-size: 1.375rem; font-weight: 700; margin-bottom: var(--space-1);">Ambo University complaints</h1>
-            <p id="authCardDesc" style="color: var(--text-muted); font-size: var(--text-label); margin: 0;">Sign in with the university ID and password from your paper.</p>
+            <img src="assets/images/logo.png" alt="Ambo University crest" width="72" height="72" style="width: 72px; height: 72px; object-fit: contain; display: block; margin: 0 auto var(--space-3);">
+            <h1 id="authCardTitle" style="font-size: 1.28rem; line-height: 1.3; font-weight: 700; margin-bottom: var(--space-2); text-wrap: balance;">Ambo University Complaint Management System</h1>
+            <p id="authCardDesc" style="color: var(--text-muted); font-size: var(--text-label); margin: 0;">Sign in with your assigned university ID and password.</p>
           </div>
 
           <p class="auth-error" id="authError" role="alert"></p>
@@ -55,8 +55,8 @@
 
             <button type="submit" class="btn" style="width: 100%;">Sign in</button>
             <p class="auth-note" style="margin: var(--space-4) 0 0;">
-              First time signing in? Use the ID and password on your paper — a popup will ask you to set a new personal password.
-              No registered email on file? Ask your department or ICT for a temporary password.
+              First time signing in? Use your temporary password to set a personal password.
+              Need a reset without a registered email? Contact your department or ICT Directorate.
             </p>
           </form>
 
@@ -207,8 +207,8 @@
           else if (!codeVal) document.getElementById('resetCode').focus();
           else resetNewPwd.focus();
         } else {
-          cardTitle.textContent = 'Ambo University complaints';
-          cardDesc.textContent = 'Sign in with the university ID and password from your paper.';
+          cardTitle.textContent = 'Ambo University Complaint Management System';
+          cardDesc.textContent = 'Sign in with your assigned university ID and password.';
           document.getElementById('signInId').focus();
         }
       }

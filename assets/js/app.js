@@ -2887,6 +2887,7 @@
     if (!user) {
       const existing = document.getElementById('telegramPopover');
       if (existing) existing.remove();
+      document.body.classList.remove('popover-open');
       return;
     }
     const active = user;
@@ -2937,28 +2938,28 @@
         </button>
       </div>
       <div class="telegram-card-body">
-        <div class="telegram-detail-row">
-          <span class="telegram-label">Full Name</span>
-          <span class="telegram-value">${escapeHtml(active.name || '')}</span>
-        </div>
-        <div class="telegram-detail-row">
-          <span class="telegram-label">${escapeHtml(idLabel)}</span>
-          <span class="telegram-value" style="font-variant-numeric: tabular-nums;">${escapeHtml(idVal)}</span>
-        </div>
-        <div class="telegram-detail-row">
-          <span class="telegram-label">Institutional Role</span>
-          <span class="telegram-value">${escapeHtml(roleName)}</span>
-        </div>
-        <div class="telegram-detail-row">
-          <span class="telegram-label">${escapeHtml(deptLabel)}</span>
-          <span class="telegram-value">${escapeHtml(deptName)}</span>
+        <div class="telegram-details-list">
+          <div class="telegram-detail-row">
+            <span class="telegram-label">Full Name</span>
+            <span class="telegram-value">${escapeHtml(active.name || '')}</span>
+          </div>
+          <div class="telegram-detail-row">
+            <span class="telegram-label">${escapeHtml(idLabel)}</span>
+            <span class="telegram-value" style="font-variant-numeric: tabular-nums;">${escapeHtml(idVal)}</span>
+          </div>
+          <div class="telegram-detail-row">
+            <span class="telegram-label">Institutional Role</span>
+            <span class="telegram-value">${escapeHtml(roleName)}</span>
+          </div>
+          <div class="telegram-detail-row">
+            <span class="telegram-label">${escapeHtml(deptLabel)}</span>
+            <span class="telegram-value">${escapeHtml(deptName)}</span>
+          </div>
         </div>
         <div class="popover-notif-box">
-          <div style="font-size:0.74rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-muted);">
-            Alerts by Telegram and email
-          </div>
+          <div class="popover-section-title">Notifications &amp; Email</div>
           <form id="popoverEmailForm" class="popover-email-form" novalidate>
-            <label class="telegram-label" for="popoverEmailInput">Email for password resets &amp; alerts</label>
+            <label class="telegram-label" for="popoverEmailInput">Recovery &amp; alert email</label>
             <div class="popover-email-row">
               <input type="email" id="popoverEmailInput" value="${escapeHtml(initialEmail)}" placeholder="name@ambou.edu.et" autocomplete="email" spellcheck="false">
               <button type="submit" id="popoverSaveEmailBtn" class="btn btn-secondary btn-sm">Save</button>
@@ -3078,6 +3079,7 @@
 
     function openPopover() {
       popover.classList.add('open');
+      document.body.classList.add('popover-open');
       const trig = document.getElementById('navProfileTrigger');
       if (trig) trig.classList.add('active');
       loadPopoverPrefs();
@@ -3085,6 +3087,7 @@
 
     function closePopover() {
       popover.classList.remove('open');
+      document.body.classList.remove('popover-open');
       const trig = document.getElementById('navProfileTrigger');
       if (trig) trig.classList.remove('active');
     }
@@ -3118,7 +3121,7 @@
       navEl.innerHTML = `
         <div class="nav-container">
           <a href="index.html" class="nav-brand">
-            <img src="assets/images/logo.png" alt="Ambo University" width="38" height="38">
+            <img src="assets/images/logo.png" alt="Ambo University" width="40" height="40">
             <div class="brand-info">
               <span class="brand-title">Ambo University</span>
               <span class="brand-subtitle">Complaint Management System</span>
@@ -3172,7 +3175,7 @@
     const isExecView = window.location.search.includes('view=executive');
     const roleNavLinks = {
       guest: [['index.html', 'Home'], ['submission_guide.html', 'Workflow Guide']],
-      student: [['index.html', 'Home'], ['student_dashboard.html', 'Dashboard'], ['my_complaints.html', 'My Complaints'], ['student_conduct.html', 'Conduct & Warnings']],
+      student: [['index.html', 'Home'], ['student_dashboard.html', 'Dashboard'], ['my_complaints.html', 'Complaints'], ['student_conduct.html', 'Conduct']],
       teacher: [['index.html', 'Home'], ['teacher_dashboard.html', 'Faculty Dashboard']],
       hod: [['index.html', 'Home'], ['admin_dashboard.html', 'Department Head (HoD)'], ['admin_all_complaints.html', 'All Complaints'], ['roster.html', 'Course List']],
       gender: [['index.html', 'Home'], ['admin_dashboard.html', 'Gender-Related Cases']],
@@ -3185,7 +3188,7 @@
     const items = [...(roleNavLinks[navUser ? navUser.role : 'guest'] || roleNavLinks.guest)];
     // The public tracker is for students and visitors following a complaint with its code.
     // Staff open case files from their dashboards, so they don't get the link.
-    if (!navUser || navUser.role === 'student') items.push(['track_complaint.html', 'Track Case']);
+    if (!navUser || navUser.role === 'student') items.push(['track_complaint.html', navUser ? 'Track' : 'Track Case']);
     navLinksContainer.innerHTML = items.map(([href, label, active]) => {
       const isActive = active !== undefined ? active : currentPage === href;
       return `<li><a class="nav-link ${isActive ? 'active' : ''}" href="${href}">${label}</a></li>`;
@@ -3197,7 +3200,7 @@
         userBadgeContainer.innerHTML = `
           <button type="button" id="navProfileTrigger" class="nav-profile-pill" aria-label="Open Profile Details" title="Click to view credentials">
             <span class="nav-profile-avatar">${initial}</span>
-            <span>${escapeHtml(user.name || '')}</span>
+            <span class="nav-profile-name">${escapeHtml(user.name || '')}</span>
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
           </button>
           <button class="nav-logout-btn" id="logoutBtn" title="Sign out">Sign Out</button>
@@ -3206,9 +3209,9 @@
         if (logoutBtn) logoutBtn.addEventListener('click', logout);
         setupTelegramPopover(user);
       } else {
-        userBadgeContainer.innerHTML = `
-          <a class="nav-login-btn ${currentPage === 'login.html' ? 'active' : ''}" href="login.html">Sign In</a>
-        `;
+        userBadgeContainer.innerHTML = currentPage === 'login.html'
+          ? ''
+          : `<a class="nav-login-btn" href="login.html">Sign In</a>`;
         setupTelegramPopover(null);
       }
     }
