@@ -3209,12 +3209,33 @@
     if (connectTgBtn) {
       connectTgBtn.onclick = async (e) => {
         e.stopPropagation();
-        const res = await requestTelegramLink();
-        if (res.ok && res.deep_link) {
-          window.open(res.deep_link, '_blank', 'noopener');
-          showToast('Opening Telegram Bot deep-link...', 'success');
-        } else {
-          showToast(res.error || 'Configure TELEGRAM_BOT_TOKEN & Supabase env vars on Vercel to activate 1-click Telegram linking.', 'info', 4500);
+        if (connectTgBtn.disabled) return;
+        const label = connectTgBtn.querySelector('.popover-btn-label');
+        const origLabel = label ? label.textContent : '';
+        connectTgBtn.disabled = true;
+        if (label) label.textContent = 'Opening Telegram...';
+        // Open tab synchronously inside the click gesture so browsers don't block it after await.
+        const tgWin = window.open('about:blank', '_blank');
+        if (tgWin) tgWin.opener = null;
+        try {
+          const res = await requestTelegramLink();
+          if (res.ok && res.deep_link) {
+            if (tgWin && !tgWin.closed) {
+              tgWin.location.href = res.deep_link;
+            } else {
+              window.location.href = res.deep_link;
+            }
+            showToast('Opening Telegram Bot deep-link...', 'success');
+          } else {
+            if (tgWin && !tgWin.closed) tgWin.close();
+            showToast(res.error || 'Configure TELEGRAM_BOT_TOKEN & Supabase env vars on Vercel to activate 1-click Telegram linking.', 'info', 4500);
+          }
+        } catch (err) {
+          if (tgWin && !tgWin.closed) tgWin.close();
+          showToast('Could not start Telegram linking. Please try again.', 'danger');
+        } finally {
+          connectTgBtn.disabled = false;
+          if (label && origLabel) label.textContent = origLabel;
         }
       };
     }
