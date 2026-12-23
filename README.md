@@ -1,106 +1,141 @@
- 🏛️ Ambo University - Student to Teacher Complaint Management System (Ambo CMS)
+# Ambo University — Student-to-Teacher Complaint Management System (Ambo CMS)
 
 ![HTML5](https://img.shields.io/badge/-HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
 ![CSS3](https://img.shields.io/badge/-CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/-JavaScript-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
-![PHP](https://img.shields.io/badge/-PHP-777BB4?style=for-the-badge&logo=php&logoColor=white)
-![MySQL](https://img.shields.io/badge/-MySQL-4479A1?style=for-the-badge&logo=mysql&logoColor=white)
+![PHP](https://img.shields.io/badge/-PHP%208-777BB4?style=for-the-badge&logo=php&logoColor=white)
+![Supabase](https://img.shields.io/badge/-Supabase%20%28PostgreSQL%29-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)
+![Vercel](https://img.shields.io/badge/-Vercel-000000?style=for-the-badge&logo=vercel&logoColor=white)
 ![Ambo University](https://img.shields.io/badge/-Ambo%20University-10B981?style=for-the-badge)
 
-A web-based **Student-to-Teacher Complaint Management System** designed for **Ambo University** to streamline, track, and resolve academic and administrative complaints through a structured 4-tier institutional workflow (Student, Teacher, Department Admin, and Disciplinary Committee).
+A full-stack **Student-to-Teacher Complaint Management System** built for **Ambo University** to submit, route, track, and resolve academic and disciplinary complaints with role-based access control, SLA monitoring, tamper-evident audit logging, and multi-channel notifications.
 
 ---
 
-## 🚀 Key Features & User Roles
+## Key Features
 
-### 🎓 1. Student Portal
-* **Submit Complaints**: User-friendly form to log academic or departmental complaints with draft auto-save and Ethiopian Student ID format validation.
-* **My Complaints Dashboard**: View real-time complaint status (*Pending*, *In Progress*, *Resolved*, *Declined*, or *Escalated to Committee*).
-* **Edit While Pending**: Modify complaint details before departmental triage begins.
-* **Submission Guide**: Clear instructions on university complaint procedures and SLAs.
+### Dual-Track Institutional Workflow
+* **Academic Track**: Covers grading, assessment, attendance, communication, teaching quality, and lab resources. Handled by the **Head of Department (HoD)** and routed to the named **Teacher** after triage. If a complaint names the department's own HoD, it is automatically routed to the **VPAA** to prevent conflicts of interest.
+* **Disciplinary Track**: Routes serious misconduct complaints directly to the **Disciplinary Committee (DC)**, with **Gender Office** read-only visibility on gender-related cases, council resolution recording, and **President** decree endorsement.
+* **Random Case References**: New cases receive unguessable Crockford Base32 references (e.g., `AMB-7K3Q-X9PD`) so students can track status without exposing sequential IDs.
+* **Related Case Linking**: Staff can link companion cases to a primary case and propagate eligible workflow actions across them.
+* **Tamper-Evident Audit Trail**: Every state change is recorded with SHA-256 hash chaining (`config/Crypto.php`, `src/Security/AuditLogger.php`).
 
-### 👨‍🏫 2. Teacher Portal
-* **Teacher Dashboard**: Overview of complaints assigned to specific course lecturers.
-* **Resolution Center**: Directly inspect student issues and submit formal corrective findings.
-* **Department Routing**: Routes proposed solutions to the Department Head for institutional sign-off.
+### User Roles & Portals
+* **Student** (`student_dashboard.html`, `submit_complaint.html`, `my_complaints.html`): Submit complaints with automatic department selection and evidence uploads, edit while pending, track live progress, appeal decisions, and view submission guidelines.
+* **Teacher** (`teacher_dashboard.html`, `teacher_respond.html`): View assigned academic cases once forwarded by the HoD, submit formal responses, and view redacted summaries of decided disciplinary decrees that name them.
+* **Head of Department (HoD)** (`admin_dashboard.html`, `admin_all_complaints.html`, `admin_assign.html`, `admin_confirm.html`, `admin_escalate.html`): Triage academic complaints, assign teachers, endorse/decline outcomes, request revisions, mark false complaints, and refer severe cases to the Disciplinary Committee.
+* **VPAA**: Academic authority handling institution-wide academic cases and complaints that name a department's HoD.
+* **Disciplinary Committee (DC)** (`committee_dashboard.html`, `committee_complaint_details.html`, `committee_decision.html`, `council_resolution.html`): Manage escalated dossiers, schedule hearings, record recommendations, and log council resolutions.
+* **Gender Office**: Read-only oversight for disciplinary cases flagged as gender-related.
+* **President**: Institution-wide oversight to endorse decrees, remand cases for a new hearing, and adjudicate appeals.
+* **System Administrator** (`sysadmin_dashboard.html`, `roster.html`, `student_conduct.html`): Manage user accounts, activation codes/temporary passwords, role requests, system settings, course rosters, and student conduct warnings.
 
-### 🏛️ 3. Department Admin Portal
-* **Admin Dashboard**: Comprehensive dashboard tracking department triage queues and confirmation requests.
-* **Complaint Assignment**: Delegate incoming complaints to specific course instructors.
-* **Triage & Scope Enforcement**: Formally decline out-of-scope non-teaching matters with justification.
-* **Statutory Escalation**: Refer severe misconduct, ethics violations, or retaliatory grading to the Disciplinary Committee.
-
-### ⚖️ 4. Disciplinary Committee Portal (UDC)
-* **Committee Docket**: Track escalated severe cases awaiting hearing and review.
-* **Case Dossier**: Review confidential complaints, evidence, and tamper-evident audit history.
-* **Hearing Adjudication**: Record formal committee rulings, corrective orders/sanctions, and institutional sign-off.
+### Authentication & Notifications
+* **Self-Service Account Security**: Account activation, forced first-login password change, change password, forgot/reset password tokens, and profile email preferences (`endpoints/auth/*`).
+* **Email Notifications (Gmail SMTP)**: Sends submission confirmations, status updates, and final decisions via SMTP (`src/Mail/SmtpMailer.php`, `src/Notifications/EmailChannel.php`). Supports `MAIL_DRIVER=log` for dry runs.
+* **Telegram Bot Notifications**: Integrates with `@AmboCMSBot` via webhook (`endpoints/telegram/webhook.php`) or local polling (`scripts/telegram_poll.php`).
+* **Evidence Storage**: Signed upload and download URLs backed by Supabase Storage (`complaint-evidence` bucket, 5 MB max for PDF, JPEG, PNG, DOC, DOCX).
+* **PWA Support**: Includes `manifest.json` and `sw.js` for installable offline-capable access.
 
 ---
 
-## 📂 Project Structure
+## Project Structure
 
 ```text
 CMS_PHP/
-├── assets/
-│   ├── css/
-│   │   ├── style.css                # Core design system & responsive layout
-│   │   └── nav.css                  # Unified responsive navigation & role badges
-│   ├── js/
-│   │   └── app.js                   # State engine, demo switcher, and workflow logic
-│   └── images/
-│       ├── logo.jpg                 # Official Ambo University emblem
-│       └── ...                      # PWA icons & favicons
+├── api/
+│   └── index.php                        # Single API entry point (routed via vercel.json)
+├── endpoints/
+│   ├── health.php                       # API health check
+│   ├── admin/                           # Accounts, bootstrap, audit logs, role requests, settings
+│   ├── attachments/                     # Signed upload/download URL endpoints
+│   ├── auth/                            # Login, refresh, activate, password reset/change
+│   ├── complaints/                      # Create, list, update, track, transition, appeal, link, teacher decisions
+│   ├── conduct/                         # Student conduct & warnings API
+│   ├── cron/                            # Daily maintenance & SLA dispatch jobs
+│   ├── notifications/                   # User notification preferences
+│   ├── roster/                          # Course/faculty roster management
+│   └── telegram/                        # Account linking & bot webhook
+├── src/
+│   ├── Admin/                           # Admin logs, role manager, settings
+│   ├── Auth/                            # Account activation, directory, Supabase Auth admin
+│   ├── Config/                          # Environment loader
+│   ├── Database/                        # SupabaseDb (TLS PDO PostgreSQL connection)
+│   ├── Discipline/                      # Student conduct & warnings services
+│   ├── Http/                            # HTTP client, endpoint helper, JSON responses
+│   ├── Mail/                            # SMTP connection & mailer
+│   ├── Notifications/                   # Dispatcher, renderer, Email & Telegram channels
+│   ├── Roster/                          # Roster repository
+│   ├── Security/                        # AccessPolicy, AuditLogger, AuthMiddleware, ClientAddress, JWT
+│   ├── Storage/                         # Supabase Storage client
+│   └── Workflow/                        # ComplaintStateMachine, ComplaintRepository, CouncilResolution
 ├── config/
-│   ├── constants.php                # System constants, roles, and SLA timeframes
-│   ├── Crypto.php                   # Argon2id hashing & tamper-evident audit chain
-│   └── db.php                       # Secure PDO database connection helper
-├── database/
-│   ├── schema.sql                   # 10 normalized relational MySQL tables
-│   └── seed.sql                     # Canonical 6-record benchmark dataset
-├── docs/
-│   ├── MILESTONE_25_REPORT.md       # 25% technical submission & demo guide
-│   └── INSTITUTIONAL_POLICY.md      # University complaint hierarchy & procedures
-├── index.html                       # University CMS portal landing page
-├── login.html                       # Multi-role authentication portal (Instant 1-click demos)
-├── student_dashboard.html           # Student tracking & metrics overview
-├── submit_complaint.html            # Complaint submission form with edit mode
-├── my_complaints.html               # Student's filed complaints ledger
-├── complaint_details.html           # Complaint audit trail & resolution timeline
-├── submission_guide.html            # Official complaint submission policy
-├── teacher_dashboard.html           # Faculty assigned complaint queue
-├── teacher_respond.html             # Faculty response & resolution submission
-├── admin_dashboard.html             # Department administrator overview & metrics
-├── admin_all_complaints.html        # Comprehensive complaints registry
-├── admin_assign.html                # Task delegation to departmental faculty
-├── admin_confirm.html               # Final closure & resolution confirmation
-├── admin_escalate.html              # Referral of severe cases to Disciplinary Committee
-├── committee_dashboard.html         # Disciplinary Committee docket & review portal
-├── committee_complaint_details.html # Confidential hearing dossier
-├── committee_decision.html          # Formal hearing adjudication form
-├── manifest.json                    # PWA installation manifest
-├── sw.js                            # Offline caching service worker
-└── README.md                        # Project documentation
+│   ├── constants.php                    # System constants, statuses, SLA hours, upload limits
+│   └── Crypto.php                       # Hashing & tamper-evident audit chain helpers
+├── supabase/
+│   ├── migrations/                      # PostgreSQL migrations (001–020)
+│   └── seed.sql                         # Canonical seed dataset
+├── scripts/
+│   ├── local_router.php                 # Local PHP dev server router (mirrors vercel.json)
+│   ├── telegram_poll.php                # Local Telegram bot long-polling helper
+│   ├── send_test_email.php              # SMTP verification script
+│   └── build_auth_email_templates.php   # Generates auth email templates
+├── tests/
+│   └── run_tests.php                    # Automated PHP backend test suite
+├── assets/                              # Stylesheets, JS app logic, icons, images
+├── docs/                                # Policy, milestone reports, email templates, workflow docs
+├── *.html                               # Role portals, landing page, login, tracking, dashboards
+├── manifest.json                        # PWA manifest
+├── sw.js                                # Service worker
+├── vercel.json                          # Vercel PHP runtime, static builds, routes, and cron config
+└── .env.example                         # Environment variable template
 ```
 
 ---
 
-## 💻 Quick Start & Cloud Architecture (Vercel + PHP 8 + Supabase)
+## Local Development
 
-1. **Database & Storage (Supabase)**:
-   * Run `supabase/migrations/001_initial_schema.sql`, `supabase/migrations/002_rls_storage_realtime.sql`, and `supabase/seed.sql` in the Supabase SQL Editor.
-   * Copy your **Session Pooler** DSN (`postgresql://...`), `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_JWT_SECRET` into `.env` (or Vercel Project Environment Variables).
-2. **Notifications (Zero-Cost Setup)**:
-   * **Telegram (`@AmboCMSBot`)**: Create a bot via `@BotFather`, set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_WEBHOOK_SECRET`, and register `https://<your-app>.vercel.app/api/telegram/webhook.php`. For local testing without HTTPS, run `php scripts/telegram_poll.php`.
-   * **Email (Brevo)**: Create a free Brevo account (300 emails/day, no domain purchase required) and set `BREVO_API_KEY`.
-3. **Live Case Tracking Portal**:
-   * Open `track_complaint.html` (or click **Track Case** in the navbar) to track any `CMP-XXX` dossier with stage stepper, SLA countdown, SHA-256 audit verification, and multi-channel delivery logs.
-4. **Local Static Preview**:
-   ```bash
-   python -m http.server 8055 --bind 127.0.0.1
-   ```
-   Or deploy directly to **Vercel** using the included `vercel.json` (`vercel-php@0.8.0`).
+### Full Stack (PHP API + Static Frontend)
+Run PHP's built-in server with the local router (mirrors `vercel.json` and blocks direct access to internal folders such as `src/`, `endpoints/`, `config/`, and `.env`):
+
+```bash
+php -S localhost:8000 scripts/local_router.php
+```
+
+### Static Preview Only
+```bash
+python -m http.server 8055 --bind 127.0.0.1
+```
 
 ---
 
-## 🛡️ License & Acknowledgments
-Developed for **Ambo University** Institute of Technology (IoT) academic coursework & project implementation.
+## Deployment (Vercel + Supabase)
+
+1. **Database & Storage (Supabase)**:
+   * Apply migrations `001_initial_schema.sql` through `020_password_reset_tokens.sql` in `supabase/migrations/` in order, then load `supabase/seed.sql`.
+   * Set the following environment variables in `.env` (local) or **Vercel → Settings → Environment Variables** (production) — see `.env.example` for the full template:
+     * `APP_ENV`, `APP_URL`, `CRON_SECRET`, `DEMO_AUTH_SECRET`
+     * `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SUPABASE_DB_URL` (Session Pooler DSN), `SUPABASE_JWT_SECRET`, `SUPABASE_STORAGE_BUCKET`
+2. **Email (Gmail SMTP)**:
+   * Set `MAIL_DRIVER=gmail`, `MAIL_FROM_NAME`, `SMTP_USERNAME`, and `SMTP_PASSWORD` (16-character Google App Password).
+   * For local testing without sending real emails, set `MAIL_DRIVER=log`.
+3. **Telegram (`@AmboCMSBot`)**:
+   * Create a bot with `@BotFather`, set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`, and `TELEGRAM_WEBHOOK_SECRET`, and register `https://<your-app>.vercel.app/api/telegram/webhook.php`.
+   * For local development without a public HTTPS URL, run `php scripts/telegram_poll.php`.
+4. **Scheduled Jobs**:
+   * `vercel.json` configures a daily maintenance cron at `/api/cron/daily_maintenance.php` (`0 6 * * *`), protected by `CRON_SECRET`.
+
+---
+
+## Running Tests
+
+```bash
+php tests/run_tests.php
+```
+
+---
+
+## License & Acknowledgments
+
+Developed for **Ambo University** Institute of Technology (IoT) academic coursework and project implementation.
