@@ -39,7 +39,7 @@ A full-stack academic & disciplinary grievance platform built for **Ambo Univers
     </td>
     <td width="50%">
       <h3>🔗 Tamper-Evident Audit Chain</h3>
-      Every status change is sealed with a <b>SHA-256 hash chain</b> (<code>config/Crypto.php</code>, <code>AuditLogger.php</code>), turning the case timeline into an auditable institutional record.
+      Every status change is sealed with a <b>SHA-256 hash chain</b> (<code>AuditLogger.php</code>), turning the case timeline into an auditable institutional record.
     </td>
   </tr>
   <tr>
@@ -111,10 +111,10 @@ Every API read and transition is enforced centrally by [`src/Security/AccessPoli
 
 - **Centralized RBAC** — `AccessPolicy::canView()` governs every complaint list, detail view, attachment, tracking call, and transition.
 - **Self-Service Auth Lifecycle** — Account activation codes, forced first-login password change, password reset tokens, and email preferences (`endpoints/auth/*`).
-- **Private Internal Paths** — `scripts/local_router.php` mirrors `vercel.json` and blocks direct static access to `.env`, `src/`, `endpoints/`, `config/`, `supabase/`, `scripts/`, and `tests/`.
+- **Private Internal Paths** — `scripts/local_router.php` mirrors `vercel.json` and blocks direct static access to `.env`, `src/`, `endpoints/`, `supabase/`, `scripts/`, and `tests/`.
 - **Constant-Time Comparisons** — `hash_equals()` checks prevent empty/null identity collisions.
 - **Automated Cron Protection** — Daily maintenance endpoint (`/api/cron/daily_maintenance.php`, `0 6 * * *`) is guarded by `CRON_SECRET`.
-- **SLA Thresholds** — Critical **36h** · High **72h** · Medium **120h** · Low **240h** (defined in [`config/constants.php`](config/constants.php)).
+- **SLA Thresholds** — Enforced server-side by `ComplaintStateMachine.php` and monitored by the scheduled SLA cron job.
 
 ---
 
@@ -222,9 +222,6 @@ CMS_PHP/
 │   ├── Security/                   # AccessPolicy, AuditLogger, AuthMiddleware, JWT
 │   ├── Storage/                    # Supabase Storage client
 │   └── Workflow/                   # ComplaintStateMachine, Repository, CouncilResolution
-├── config/
-│   ├── constants.php               # Roles, statuses, SLA hours, upload limits
-│   └── Crypto.php                  # Hashing & tamper-evident audit chain
 ├── supabase/
 │   ├── migrations/                 # PostgreSQL migrations (001–020)
 │   └── seed.sql                    # Canonical seed dataset

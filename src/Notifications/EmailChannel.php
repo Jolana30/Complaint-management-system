@@ -12,10 +12,7 @@ use AmboCMS\Mail\SmtpMailer;
  * Sends the system's emails.
  *
  * MAIL_DRIVER picks how:
- *   gmail (or smtp)  a dedicated Gmail account with an app password, over SMTP. In use now:
- *                    the team has no domain of its own (decided 7 Dec 2026).
- *   brevo            Brevo's HTTP API. Use it once the university gives us an address on a
- *                    domain we can authenticate (e.g. cms@ambou.edu.et).
+ *   gmail (or smtp)  a dedicated Gmail account with an app password, over SMTP.
  *   log              send nothing; every email is recorded as 'simulated'.
  *
  * Missing settings never pass silently on the live site: in demo mode the email is
@@ -25,7 +22,7 @@ final class EmailChannel
 {
     private ?SmtpMailer $smtp;
 
-    public function __construct(private readonly HttpClientInterface $http, ?SmtpMailer $smtp = null)
+    public function __construct(private readonly ?HttpClientInterface $http = null, ?SmtpMailer $smtp = null)
     {
         $this->smtp = $smtp;
     }
@@ -33,17 +30,10 @@ final class EmailChannel
     public static function driver(): string
     {
         $driver = strtolower(trim(Env::get('MAIL_DRIVER')));
-        if ($driver === 'gmail') {
-            return 'smtp';
+        if ($driver === 'log') {
+            return 'log';
         }
-        if (in_array($driver, ['smtp', 'brevo', 'log'], true)) {
-            return $driver;
-        }
-        // Not set: use whichever service has its secret filled in.
-        if (Env::get('SMTP_PASSWORD') !== '') {
-            return 'smtp';
-        }
-        return 'brevo';
+        return 'smtp';
     }
 
     /**
@@ -55,8 +45,7 @@ final class EmailChannel
 
         return match (self::driver()) {
             'log' => self::simulated(),
-            'smtp' => $this->sendSmtp($toEmail, $toName, $subject, $htmlBody, $text),
-            default => $this->sendBrevo($toEmail, $toName, $subject, $htmlBody, $text),
+            default => $this->sendSmtp($toEmail, $toName, $subject, $htmlBody, $text),
         };
     }
 
@@ -88,52 +77,6 @@ final class EmailChannel
         // Gmail sends only as the account that signed in, so that is the default sender.
         $from = Env::get('MAIL_FROM_EMAIL', $username);
         return $this->smtp->send($from, self::fromName(), $toEmail, $toName, $subject, $html, $text, Env::get('MAIL_REPLY_TO'));
-    }
-
-    /**
-     * @return array{ok: bool, status: string, message_id: ?string, error: ?string}
-     */
-    private function sendBrevo(string $toEmail, string $toName, string $subject, string $html, string $text): array
-    {
-        $apiKey = Env::get('BREVO_API_KEY');
-        if ($apiKey === '') {
-            return self::notConfigured('BREVO_API_KEY is not set.');
-        }
-        $fromEmail = Env::get('MAIL_FROM_EMAIL');
-        if ($fromEmail === '') {
-            return self::notConfigured('MAIL_FROM_EMAIL is not set.');
-        }
-
-        $payload = [
-            'sender' => ['name' => self::fromName(), 'email' => $fromEmail],
-            'to' => [['email' => $toEmail, 'name' => $toName]],
-            'subject' => $subject,
-            'htmlContent' => $html,
-            'textContent' => $text,
-        ];
-
-        $res = $this->http->request('POST', 'https://api.brevo.com/v3/smtp/email', [
-            'api-key' => $apiKey,
-            'Content-Type' => 'application/json',
-            'Accept' => 'application/json',
-        ], json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR), 5);
-
-        $decoded = json_decode($res['body'], true);
-        if ($res['status'] >= 200 && $res['status'] < 300) {
-            return [
-                'ok' => true,
-                'status' => 'sent',
-                'message_id' => is_array($decoded) ? (string) ($decoded['messageId'] ?? '') : '',
-                'error' => null,
-            ];
-        }
-
-        return [
-            'ok' => false,
-            'status' => 'failed',
-            'message_id' => null,
-            'error' => $res['error'] ?: (is_array($decoded) ? (string) ($decoded['message'] ?? $res['body']) : $res['body']),
-        ];
     }
 
     private static function fromName(): string

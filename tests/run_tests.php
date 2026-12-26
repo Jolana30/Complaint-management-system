@@ -294,9 +294,9 @@ $miscContent = NotificationRenderer::render(NotificationMessages::build('created
 assertTrue(str_contains($miscContent['telegram_html'], 'A new report needs the Disciplinary Committee'), 'Disciplinary Telegram uses discreet lock-screen wording');
 assertSame('Ambo University: update on case CMP-108', $miscContent['subject'], 'Disciplinary email subject says only that there is an update');
 
-// 6. Mocked Channel Dispatchers (Telegram, Brevo Email, Supabase Storage)
+// 6. Mocked Channel Dispatchers (Telegram, Email log driver, Supabase Storage)
 putenv('TELEGRAM_BOT_TOKEN=test-tg-token');
-putenv('BREVO_API_KEY=test-brevo-key');
+putenv('MAIL_DRIVER=log');
 putenv('MAIL_FROM_EMAIL=cms@ambou.edu.et');
 putenv('SUPABASE_URL=https://demo.supabase.co');
 putenv('SUPABASE_SERVICE_ROLE_KEY=test-service-key');
@@ -304,9 +304,6 @@ putenv('SUPABASE_SERVICE_ROLE_KEY=test-service-key');
 $mockHttp = new MockHttpClient(static function (string $method, string $url): array {
     if (str_contains($url, 'api.telegram.org')) {
         return ['status' => 200, 'body' => '{"ok":true,"result":{"message_id":99}}', 'error' => null];
-    }
-    if (str_contains($url, 'api.brevo.com')) {
-        return ['status' => 201, 'body' => '{"messageId":"<brevo-1>"}', 'error' => null];
     }
     if (str_contains($url, '/storage/v1/object/upload/sign/')) {
         return ['status' => 200, 'body' => '{"url":"/object/upload/sign/complaint-evidence/CMP-101/test.pdf?token=abc"}', 'error' => null];
@@ -321,7 +318,8 @@ assertSame('https://api.telegram.org/bottest-tg-token/sendMessage', $mockHttp->r
 
 $mail = new EmailChannel($mockHttp);
 $mailRes = $mail->send('abebe.k@student.ambo.edu.et', 'Abebe', 'Test Subject', '<p>Hello</p>');
-assertSame('sent', $mailRes['status'], 'Brevo Email HTTP dispatch succeeded');
+assertSame('simulated', $mailRes['status'], 'Email log driver simulated dispatch succeeded');
+putenv('MAIL_DRIVER');
 
 $storage = new SupabaseStorageClient($mockHttp);
 $signed = $storage->createSignedUploadUrl('CMP-101', 'exam script.pdf');
@@ -1220,21 +1218,20 @@ $spy = new class implements AmboCMS\Http\HttpClientInterface {
         return ['status' => 201, 'body' => '{"messageId":"spy-1"}', 'error' => null];
     }
 };
-putenv('BREVO_API_KEY=test-key-not-a-secret');
+putenv('MAIL_DRIVER=log');
 $recipient = ['id' => 'u-stu-9', 'role' => 'student', 'full_name' => 'Test Student',
     'email' => 'student@example.com', 'notify_email' => true];
 $case = ['id' => 'AMB-7K3Q-X9PD', 'track' => 'academic', 'course' => 'Maths 101', 'status' => 'pending'];
 
 $dispatcher = new AmboCMS\Notifications\NotificationDispatcher(null, $spy);
 $stepContent = NotificationRenderer::render(NotificationMessages::build('assign_teacher', 'student', $case), $case['id']);
-$dispatcher->notifyWithContent($recipient, $case['id'], 'assign_teacher', $stepContent, sendEmail: false);
-assertSame([], $spy->urls, 'A step sends no email to the student even with email switched on');
+$stepOut = $dispatcher->notifyWithContent($recipient, $case['id'], 'assign_teacher', $stepContent, sendEmail: false);
+assertSame([], array_filter($stepOut, static fn ($r) => ($r['channel'] ?? '') === 'email'), 'A step sends no email to the student even with email switched on');
 
 $decisionContent = NotificationRenderer::render(NotificationMessages::build('endorse_grade', 'student', ['status' => 'resolved'] + $case), $case['id']);
-$dispatcher->notifyWithContent($recipient, $case['id'], 'endorse_grade', $decisionContent, sendEmail: true);
-assertSame(1, count($spy->urls), 'A decision does send the student one email');
-assertTrue(str_contains($spy->urls[0] ?? '', 'api.brevo.com'), 'Email goes out through Brevo');
-putenv('BREVO_API_KEY');
+$decisionOut = $dispatcher->notifyWithContent($recipient, $case['id'], 'endorse_grade', $decisionContent, sendEmail: true);
+assertSame(1, count(array_filter($decisionOut, static fn ($r) => ($r['channel'] ?? '') === 'email')), 'A decision does send the student one email');
+putenv('MAIL_DRIVER');
 
 // ---- Email: Gmail over SMTP, missing settings, and who is told what ----
 
