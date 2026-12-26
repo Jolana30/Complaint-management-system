@@ -15,7 +15,7 @@ use AmboCMS\Notifications\NotificationDispatcher;
 // Vercel Cron passes `Authorization: Bearer <CRON_SECRET>` when configured.
 Endpoint::run(null, static function (): array {
     $cronSecret = Env::get('CRON_SECRET');
-    if ($cronSecret !== '' && !hash_equals("Bearer {$cronSecret}", (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? ''))) {
+    if ($cronSecret === '' || !hash_equals("Bearer {$cronSecret}", (string) ($_SERVER['HTTP_AUTHORIZATION'] ?? ''))) {
         JsonResponse::error('Unauthorized cron invocation.', 401);
     }
 

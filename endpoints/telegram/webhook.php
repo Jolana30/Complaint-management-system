@@ -13,6 +13,9 @@ use AmboCMS\Notifications\TelegramChannel;
 
 Endpoint::run('POST', static function (): array {
     $expectedSecret = Env::get('TELEGRAM_WEBHOOK_SECRET');
+    if (!Env::isDemo() && $expectedSecret === '') {
+        JsonResponse::error('Telegram webhook secret is not configured.', 500);
+    }
     if ($expectedSecret !== '') {
         $provided = (string) ($_SERVER['HTTP_X_TELEGRAM_BOT_API_SECRET_TOKEN'] ?? '');
         if (!hash_equals($expectedSecret, $provided)) {

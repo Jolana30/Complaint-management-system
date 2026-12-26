@@ -17,10 +17,8 @@ out/
 
 # Environment Variables
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 
 # IDEs & System Files
 .DS_Store
@@ -30,23 +28,14 @@ Thumbs.db
 *.suo
 *.user
 
-# Local tools & agents
+# Local tools, agents & scratch
 .agents/
+.claude/
 .gemini/
-
+.backup/
 AGENTS.md
 GEMINI.md
 skills-lock.json
 
-# Prototypes & Local Dev Preview Servers
-preview_option_a/
-preview_option_b/
-index_option_a.html
-index_option_b.html
-serve_both.py
-
-# Archived Claude skills (not loaded; restore with mv)
-.claude/skills-archive/
-
-# Local safety copies made before automated edits
-.backup/
+# Academic deliverables (presentations, reports, submission zips)
+deliverables/

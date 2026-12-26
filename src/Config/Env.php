@@ -59,6 +59,6 @@ final class Env
 
     public static function isDemo(): bool
     {
-        return strtolower(self::get('APP_ENV', 'demo')) === 'demo';
+        return strtolower(self::get('APP_ENV', 'production')) === 'demo';
     }
 }
